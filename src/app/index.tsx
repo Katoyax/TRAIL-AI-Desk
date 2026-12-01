@@ -1,6 +1,7 @@
 import { Redirect, router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { AppText as Text } from '../components/app-text';
 import { LoginLayout } from '../components/login-layout';
 import { Brand } from '../constants/brand';
 import { authenticateDemo, hasConfiguredApi, signIn, useSession, validEmail } from '../services/auth';

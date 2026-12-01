@@ -1,6 +1,9 @@
 // Test-only MongoDB double. The production knowledge store never uses this.
+import { randomUUID } from 'node:crypto';
+import { Buffer } from 'node:buffer';
 function copy(value) {
   if (Buffer.isBuffer(value)) return Buffer.from(value);
+  if (value instanceof Date) return new Date(value);
   if (Array.isArray(value)) return value.map(copy);
   if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copy(item)]));
   return value;
@@ -66,5 +69,30 @@ export function createMemoryKnowledgeConnection() {
       aggregate() { checkRead(); return { async toArray() { return copy(controls.vectorCandidates || documents); } }; },
     };
   } };
-  return { database, client: { close: async () => {} }, collections, controls };
+  let pending = Promise.resolve();
+  const client = { close: async () => {}, startSession: () => ({
+    async withTransaction(work) {
+      const previous = pending;
+      let release; pending = new Promise((resolve) => { release = resolve; });
+      await previous;
+      const before = new Map([...collections].map(([key, value]) => [key, copy(value)]));
+      try { return await work(); }
+      catch (error) {
+        for (const [key, rows] of collections) rows.splice(0, rows.length, ...(before.get(key) || []));
+        throw error;
+      } finally { release(); }
+    },
+    endSession: async () => {},
+  }) };
+  return { database, client, collections, controls };
+}
+
+// Seeds only synthetic assignment parents for Office-scoped API fixtures.
+export function seedManagerOffice(connection, actor) {
+  const officeId = randomUUID();
+  for (const name of ['users', 'offices', 'officeAssignments']) connection.database.collection(name);
+  connection.collections.get('users').push({ id: actor.id, role: 'knowledge_manager', active: true });
+  connection.collections.get('offices').push({ id: officeId, name: 'TEST Office', active: true });
+  connection.collections.get('officeAssignments').push({ id: randomUUID(), userId: actor.id, officeId, status: 'active' });
+  return officeId;
 }

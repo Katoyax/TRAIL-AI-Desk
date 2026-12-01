@@ -142,6 +142,7 @@ export function createKnowledgeStore(connection, {
       : null;
     return {
       id: String(source._id), sourceId: String(source._id), title: source.title || '',
+      officeId: source.officeId || null,
       documentTitle: source.documentTitle || source.title || '', documentNumber: source.documentNumber || '',
       issuingOffice: source.issuingOffice || '', category: source.category || '', sourceType: source.sourceType || '',
       dateIssued: source.dateIssued || '', datePublished: source.datePublished || '',
@@ -298,7 +299,9 @@ export function createKnowledgeStore(connection, {
         const filtered = normalizedQuery
           ? sources.filter((source) => `${source.title || ''} ${source.documentNumber || ''} ${source.issuingOffice || ''} ${source.category || ''}`.toLowerCase().includes(normalizedQuery))
           : sources;
-        return Promise.all(filtered.slice(0, 100).map((source) => managerSourceRecord(source)));
+        const items = [];
+        for (const source of filtered.slice(0, 100)) items.push(await managerSourceRecord(source));
+        return items;
       });
     },
     // Returns a protected manager view of one source and its current draft or active content.

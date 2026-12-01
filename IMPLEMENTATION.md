@@ -1,5 +1,55 @@
 # TRAIL AI Desk — Implementation Reference
 
+## P01B-UI-POLISH-ALL-ROLES-01 (2026-12-01)
+
+Frontend-only shared-control adoption and interaction refinements. Modified implementation paths:
+
+| Files | Purpose |
+|---|---|
+| `src/components/dashboard-ui.tsx`, `src/app/admin-dashboard.tsx`, `src/app/kb-manager-dashboard.tsx` | Shared DashboardNavItem and compact MetricCard replace duplicate private helpers while keeping dark rails, real-data loading/error states and all destinations. Preview identities wrap and redundant Manager create navigation is reduced. |
+| `src/app/student-management.tsx`, `src/app/staff-management.tsx`, `src/app/password-requests.tsx` | Shared forms/actions/status badges; current-list search and empty feedback; preserved UUID selection and one-time credentials; clearer email-reset delivery limitation; row-local Manager lifecycle confirmation with busy/error states. Existing account/recovery handlers and payloads are unchanged. |
+| `src/app/office-assignments.tsx` | Shared action/status presentation and readable history/empty/reason labels. Existing selection reset, current-Office exclusion and assignment/end API semantics remain. |
+| `src/app/knowledge-source-management.tsx` | Shared controls, Office-list filters, history presentation and saved-form/dirty-state transitions. Save/Discard/Cancel guards workspace transitions; request-generation protections remain. Active Office is checked via existing getAssignedOffice before the existing create/update call, whose expectedRevision remains backend-enforced. Failed/invalid saves do not transition; 409 blocks stale retry; access loss clears inaccessible content and explains recovery. Submission requires a clean saved baseline. |
+| `src/components/desk-form.tsx`, `src/app/forgot-password.tsx`, `src/app/reset-password.tsx`, `src/app/change-initial-password.tsx`, `src/app/_layout.tsx` | Role-appropriate recovery back destination and wording, shared password fields/actions and restoration error controls. Existing validation, sign-in, logout, restoration, protected guards and APIs are retained. |
+| `src/components/student-desk.tsx`, `src/components/source-card.tsx`, `src/app/explore.tsx` | Readable message/citation typography, accurate session/history copy and retirement of the tutorial through a protected dashboard redirect. Source opening/safety and chat/resource/preview/logout handlers remain. |
+| `server/test/ui-interactions.test.mjs`, `server/test/ui-controls.test.mjs` | Isolated frontend handler/component tests extended for the new transitions, navigation, Manager confirmation and source links. No backend implementation change. |
+
+Only the five requested root documents were synchronized: UI_AUDIT.md, DESIGN.md, APP_FLOW.md, IMPLEMENTATION.md and TESTING.md. Unused styles belonging to migrated controls were removed; the existing Office Management screen, shared typography/token definitions and authentication services were not modified. No backend/schema/API contract changes, dependency installation, secrets, Git or live database operations occurred.
+
+Unsaved-change interception covers workspace actions and subscribes to router beforeRemove. Web also requests the browser's native beforeunload warning. Actual native-stack/gesture/browser-close handling is platform-dependent and NOT TESTED; no complete close protection, autosave or durable draft cache is claimed. No new publication, review or concern operation is available. Consulted the exact [Expo SDK 57 Router reference](https://docs.expo.dev/versions/v57.0.0/sdk/router.md) before implementation.
+
+## P01B-UI-MANAGEMENT-POLISH-01 (2026-12-01)
+
+`src/app/office-management.tsx` adopts existing FormField, ActionButton and StatusBadge without replacing the form/directory layout or dark navigation rail. Name/email/nonempty website validation now provides field-level feedback consistent with the inspected Office backend rules; omitted/blank website behavior and the existing saveOffice input shape are unchanged. A duplicate-name 409 is associated with the name field; storage/network save failures retain inspect-before-retry guidance. Operation-specific busy state and a synchronous shared mutation ref prevent duplicate save/status requests. Status errors render at the affected row; success updates the local returned status and triggers the existing directory refresh.
+
+The inline deactivation path still calls updateOfficeStatus using the Office UUID and a Boolean. Backend authorization and atomic assignment termination are unchanged. Reactivation still calls the same endpoint and does not restore assignments. Search continues through listOffices(query, signal) with the existing 250ms debounce; no new API, authentication behavior, collection or query contract was added. Optional contact details render as selectable text with safe missing-value conditions. Shared controls supply existing minimum target sizes, semantic typography and disabled/pressed/focus behavior.
+
+Only the Office screen, focused frontend test file and requested documentation changed. Consulted the exact [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/) before editing. TESTING.md records 35 passing frontend tests plus type/lint results; live database lifecycle effects and rendered browser/device behavior were not tested.
+
+## P01B-UI-DESIGN-SYSTEM-01 (2026-11-30)
+
+Shared presentation was refined without a page-wide migration. `brand.ts` retains Brand and DeskSpace and adds existing-value radius aliases, DeskStatus surfaces, DeskControl sizes/state opacity and opt-in DeskElevation values. `ui-controls.tsx` provides ActionButton/FormField/StatusBadge plus low-level controlStyles. Typography and AppText remain unchanged and authoritative.
+
+`desk-form.tsx` keeps its existing exported FormButton API but delegates action rendering to ActionButton; exported input styles reuse controlStyles. `forgot-password.tsx` replaces only the label/input presentation with FormField, retaining current state, validation, keyboard submit handler, generic confirmation and separate Student/Manager service calls. `dashboard-ui.tsx` reuses ActionButton for logout/actions/retry and StatusBadge for Planned labels, consolidates repeated button styles and uses existing semantic typography/status tokens. Dashboard actions with no handler are disabled. Existing dashboards consume DashboardError; other shared exports remain available without being force-migrated into their custom rails. global.css preserves focus/reduced-motion behavior and excludes native disabled controls from hover treatment.
+
+No backend, authentication/session, endpoint, Office, assignment, source ownership, draft/submission, RAG or concern workflow changed. No dependency was installed. All adoption is presentational; shared components do not authorize privileged actions. Consulted the exact [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/) before changes. Local checks passed as recorded in TESTING.md; browser/device layout and accessibility were not exercised.
+
+## P01B-UI-RESPONSIVE-ACCESSIBILITY-01 (2026-11-30)
+
+Frontend-only changes address UI_AUDIT U02/U04. `knowledge-source-management.tsx` uses useWindowDimensions for a below-900px vertical panel layout, removes fixed panel minimum widths, bounds inputs/actions, wraps headings and adds keyboard avoidance. Its existing request-generation, Office scope, creator/revision, draft/version and submission handlers remain unchanged. Added accessibility labels/states and live feedback describe real loading, selection and errors.
+
+`staff-login.tsx` renders a native HTML select only on web using React createElement and an explicitly typed select change event. It contains exactly admin/knowledge_manager options and reuses the existing selectedRole state and signIn call. Native platforms retain the existing menu, now with checked radio states and a selected-role value. The existing global font/focus rules cover select. Authentication services, endpoint contracts and guards were not modified.
+
+Small wrapping/shrink changes in both staff dashboards and dashboard-ui improve room for scaled content without replacing their shells or adding navigation. No Student screen redesign, backend changes, database work or dependencies were introduced. Consulted the exact [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/) and [Router reference](https://docs.expo.dev/versions/v57.0.0/sdk/router.md) before editing. Automated evidence and unverified rendered acceptance are recorded in TESTING.md.
+
+## P01B-UI-INTERACTION-FIX-01 (2026-11-30)
+
+Student Management consumes `useLocalSearchParams().studentId` as an internal UUID and resolves only safe fields from the existing Admin-authorized list. A selected-record summary appears before the provisioning form, with a highlighted matching list entry and explicit invalid/unavailable/loading/error states. Ordinary directory/provisioning/status/credential operations are retained. No additional Student detail screen or endpoint was created; records outside the returned 100-account list remain unavailable through this selection.
+
+`src/services/latest-request.ts` supplies abortable request generations. Knowledge Source Management uses separate scope/list and detail/history generations, session-token checks, Office-scope checks, selection clearing and a detail-loading state. Older successes, failures and finalizers cannot replace newer selections. `src/services/knowledge.ts` forwards optional AbortSignal for source detail and history reads through the existing API client. Saves/submissions block conflicting controls, check freshness after asynchronous reads and preserve selected saved/pending-review results when refreshing the same Office. Explicit Office/source refresh clears selection and revalidates scope. No automatic mutation retries were added.
+
+The existing backend remains authoritative; no authentication, authorization, endpoints, database or publication behavior changed. Remote reassignment becomes visible on refresh or another API operation, not through a new subscription. Isolated frontend tests and TypeScript/ESLint pass as recorded in TESTING.md; rendered acceptance remains NOT TESTED. Consulted the exact [Expo SDK 57 Router reference](https://docs.expo.dev/versions/v57.0.0/sdk/router.md#uselocalsearchparams) before editing navigation code.
+
 **Project:** TRAIL AI Desk  
 **Institution:** University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro Campus  
 **Document status:** Active implementation reference; current modernization pending owner acceptance  
@@ -188,6 +238,14 @@ The canonical stored role is `knowledge_manager` in the existing `users` collect
 
 `/kb-manager-dashboard` is available only to a real, active Knowledge-Base Manager whose initial password has been replaced. It obtains actual source status and links to the protected `/knowledge-source-management` workflow. That workflow supports manual office-information drafts, creator-only versioned edits, and submission without approval or publication. `requireRole()`, `requireAdmin()`, and `requireKnowledgeManager()` independently enforce server-side access. The existing Admin source routes were not broadened or converted into the final independent-review workflow.
 
+### 4.6.1 Role-focused dashboard refinement
+
+`src/components/dashboard-ui.tsx` supplies shared responsive headers, real-data metric cards, action/planned cards, accessible sign-out controls, and retryable error presentation for the two staff dashboards. `/admin-dashboard` now loads Students, Knowledge-Base Managers, and pending password-request totals through existing protected services and exposes only the three matching account/recovery workflows. Legacy knowledge-source controls were removed from that screen. `/kb-manager-dashboard` derives total, draft, pending-review, and verified counts from the existing manager source API and provides one prominent route to the existing source-management workflow. Office assignment and office-specific concerns remain visibly disabled Planned modules. No route guards, authentication services, backend authorization, or persistence schemas changed in this refinement.
+
+The subsequent Admin Dashboard UI review kept the same protected services and destinations but reorganized `/admin-dashboard` around a responsive dark navigation rail, compact API-derived metrics, and a searchable preview of returned Student or KB Manager accounts. Account metrics are labeled as current-list sizes because each endpoint is capped at 100 records; the password-request metric uses the backend's pending count. The preview has real status values, loading/empty/error states, and a link to each existing management screen. Unsupported activity, enrollment, and knowledge metrics from the visual reference were not added. The shared KB Manager dashboard and backend were not changed in this UI review. Rendered interaction and type/lint checks remain unverified for this change.
+
+P01B-GLOBAL-TYPOGRAPHY-STANDARDIZATION-01 added `src/constants/typography.ts` semantic text tokens and `src/components/app-text.tsx` for the platform system font. Student, Admin, and Knowledge-Base Manager screens use the shared text component; page titles, section/card headings, labels, buttons, and navigation labels in affected styles use the central scale. Web inputs use the same system stack through `src/global.css`; native inputs retain their platform system font. Intentional monospace credentials and code remain unchanged. TypeScript and focused ESLint passed through the installed Node binary; rendered web/mobile verification was not performed.
+
 ### 4.5 Admin Student account management
 
 **Status:** IMPLEMENTED AND LOCALLY REGRESSION-TESTED; LIVE STUDENT PROVISIONING NOT EXECUTED IN THIS CHECKPOINT
@@ -202,9 +260,13 @@ The screen keeps the returned identity summary and password only in component me
 
 ### 4.6 Admin-assisted Student password recovery
 
+P01B-KB-MANAGER-PASSWORD-RECOVERY-01 extends the Staff Login recovery link into a manager request form. The Admin request screen combines Student and manager records. Manager approval rechecks the active role inside a transaction, replaces only the hashed credential, increments `credentialVersion`, and marks the request handled atomically. Existing manager initial-password-change enforcement applies.
+
 **Status:** ADMIN-MANAGED TEMPORARY-PASSWORD RESET IMPLEMENTED AND LOCALLY REGRESSION-TESTED; LIVE ATLAS EXECUTION NOT PERFORMED
 
 The public Forgot Password operation records only a deduplicated request for an eligible active Student. `POST /api/admin/password-requests/:id/approve-reset` requires Admin authorization and explicit identity-verification confirmation, then generates a cryptographically random temporary password and hashes it with the existing salted-scrypt implementation.
+
+The P01B-STAFF-FORGOT-PASSWORD-ROLE-01 checkpoint made Forgot Password navigation visible only when `knowledge_manager` was selected; Admin selection rendered no recovery link. At that checkpoint manager recovery was unavailable. The subsequent P01B-KB-MANAGER-PASSWORD-RECOVERY-01 checkpoint implemented the manager request flow separately. Student recovery continues returning one generic response while ignoring Admin, Knowledge-Base Manager, inactive, and unknown accounts. Public reset-token consumption requires `role: student`, preventing Staff credentials from being changed even if a Staff-linked reset token exists.
 
 The MongoDB store performs the Student credential update and request resolution in one transaction. It requires an active Student and pending request, sets `mustChangePassword: true`, increments `credentialVersion`, and marks the request handled only after the credential update succeeds. Concurrent or repeated approvals produce only one successful reset. Dismissal changes no credential.
 
@@ -609,7 +671,7 @@ Documenting privacy controls does not establish legal compliance or correct runt
 
 ## 15. Configuration, environments, and operations
 
-The MongoDB configuration contract uses `MONGODB_URI` for the private connection string and `MONGODB_DATABASE` for the required explicit database name. The current validator accepts live mode only for the approved SRV host, username, and `trail_db` target, and permits demo mode only when both live MongoDB settings are absent. The provisioning CLI uses the same validation before password input, client creation, indexes, or account writes. Values, passwords, and the URI must never be written into this document. Nonsecret verification evidence belongs in [DATABASE.md](./DATABASE.md#20-mongodb-inspection-and-verification-register).
+MongoDB startup and provisioning share the validator for `MONGODB_URI` and `MONGODB_DATABASE`. The default live target is the approved Atlas SRV host, username, and `trail_db` database. Development can explicitly select the direct loopback replica-set target documented in [DATABASE.md](./DATABASE.md). Demo mode requires absent live settings and an unset target selector.
 
 Other exact configuration filenames, environment variables, startup commands, and deployment procedures have not been revalidated for this document.
 
@@ -774,3 +836,47 @@ Preparation or acceptance of this document does not authorize work by itself. Ph
 
 The native HTTP backend exposes the manager contracts through `server/src/app.mjs`. `server/src/db/knowledge-store.mjs` validates manual fields, keeps active and draft pointers separate, retains immutable draft history, applies revision checks and per-source operation locks, and submits without creating chunks or embeddings. Only office-verified manual information is supported here; upload and URL ingestion were not added to the manager workflow because the current legacy ingestion path processes content before the independent-approval gate.
 
+## P01B-LEGACY-ADMIN-KNOWLEDGE-SECURITY-01 current implementation (2026-11-25)
+
+`server/src/app.mjs` denies the complete legacy Admin source route family after the existing Admin guard; account and password-management routes remain. `server/src/server.mjs` no longer starts automatic source refresh, which previously could activate changed content while carrying forward verification. The old `/admin` knowledge screen now redirects to `/admin-dashboard`, and unused Admin source client methods and an obsolete Student-desk Admin link were removed. Manager-only draft/version/submit routes and Student published-content reads remain unchanged. The legacy store methods and their unit tests remain as inactive historical code; independent review and safe publication require separate implementation before any ingestion or refresh path is restored.
+
+## P01B-CUSTOM-KB-MANAGER-UI-01 current frontend implementation (2026-11-25)
+
+`src/app/kb-manager-dashboard.tsx` now uses the owner's dark-rail dashboard direction, real Manager source metrics, a six-row searchable and status-filtered preview, loading/empty/error/retry states, responsive rail navigation, account identity, and sign-out. Enabled knowledge actions lead to the existing `/knowledge-source-management` route. `src/app/knowledge-source-management.tsx` aligns its header with the same USTP/TRAIL workspace identity while retaining the existing protected form and version/submission handlers. Planned review, publication, office, concern, and settings items remain disabled. No backend, API contract, authorization, or database code changed.
+
+## P01B-OFFICE-DATA-CONTRACT-01 — design only (2026-11-30)
+
+## P01B-OFFICE-MANAGEMENT-01 subsequent implementation (2026-11-30)
+
+The Office subset is implemented in `server/src/db/office-store.mjs` with allowlist validation, safe responses, bounded name search, MongoDB updates, and duplicate-name error mapping. `server/src/db/mongo.mjs` initializes its three Office indexes during future authorized startup. `server/src/app.mjs` registers GET/POST Office collection and PATCH detail/status routes inside the existing Admin guard. `src/services/offices.ts` reuses the existing API/session client; `src/app/office-management.tsx` supplies create/edit/search/status UI and deactivation confirmation. The Admin Dashboard links to the protected route in `_layout.tsx`. `server/test/offices.test.mjs` uses isolated MongoDB-like fixtures and real authentication service/session validation; the full runner includes these tests.
+
+No assignment code or collection exists. The earlier full lifecycle contract remains planned: current deactivation updates only the Office document, without ending assignments or changing Manager accounts. No knowledge or concern flow was changed. Live persistence and rendered UI remain unverified by this checkpoint.
+
+## P01B-WEB-SESSION-PERSISTENCE-01 frontend restoration (2026-11-30)
+
+`src/services/auth.ts` previously kept sessions only in module memory. It now persists only real bearer token/expiry pairs through `src/services/web-session.ts` in tab-scoped `sessionStorage` under `trail.web-session.v1`. User identity, role and password-change flags are obtained anew from `/api/auth/me`, never restored from browser metadata. `_layout.tsx` holds navigation behind loading/error/retry UI until verification finishes. Definitive 401/403 or expired/malformed credentials clear storage; temporary network/server failure retains the credential without exposing protected screens. Logout clears storage immediately, cancels stale restoration results and attempts the existing backend revocation endpoint. No cookie auth or backend session contract was added. Native/denied-storage environments retain memory-only login; closed-browser persistence is not guaranteed. The new isolated frontend auth tests are included in the test runner.
+
+### Historical data-contract checkpoint evidence
+
+The finalized Office and Assignment target is recorded in [DATABASE.md](DATABASE.md#p01b-office-data-contract-01--finalized-design-contract-2026-11-30). Both target collections use ObjectId `_id` storage keys and UUID `id` application identifiers. Assignment references target `users.id` and `offices.id`; a partial unique active-assignment index is planned to enforce at most one active Office per Manager. Offices may have several Managers. The target lifecycle ends assignments on deactivation and does not restore them on reactivation, but this remains future assignment implementation. No Office/Assignment code was implemented by the earlier documentation-only checkpoint; the Office subset implemented afterward is described above.
+
+
+## P01B-OFFICE-ASSIGNMENT-01 / P01B-SESSION-REFRESH-UI-01 implementation (2026-11-30)
+
+`server/src/db/assignment-store.mjs` implements assignment indexes, transactions, safe reads, assignment/reassignment and termination. MongoDB startup registers the indexes. Office store and Mongo auth store integrate deactivation with assignment termination; auth service and routes forward the authenticated Admin for audit evidence. Real parent assignmentRevision writes coordinate concurrent assignment/deactivation. The partial unique index enforces at most one active relationship per Manager. No migration or startup was performed.
+
+`src/services/assignments.ts` uses the existing authenticated API client. `/office-assignments` is protected and linked from Admin Dashboard, Staff Management and Office Management. KB Manager Dashboard reads its actual assigned Office. The root layout's normal restoration text was removed; loading, backend verification, failure retry, token storage and role guards are unchanged. No office-scoped knowledge, concerns, or approval workflow was added. Earlier Planned-assignment descriptions are historical and superseded by this bounded implementation.
+
+## P01B-OFFICE-SCOPED-KNOWLEDGE-01 implementation (2026-11-30)
+
+`server/src/db/office-knowledge-store.mjs` is the active Manager source service, reusing the existing knowledge store through a database adapter that injects the MongoDB session and Office source filters. New source inserts receive officeId from the server. Transactions coordinate writes to the active account, Office and assignment; source version operations commit with that verified scope. Manager listing builds DTOs sequentially to avoid parallel database work inside one transaction. `app.mjs` routes all six source operation paths through the scoped service; `mongo.mjs` defines the Office source index. Historical low-level knowledge store methods remain internal helpers, not alternate HTTP authorization paths.
+
+The Manager dashboard and source workspace load the existing assigned-Office identity endpoint and use real scoped results; creation/editing are disabled without verified Office access. Existing creator/status rules, version history, reference validation and draft-only submission remain. Tests use synthetic assigned parents, transaction fixtures and mocked API/auth boundaries; no live DB, source backfill, embedding, ingestion, approval/publication or automatic refresh was run or added.
+
+## P01B-KNOWLEDGE-SUBMISSION-REGRESSION-01 UI correction (2026-11-30)
+
+Knowledge Source Management now confirms review submission inline instead of relying on the installed web Alert.alert no-op. Confirmation snapshots the saved source ID/revision; editing, saving or opening another source clears it. Confirm uses the existing submitKnowledgeManagerSource(id, revision) API function and existing backend transaction; a local in-flight guard blocks duplicate clicks. The returned pending_review DTO updates the selected source, disables editing/submission and refreshes history/list. No backend implementation, source ownership, assignment authorization or publication logic changed.
+
+## P01B-OFFICE-LIFECYCLE-AND-ASSIGNMENT-FIX-01 (2026-11-30)
+
+`office-management.tsx` now locates deactivation confirmation and errors beside the affected row, describes ending assignments while preserving Manager accounts, guards duplicate status requests and applies the returned Office status before background refresh. `office-assignments.tsx` derives alternatives from active Offices excluding the selected Manager's current active Office. Manager switches reset Office/history/confirmation state; stale/same-Office selections cannot submit. Missing alternatives disable reassignment and are explained in the UI. The backend API and transaction implementation did not change: Office deactivation and assignment termination remain atomic, reactivation does not restore assignments, and same-Office assignment remains idempotent. Regression tests cover zero/one/multiple Managers and unchanged history on same-Office repeats. No live runtime deactivation failure was reproduced.

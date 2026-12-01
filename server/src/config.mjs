@@ -18,15 +18,23 @@ function configurationValue(config, name) {
   return typeof config[name] === 'string' ? config[name].trim() : '';
 }
 
+// Checks the selected database target before startup or provisioning creates a client.
 export function validateMongoConfig(
   config = process.env,
   { allowDemo = true } = {},
 ) {
   const uri = configurationValue(config, 'MONGODB_URI');
   const databaseName = configurationValue(config, 'MONGODB_DATABASE');
+  const target = config.MONGODB_TARGET ?? 'atlas';
+  if (target !== 'atlas' && target !== 'local') {
+    throw new Error('MONGODB_TARGET must be atlas or local.');
+  }
+  if (target === 'local' && config.NODE_ENV !== 'development') {
+    throw new Error('Local MongoDB requires NODE_ENV=development.');
+  }
 
   if (!uri && !databaseName) {
-    if (!allowDemo) {
+    if (!allowDemo || config.MONGODB_TARGET !== undefined) {
       throw new Error('Live MongoDB configuration is required for this operation.');
     }
 
@@ -43,6 +51,17 @@ export function validateMongoConfig(
 
   if (databaseName !== MONGODB_TARGET.databaseName) {
     throw new Error(`MONGODB_DATABASE must be ${MONGODB_TARGET.databaseName}.`);
+  }
+
+  if (target === 'local') {
+    // Match the literal single-host address passed to the driver. Direct mode keeps discovery on loopback.
+    const [address, options, ...extra] = uri.split('?');
+    const localAddress = /^mongodb:\/\/(localhost|127\.0\.0\.1):27017\/(?:trail_db)?$/.test(address);
+    const localOptions = options?.split('&').sort().join('&') === 'directConnection=true&replicaSet=rs0';
+    if (!localAddress || !localOptions || extra.length) {
+      throw new Error('Local MongoDB connection configuration does not match the approved target.');
+    }
+    return { mode: 'live', uri, databaseName };
   }
 
   let parsed;

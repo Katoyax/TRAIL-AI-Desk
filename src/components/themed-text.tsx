@@ -1,4 +1,6 @@
-import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
+import { Typography } from '../constants/typography';
+import { Platform, StyleSheet, type TextProps } from 'react-native';
+import { AppText as Text } from './app-text';
 
 import { Fonts, ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -46,11 +48,7 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     fontWeight: 500,
   },
-  title: {
-    fontSize: 48,
-    fontWeight: 600,
-    lineHeight: 52,
-  },
+  title: { ...Typography.pageTitle },
   subtitle: {
     fontSize: 32,
     lineHeight: 44,

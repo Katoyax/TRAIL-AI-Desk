@@ -1,5 +1,67 @@
 # TRAIL AI Desk — Interface Design and User Experience Guide
 
+## P01B-UI-POLISH-ALL-ROLES-01 (2026-12-01)
+
+The Student experience remains chat-focused, with readable shared body typography for messages and larger citation metadata/links. Existing resource, source-link, profile/settings, concern-preview and logout handlers remain connected. Settings now accurately distinguishes transient chat history from restored sign-in. The legacy protected Explore screen redirects to the Student dashboard instead of showing developer tutorials. Student Login and Staff Login already use the shared branded layout and were retained; hero and monospace exceptions remain.
+
+Admin and Manager dark rails retain their layouts/branding but use DashboardNavItem and compact MetricCard. Preview names/emails can wrap instead of being silently truncated; small management captions use the shared caption floor. Management forms/actions now reuse FormField/ActionButton/StatusBadge where suitable. Student/Staff/request search explicitly covers the returned list only. Selected Student context is pinned under filtering. Manager lifecycle confirmation is located inside the affected account row, with busy/disabled Confirm/Cancel and separate error feedback. Office Assignment selection, same-Office exclusion, history and confirmations are preserved, with shared buttons/statuses and readable reason labels. Office Management was left unchanged.
+
+Student recovery and Manager recovery have distinct instructions and consistent role-appropriate Back navigation. The separate Student email-reset action is labeled Email reset link and explains that delivery configuration is required. Token-reset fallback wording requests Admin assistance rather than promising new emailed links. Mandatory password change says the user's workspace rather than incorrectly describing every role as Student. Session-restoration error actions use shared controls; its verification gate/timing is unchanged.
+
+### Unsaved knowledge drafts
+
+The editor compares all supported form fields with the last successfully opened/saved baseline. A visible live unsaved indicator and current-list search/status filters accompany the existing responsive panels. Switching source, New draft, Refresh and dashboard navigation offer inline Save and continue, Discard and continue, or Cancel switching. Invalid or failed saves preserve edits and do not continue. Saves have a synchronous duplicate guard, recheck the active Office using the existing protected read, and submit the existing source revision to the backend. Conflicts block retry until the source is reopened; access loss clears inaccessible content and explains that the draft was not saved. Submission is unavailable while edits are unsaved and still confirms the exact saved revision; submission never approves/publishes/indexes knowledge.
+
+Router beforeRemove interception complements the workspace controls; web beforeunload registers an advisory native-browser warning. These platform behaviors have not been rendered-tested and are not a guarantee against every browser close, reload, native gesture, process termination or forced logout. No autosave, persistent draft cache or new recovery endpoint was added. Inline decisions use cross-platform controls, not Alert.alert. Rendering at narrow/wide sizes, 200% zoom, software keyboards and screen readers remains NOT TESTED.
+
+## P01B-UI-MANAGEMENT-POLISH-01 — Office Management adoption (2026-12-01)
+
+Office Management retains its dark Admin rail, USTP logo, existing responsive form/directory cards and navigation. Its create/edit inputs and directory search now use FormField; save/new/edit/status/confirmation/refresh actions use ActionButton; Active/Inactive indicators use explicit StatusBadge labels. Shared typography, control sizes, focus styles and wrapping are reused instead of page-specific input/button styles. Contact details are displayed as selectable text, including optional email/phone/website, without adding external-link handlers or showing missing values as undefined.
+
+The official Office name is labeled required; description, location, public contact email/phone and website are labeled optional. Blank websites remain valid, including clearing an existing value. Nonempty URLs must be full HTTP(S) URLs without credentials, matching the existing backend policy; email/name validation feedback appears by the field. Duplicate-name conflicts appear at the name field; other save errors appear near the form with refresh-before-retry guidance. Success uses polite live feedback.
+
+Inline deactivation confirmation remains inside the affected row and explains assignment termination and non-restoration on reactivation. Confirm/Cancel and row actions have Office-specific accessible names and disabled/loading states. Status failures are shown beside the Office even when no confirmation is open. A shared in-flight ref guards Save and lifecycle operations; no automatic write retry was introduced. Search retains its existing debounced API behavior, with clear-search, truthful loading/empty/error/retry states and bounded-list wording. Cards/rows constrain width and text is not truncated. Rendered keyboard/focus, mobile, long-content and font-scaling acceptance remain NOT TESTED.
+
+## P01B-UI-DESIGN-SYSTEM-01 — shared foundations (2026-11-30)
+
+Typography remains authoritative in `src/constants/typography.ts`; `AppText` continues applying the platform system family without disabling font scaling. University assets, login hero/monospace exceptions and dark staff rails are unchanged. This checkpoint adopts shared foundations in a bounded set of components, not every page.
+
+| Foundation | Location / contract |
+|---|---|
+| Brand colors | `src/constants/brand.ts`: retain Brand navy/blue/gold, canvas/surface/pale, ink/muted/onNavy, line/inputBorder and semantic success/warning/error. No replacement palette. |
+| Spacing | Existing DeskSpace: 4/8/16/24/32/48; reuse in new shared controls and feedback. Screen-specific layout values may remain during incremental adoption. |
+| Radius | DeskRadius: input/button 12, panel 16, card 18, pill 999. Panel/button names expose existing values rather than introducing another radius scale. |
+| Status surfaces | DeskStatus success uses existing #E6F6EE, warning goldPale, error existing #FFF0F1, neutral pale; text colors reuse Brand. Status labels remain explicit and come from actual application state. |
+| Controls | DeskControl minimum target 44, comfortable height 52, 1px border, pressed opacity .85 and disabled opacity .6. Heights are minima; labels wrap and controls can grow. |
+| Elevation | DeskElevation flat 0 / raised 2. Existing surfaces remain flat. Raised elevation is optional for platforms supporting native elevation; no universal shadow effect or default raised card was added. |
+| Focus / hover | Existing global.css visible keyboard outlines and hover treatment remain; disabled native controls are now excluded from hover styling as well as aria-disabled controls. Native touch pressed feedback remains in the shared button. |
+
+`src/components/ui-controls.tsx` provides:
+
+- **ActionButton:** primary, secondary, danger-outline and inverse-on-dark variants; label/accessibilityLabel, onPress, loading, disabled, comfortable sizing, optional icons and container style. A missing handler, loading or disabled state makes the action unavailable. Text stays visible during loading. Disabled actions do not invoke the handler. Use the inverse variant on dark surfaces.
+- **FormField:** visible label, accessible name, optional hint/error and inputRef; forwards normal TextInput props. It preserves platform keyboard/autocomplete behavior and applies shared input typography, boundaries and optional error feedback. Existing forms can reuse `controlStyles.input` while retaining their current structure. A search field is the same FormField with an accurate search label and existing search handler; no separate search client was introduced.
+- **StatusBadge:** explicit label and success/warning/error/neutral tone. The badge has no authority to change backend status, role or knowledge eligibility; callers must map real states deliberately. Never infer approval from a color.
+
+Existing `FormButton` delegates to ActionButton while keeping its public props. DeskForm retains its shell/navigation and exports shared input styling. The Student/Manager Forgot Password field uses FormField without changing recovery submission. DashboardHeader logout, DashboardCard actions/planned badge and DashboardError retry use shared controls; MetricCard and feedback use shared typography/tokens. Repeated local button-state styles were removed from those helpers.
+
+Example usage:
+
+```tsx
+<ActionButton label="Refresh list" onPress={refresh} variant="secondary" loading={loading} />
+<FormField label="Search accounts" value={query} onChangeText={setQuery} />
+<StatusBadge label="Pending review" tone="warning" />
+```
+
+Keep existing inline confirmations as cross-platform inline panels; new adoption can compose ActionButton with their current confirmation/identity-verification handlers. No Alert.alert wrapper, duplicate confirmation system, generic navigation shell or speculative empty-state API was added. Screen-specific navigation and confirmation migrations require their own bounded adoption work. Rendered desktop/mobile, focus, large-font and screen-reader acceptance remain NOT TESTED; automated evidence is in TESTING.md.
+
+## P01B-UI-RESPONSIVE-ACCESSIBILITY-01 (2026-11-30)
+
+Knowledge Source Management stacks its list/editor panels below 900px, uses 16px mobile horizontal content padding and full-width shrinkable panels, and retains the existing wrapping desktop columns and university identity. Panel headings/actions may wrap; source titles remain untruncated. Inputs use shared body typography and bounded widths; long single-line reference URLs remain editable through native input scrolling. The screen uses iOS padding/Android height keyboard avoidance with scrollable forms and handled keyboard taps. Action controls have at least 44px minimum height and may grow with scaled text; busy/disabled/selected semantics, descriptive source labels, loading announcements and live error/success feedback are included.
+
+Staff Login retains the two approved role choices. Web uses a browser-native select with an explicit Login as label and the shared font/focus styling, allowing platform keyboard and screen-reader behavior. iOS/Android keep the existing disclosure with a selected-role accessibility value and correctly checked radio options. Admin selection still hides Forgot Password; Manager selection still opens Manager assistance. These are presentation changes, not changes to backend role enforcement.
+
+Admin/Manager overview headers and heading rows can wrap/shrink, Admin account filters wrap, and primary button text may grow/wrap. Shared dashboard headers/errors no longer force a minimum 220px error-copy width. Dark rails, cards, routes, AppText font-scaling defaults, intentional hero typography and monospace exceptions remain intact. Source-level checks pass; actual narrow/wide rendering, 200% zoom, screen readers, software keyboards and platform select appearance remain NOT TESTED.
+
 **Project:** TRAIL AI Desk  
 **Institution:** University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro Campus  
 **Document status:** Living design reference — recovered from the P00-E4 backup and modernized through an owner-authorized documentation batch  
@@ -218,7 +280,7 @@ The following remain open:
 |---|---|
 | Primary and secondary colors | Not yet approved |
 | Light and dark theme support | Not yet approved |
-| Font family and type scale | Not yet approved |
+| Font family and type scale | Shared system-font typography implemented in P01B-GLOBAL-TYPOGRAPHY-STANDARDIZATION-01; rendered acceptance remains pending |
 | Logo and icon treatment | Not yet approved |
 | Corner radius and elevation | Not yet approved |
 | Layout spacing system | Not yet approved |
@@ -243,6 +305,23 @@ Until specific styling is approved, designs should prioritize:
 Specific implementation tokens must not be invented as current project standards.
 
 ## 9. Typography, contrast, and accessibility
+
+### Shared typography implementation
+
+The frontend uses the platform system sans-serif font. On web, `src/global.css` selects `system-ui, -apple-system, Segoe UI, Roboto, sans-serif`; native text uses the platform system default. No custom university font file is bundled or claimed as official. `src/constants/typography.ts` owns the semantic scale, and `src/components/app-text.tsx` applies the common font to application text across Student, Admin, and Knowledge-Base Manager screens.
+
+| Use | Size / line height | Weight |
+|---|---|---|
+| Page title | 28 / 36 | Bold (700) |
+| Section heading | 22 / 30 | Semibold (600) |
+| Card heading | 18 / 26 | Semibold (600) |
+| Body | 16 / 24 | Regular (400) |
+| Form label | 14 / 20 | Medium (500) |
+| Button | 14 / 20 | Semibold (600) |
+| Navigation label | 14 / 20 | Medium (500) |
+| Caption | 12 / 18 | Regular (400) |
+
+Apply semantic tokens to new screen styles instead of copying size and weight literals. Existing large login hero text, compact data labels, and monospace temporary-password/code fields remain intentional exceptions. Let React Native scale text with user font settings, and keep long account names and knowledge titles in flexible containers. Rendered mobile and web typography acceptance is not yet verified for this checkpoint.
 
 **Relevant requirements:** NFR-001, NFR-002, NFR-010.
 
@@ -488,6 +567,12 @@ Historical local concern-preview screens do not prove real submission.
 
 ## 17. Admin management design
 
+### 17.0 Admin dashboard
+
+`/admin-dashboard` uses the owner's dark navigation rail and compact overview as its visual direction. It shows up to 100 returned Student and Knowledge-Base Manager accounts per protected list, plus the backend's pending Student and manager password-request count. A searchable six-row account preview shows names, email addresses, roles, and active status, with links to the existing management screens. Loading, empty, error, and retry states keep unavailable data distinct from zero.
+
+Knowledge-source controls and unsupported reference-design statistics or activity are absent from the Admin Dashboard. University Office Management, KB Manager Office Assignment, and Settings appear only as clearly labeled Planned content and do not imply stored office data or permissions. The navigation becomes a horizontal scroll row on narrow screens.
+
 **Relevant requirements:** FR-003, FR-024–FR-029, FR-032–FR-035; NFR-002, NFR-007, NFR-011.
 
 ### 17.1 Student account management
@@ -530,6 +615,12 @@ Controls should clearly communicate when submitted content is pending review.
 A successful submission must not be represented as approved publication within TRAIL.
 
 ## 18. Knowledge-Base Manager review design
+
+### P01B-CUSTOM-KB-MANAGER-UI-01 dashboard presentation (2026-11-25)
+
+The Manager dashboard follows the owner's reference with a dark USTP/TRAIL navigation rail, white workspace bar, compact status cards, and a searchable source preview. On narrow screens the rail becomes a horizontally scrollable navigation strip. Counts and rows come only from the protected Manager source response and are labeled as the returned list, which is capped by the API. Search and status filters operate on that returned list. The existing source-management form remains the sole place to create drafts, edit eligible drafts, view versions, and submit for review. Independent review, publication, office assignment, and office-specific concerns are visibly Planned and have no enabled action. Shared `AppText` and typography tokens are retained.
+
+`/kb-manager-dashboard` uses the same responsive header, cards, typography, loading, error, retry, account, and sign-out patterns as the Admin workspace. It derives total, draft, pending-review, and verified-source counts from the protected manager source response and links to the existing `/knowledge-source-management` workflow. Assigned University Office and Office-Specific Student Concerns remain disabled Planned modules.
 
 **Relevant requirements:** FR-030–FR-035; D-002–D-006, D-010.
 
@@ -672,7 +763,7 @@ The checklist is a proposed verification framework. Specific test thresholds and
 The following are not established by the available evidence or currently approved decisions:
 
 - Official theme and color palette.
-- Font family and typography system.
+- Any future official university font adoption or replacement of the current system-font standard.
 - Exact iconography and logo treatment.
 - Student dashboard layout.
 - Mobile and web navigation design.
@@ -734,6 +825,10 @@ Acceptance of the document is not acceptance of a completed visual design or pro
 
 ## 25. Project authority
 
+### P01B-OFFICE-MANAGEMENT-01 Office interface (2026-11-30)
+
+`/office-management` uses the existing dark Admin navigation rail, USTP logo, Brand colors, AppText and shared typography. Responsive form/list cards provide official Office name and optional public details, name search, create/edit actions, active/inactive labels, status controls, inline deactivation confirmation identifying the Office, mutation feedback, loading, empty/error states, and refresh/retry. Long Office names wrap. The Admin Dashboard's University offices entry now opens this protected screen. Assignments remain visibly Planned; a notice explains that deactivation currently affects only the Office record. Rendered desktop/mobile and keyboard acceptance are not yet verified.
+
 The project owner retains final authority over design, scope, implementation, repository modifications, and phase advancement.
 
 ChatGPT may prepare and review design documentation.
@@ -742,3 +837,17 @@ Codex may modify the repository only after receiving explicit, bounded authoriza
 
 This document does not authorize frontend redesign, new dependencies, source-code modifications, or phase advancement. Those actions require a separately authorized implementation scope.
 
+
+## P01B-OFFICE-ASSIGNMENT-01 and P01B-SESSION-REFRESH-UI-01 (2026-11-30)
+
+The protected Office Assignments screen uses the dark TRAIL/USTP navigation bar, shared AppText tokens, wrapping cards and accessible selection buttons. Select a Manager to see the current Office and retained history, choose an active Office, then confirm assignment/reassignment or termination. Inactive Managers remain visible but cannot receive assignments. Lists are real, bounded API results with loading, empty/error/retry and success states. Dashboard, Staff Management and Office Management link to the screen. The Manager dashboard shows the actual assigned Office or No Office Assigned; failed reads are labeled unavailable rather than unassigned. Knowledge review, Office administration and concern routing remain unavailable.
+
+Normal session restoration now displays only an accessible spinner, without visible verification text. Protected navigation still waits for backend verification. The error/retry/clear-session UI remains visible on temporary failures. Browser/mobile rendering remains unverified unless separately recorded in TESTING.md.
+
+## P01B-OFFICE-SCOPED-KNOWLEDGE-01 Manager presentation (2026-11-30)
+
+The dashboard displays the real assigned Office and preserves source preview search/status filters using only Office-authorized results. Create Draft is unavailable until a verified active Office is loaded. The source workspace shows No Active Office Assignment with Admin guidance when unassigned; loading and request errors are distinguished. Refresh Office and sources reloads permissions and clears source selection/version history when the Office changes. No Office selector or ownership override is presented. Source creator restrictions and draft submission controls remain. Shared branding, AppText and typography are retained; rendered acceptance remains unverified unless recorded in TESTING.md.
+
+## P01B-KNOWLEDGE-SUBMISSION-REGRESSION-01 confirmation (2026-11-30)
+
+Submit for review on an eligible owned Office draft shows an inline confirmation panel with Confirm submission and Cancel, accessible button labels and existing Brand/AppText styling. The copy states that only the saved draft is submitted and that submission does not approve, publish or index content. Working state disables actions; success displays pending_review through the existing status presentation. This replaces the native-only Alert path that was a no-op in the installed web adapter. Rendered acceptance remains pending.

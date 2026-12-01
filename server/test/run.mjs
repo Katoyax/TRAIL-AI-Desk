@@ -4,3 +4,7 @@ await import('./mobile-network.test.mjs');
 await import('./auth.test.mjs');
 await import('./verified-rag.test.mjs');
 await import('./knowledge.test.mjs');
+await import('./offices.test.mjs');
+await import('./web-session.test.mjs');
+await import('./assignments.test.mjs');
+await import('./office-knowledge.test.mjs');

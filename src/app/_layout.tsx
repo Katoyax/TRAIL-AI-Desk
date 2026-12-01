@@ -2,12 +2,19 @@ import { Stack, usePathname } from 'expo-router';
 import Head from 'expo-router/head';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActionButton } from '../components/ui-controls';
+import { AppText } from '../components/app-text';
+import { Brand } from '../constants/brand';
+import { Typography } from '../constants/typography';
 import '../global.css';
-import { signOut, useSession } from '../services/auth';
+import { restoreSession, signOut, useSession, useSessionRestoration } from '../services/auth';
 
 export default function RootLayout() {
   const session = useSession();
+  const restoration = useSessionRestoration();
   const pathname = usePathname();
+  useEffect(() => { void restoreSession(); }, []);
   useEffect(() => {
     if (!session?.expiresAt) return;
     const remaining = new Date(session.expiresAt).getTime() - Date.now();
@@ -15,6 +22,17 @@ export default function RootLayout() {
     const timer = setTimeout(signOut, remaining);
     return () => clearTimeout(timer);
   }, [session]);
+  // Do not mount protected navigation using an unverified browser credential.
+  if (restoration !== 'ready') return (
+    <View style={styles.restoration}>
+      {restoration === 'loading' ? <ActivityIndicator accessibilityLabel="Verifying session" color={Brand.blue} /> : null}
+      {restoration === 'error' ? <AppText accessibilityRole="alert" style={styles.message}>Your session could not be verified. Check your connection and try again.</AppText> : null}
+      {restoration === 'error' ? <>
+        <ActionButton label="Try again" onPress={() => void restoreSession()} />
+        <ActionButton label="Clear session and sign in" onPress={signOut} variant="secondary" />
+      </> : null}
+    </View>
+  );
   return (
     <>
       <Head>
@@ -56,6 +74,8 @@ export default function RootLayout() {
           <Stack.Screen name="student-management" />
           <Stack.Screen name="password-requests" />
           <Stack.Screen name="staff-management" />
+          <Stack.Screen name="office-management" />
+          <Stack.Screen name="office-assignments" />
         </Stack.Protected>
         <Stack.Protected guard={Boolean(
           session?.user.role === 'knowledge_manager' &&
@@ -69,3 +89,8 @@ export default function RootLayout() {
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  restoration: { flex: 1, backgroundColor: Brand.canvas, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 16 },
+  message: { color: Brand.ink, textAlign: 'center', ...Typography.body },
+});

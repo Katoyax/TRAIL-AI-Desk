@@ -1,16 +1,10 @@
-import { router } from 'expo-router';
+import { Typography } from '../constants/typography';
 import * as Clipboard from 'expo-clipboard';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { AppText as Text } from '../components/app-text';
+import { ActionButton, FormField, StatusBadge } from '../components/ui-controls';
 import { Brand } from '../constants/brand';
 import { ApiError } from '../services/api';
 import { useSession, validEmail } from '../services/auth';
@@ -36,7 +30,9 @@ function orderedStudents(items: StudentAccount[]) {
   });
 }
 
+// Manages Student accounts and opens an authorized list record selected by internal UUID.
 export default function StudentManagementScreen() {
+  const { studentId } = useLocalSearchParams<{ studentId?: string | string[] }>();
   const session = useSession();
   const { width } = useWindowDimensions();
   const token = session?.token;
@@ -49,6 +45,7 @@ export default function StudentManagementScreen() {
   const lifecycleGeneration = useRef(0);
 
   const [name, setName] = useState('');
+  const [search, setSearch] = useState('');
   const [studentIdNumber, setStudentIdNumber] = useState('');
   const [email, setEmail] = useState('');
   const [formError, setFormError] = useState('');
@@ -288,8 +285,12 @@ export default function StudentManagementScreen() {
   if (!session || session.demo || session.user.role !== 'admin') return null;
 
   const currentList = listState?.token === token ? listState : null;
-  const students = currentList?.items ?? [];
+  const allStudents = currentList?.items ?? [];
+  const students = allStudents.filter((student) => student.id === studentId || (student.name + ' ' + student.email + ' ' + (student.studentIdNumber || '')).toLowerCase().includes(search.trim().toLowerCase()));
   const listLoading = currentList === null || currentList.loading;
+  // Resolve only internal UUIDs against the existing Admin-authorized list, never contact identifiers.
+  const validReference = typeof studentId === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(studentId);
+  const selectedStudent = validReference ? allStudents.find((student) => student.id === studentId) : undefined;
   const activeCredential = credential?.owner === token ? credential : null;
   const twoColumns = width >= 900;
 
@@ -300,17 +301,28 @@ export default function StudentManagementScreen() {
           <Text style={styles.brand}>TRAIL AI Desk</Text>
           <Text style={styles.headerSubtitle}>Administrator Workspace</Text>
         </View>
-        <Pressable accessibilityRole="button" onPress={handleBack} style={styles.backButton}>
-          <Text style={styles.backButtonText}>Back to dashboard</Text>
-        </Pressable>
+        <ActionButton label="Back to dashboard" onPress={handleBack} variant="inverse" />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.eyebrow}>USER MANAGEMENT</Text>
         <Text accessibilityRole="header" style={styles.title}>Student Account Management</Text>
         <Text style={styles.subtitle}>
-          Admin-controlled provisioning for approved Student accounts. Public self-registration remains disabled.
+          Admin-controlled provisioning for approved Student accounts.
         </Text>
+
+        {studentId !== undefined ? <View style={styles.selectedSummary}>
+          <Text accessibilityRole="header" style={styles.cardTitle}>Selected Student</Text>
+          {!validReference ? <Text accessibilityRole="alert" style={styles.error}>This Student reference is invalid. Choose View Student from Password Reset Requests again.</Text>
+            : listLoading ? <Text accessibilityLiveRegion="polite" style={styles.stateText}>Loading the selected Student…</Text>
+            : currentList?.error ? <Text accessibilityRole="alert" style={styles.error}>The selected Student could not be loaded. Refresh the list to retry.</Text>
+            : selectedStudent ? <View accessibilityLiveRegion="polite">
+              <Text style={styles.studentName}>{selectedStudent.name}</Text>
+              <Text style={styles.studentEmail}>Student ID: {selectedStudent.studentIdNumber || 'Not assigned to this legacy account'}</Text>
+              <Text style={styles.studentEmail}>{selectedStudent.email}</Text>
+              <Text style={styles.stateText}>{selectedStudent.active ? 'Active' : 'Inactive'} · Account actions are available in the highlighted list record below.</Text>
+            </View> : <Text accessibilityRole="alert" style={styles.error}>This Student is not available in the current authorized list (up to 100 accounts). Refresh to retry or return to Password Reset Requests. No other account has been selected.</Text>}
+        </View> : null}
 
         <View style={[styles.sections, twoColumns && styles.sectionsWide]}>
           <View style={styles.card}>
@@ -319,8 +331,7 @@ export default function StudentManagementScreen() {
               Enter the approved Student identity. The backend assigns the Student role and generates a secure initial password.
             </Text>
 
-            <Text style={styles.label}>Full Name</Text>
-            <TextInput
+            <FormField label="Full Name"
               accessibilityLabel="Student full name"
               value={name}
               onChangeText={(value) => { setName(value); setFormError(''); }}
@@ -332,12 +343,11 @@ export default function StudentManagementScreen() {
               onSubmitEditing={() => studentIdInput.current?.focus()}
               placeholder="Approved Student name"
               placeholderTextColor={Brand.muted}
-              style={styles.input}
-            />
+             
+             />
 
-            <Text style={styles.label}>Student ID Number</Text>
-            <TextInput
-              ref={studentIdInput}
+            <FormField label="Student ID Number"
+              inputRef={studentIdInput}
               accessibilityLabel="Student ID Number"
               value={studentIdNumber}
               onChangeText={(value) => { setStudentIdNumber(value); setFormError(''); }}
@@ -349,12 +359,11 @@ export default function StudentManagementScreen() {
               onSubmitEditing={() => emailInput.current?.focus()}
               placeholder="Enter the approved Student ID Number"
               placeholderTextColor={Brand.muted}
-              style={styles.input}
-            />
+             
+             />
 
-            <Text style={styles.label}>Institutional Email</Text>
-            <TextInput
-              ref={emailInput}
+            <FormField label="Institutional Email"
+              inputRef={emailInput}
               accessibilityLabel="Student institutional email"
               value={email}
               onChangeText={(value) => { setEmail(value); setFormError(''); }}
@@ -368,22 +377,13 @@ export default function StudentManagementScreen() {
               onSubmitEditing={() => { void handleCreate(); }}
               placeholder="student@ustp.edu.ph"
               placeholderTextColor={Brand.muted}
-              style={styles.input}
-            />
+             
+             />
 
             {formError !== '' && <Text accessibilityRole="alert" style={styles.error}>{formError}</Text>}
             {notice !== '' && <Text accessibilityLiveRegion="polite" style={styles.success}>{notice}</Text>}
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ busy: creating, disabled: creating }}
-              disabled={creating}
-              onPress={() => { void handleCreate(); }}
-              style={[styles.primaryButton, creating && styles.disabledButton]}
-            >
-              {creating && <ActivityIndicator color={Brand.surface} />}
-              <Text style={styles.primaryButtonText}>{creating ? 'Creating account…' : 'Create Student Account'}</Text>
-            </Pressable>
+            <ActionButton label={creating ? 'Creating account…' : 'Create Student Account'} disabled={creating} onPress={() => { void handleCreate(); }} loading={creating} />
 
             {activeCredential && (
               <View style={styles.passwordCard} accessibilityLiveRegion="polite">
@@ -400,25 +400,9 @@ export default function StudentManagementScreen() {
                 </Text>
                 {copyStatus !== '' && <Text accessibilityLiveRegion="polite" style={styles.copyStatus}>{copyStatus}</Text>}
                 <View style={styles.passwordActions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={passwordRevealed ? 'Hide initial password' : 'Reveal initial password'}
-                    onPress={() => setPasswordRevealed((value) => !value)}
-                    style={styles.secondaryButton}
-                  >
-                    <Text style={styles.secondaryButtonText}>{passwordRevealed ? 'Hide password' : 'Reveal password'}</Text>
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Copy temporary password"
-                    onPress={() => { void handleCopyPassword(); }}
-                    style={styles.secondaryButton}
-                  >
-                    <Text style={styles.secondaryButtonText}>Copy password</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" onPress={clearInitialPassword} style={styles.textButton}>
-                    <Text style={styles.textButtonText}>Dismiss and clear</Text>
-                  </Pressable>
+                  <ActionButton label={passwordRevealed ? 'Hide password' : 'Reveal password'} accessibilityLabel={passwordRevealed ? 'Hide initial password' : 'Reveal initial password'} onPress={() => setPasswordRevealed((value) => !value)} variant="secondary" />
+                  <ActionButton label="Copy password" accessibilityLabel="Copy temporary password" onPress={() => { void handleCopyPassword(); }} variant="secondary" />
+                  <ActionButton label="Dismiss and clear" onPress={clearInitialPassword} variant="secondary" />
                 </View>
               </View>
             )}
@@ -430,11 +414,10 @@ export default function StudentManagementScreen() {
                 <Text accessibilityRole="header" style={styles.cardTitle}>Existing Students</Text>
                 <Text style={styles.cardDescription}>Up to 100 Student accounts, ordered deterministically.</Text>
               </View>
-              <Pressable accessibilityRole="button" onPress={handleRefresh} style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>Refresh list</Text>
-              </Pressable>
+              <ActionButton label="Refresh list" onPress={handleRefresh} variant="secondary" />
             </View>
 
+            <FormField label="Search Students in current list" value={search} onChangeText={setSearch} hint="Search returned accounts only. A selected Student remains visible." />
             {resetNotice !== '' && (
               <Text accessibilityLiveRegion="polite" style={styles.success}>{resetNotice}</Text>
             )}
@@ -453,11 +436,11 @@ export default function StudentManagementScreen() {
             ) : currentList?.error ? (
               <Text accessibilityRole="alert" style={styles.error}>{currentList.error}</Text>
             ) : students.length === 0 ? (
-              <Text style={styles.stateText}>No Student accounts are currently available.</Text>
+              <Text style={styles.stateText}>No Student accounts match the current list.</Text>
             ) : (
               <View style={styles.studentList}>
                 {students.map((student) => (
-                  <View key={student.id} style={styles.studentEntry}>
+                  <View key={student.id} style={[styles.studentEntry, selectedStudent?.id === student.id && styles.selectedEntry]}>
                     <View style={styles.studentRow}>
                       <View style={styles.studentCopy}>
                         <Text style={styles.studentName}>{student.name}</Text>
@@ -465,77 +448,30 @@ export default function StudentManagementScreen() {
                         <Text style={styles.studentEmail}>{student.email}</Text>
                       </View>
                       <View style={styles.studentActions}>
-                        <View style={[styles.statusBadge, student.active ? styles.statusActive : styles.statusInactive]}>
-                          <Text style={[styles.statusText, student.active ? styles.statusTextActive : styles.statusTextInactive]}>
-                            {student.active ? 'Active' : 'Inactive'}
-                          </Text>
-                        </View>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Reset password for ${student.name}`}
-                          accessibilityState={{ disabled: !student.active || resettingId !== null || statusUpdatingId !== null }}
-                          disabled={!student.active || resettingId !== null || statusUpdatingId !== null}
-                          onPress={() => {
+                        <StatusBadge label={student.active ? 'Active' : 'Inactive'} tone={student.active ? 'success' : 'neutral'} />
+                        <ActionButton label="Email reset link" accessibilityLabel={`Email a reset link to ${student.name}`} disabled={!student.active || resettingId !== null || statusUpdatingId !== null} onPress={() => {
                             setResetError('');
                             setResetNotice('');
                             setResetTarget(student);
-                          }}
-                          style={[styles.resetButton, (!student.active || resettingId !== null || statusUpdatingId !== null) && styles.disabledButton]}
-                        >
-                          <Text style={styles.resetButtonText}>Reset Password</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`${student.active ? 'Deactivate' : 'Reactivate'} ${student.name}`}
-                          accessibilityState={{
-                            busy: statusUpdatingId === student.id,
-                            disabled: statusUpdatingId !== null || resettingId !== null,
-                          }}
-                          disabled={statusUpdatingId !== null || resettingId !== null}
-                          onPress={() => {
+                          }} variant="secondary" />
+                        <ActionButton label={statusUpdatingId === student.id
+                              ? 'Updatingâ€¦'
+                              : student.active ? 'Deactivate' : 'Reactivate'} accessibilityLabel={`${student.active ? 'Deactivate' : 'Reactivate'} ${student.name}`} disabled={statusUpdatingId !== null || resettingId !== null} onPress={() => {
                             setLifecycleError('');
                             setLifecycleNotice('');
                             if (student.active) setLifecycleTarget(student);
                             else void handleStatusChange(student, true);
-                          }}
-                          style={[
-                            student.active ? styles.deactivateButton : styles.reactivateButton,
-                            (statusUpdatingId !== null || resettingId !== null) && styles.disabledButton,
-                          ]}
-                        >
-                          <Text style={student.active ? styles.deactivateButtonText : styles.reactivateButtonText}>
-                            {statusUpdatingId === student.id
-                              ? 'Updatingâ€¦'
-                              : student.active ? 'Deactivate' : 'Reactivate'}
-                          </Text>
-                        </Pressable>
+                          }} loading={statusUpdatingId === student.id} />
                       </View>
                     </View>
                     {resetTarget?.id === student.id && (
                       <View style={styles.confirmation}>
                         <Text style={styles.confirmationText}>
-                          Send a single-use reset link to {student.email}? The address cannot be changed here.
+                          Send a single-use reset link to {student.email}? This separate email action requires a configured delivery service. For Admin-assisted recovery, use Password Reset Requests. The address cannot be changed here.
                         </Text>
                         <View style={styles.confirmationActions}>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityState={{ busy: resettingId === student.id }}
-                            disabled={resettingId !== null}
-                            onPress={() => { void handleResetPassword(student); }}
-                            style={[styles.primarySmallButton, resettingId !== null && styles.disabledButton]}
-                          >
-                            <Text style={styles.primarySmallButtonText}>
-                              {resettingId === student.id ? 'Sending…' : 'Send reset email'}
-                            </Text>
-                          </Pressable>
-                          <Pressable
-                            accessibilityRole="button"
-                            disabled={resettingId !== null}
-                            onPress={() => setResetTarget(null)}
-                            style={styles.secondaryButton}
-                          >
-                            <Text style={styles.secondaryButtonText}>Cancel</Text>
-                          </Pressable>
+                          <ActionButton label={resettingId === student.id ? 'Sending…' : 'Send reset email'} disabled={resettingId !== null} onPress={() => { void handleResetPassword(student); }} loading={resettingId === student.id} />
+                          <ActionButton label="Cancel" disabled={resettingId !== null} onPress={() => setResetTarget(null)} variant="secondary" />
                         </View>
                       </View>
                     )}
@@ -545,26 +481,8 @@ export default function StudentManagementScreen() {
                           Deactivate {student.name} ({student.studentIdNumber || student.email})? The account data will be retained, but the Student will be signed out and unable to log in until reactivated.
                         </Text>
                         <View style={styles.confirmationActions}>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Confirm deactivation for ${student.name}`}
-                            accessibilityState={{ busy: statusUpdatingId === student.id }}
-                            disabled={statusUpdatingId !== null}
-                            onPress={() => { void handleStatusChange(student, false); }}
-                            style={[styles.deactivateConfirmButton, statusUpdatingId !== null && styles.disabledButton]}
-                          >
-                            <Text style={styles.deactivateConfirmButtonText}>
-                              {statusUpdatingId === student.id ? 'Deactivatingâ€¦' : 'Confirm Deactivation'}
-                            </Text>
-                          </Pressable>
-                          <Pressable
-                            accessibilityRole="button"
-                            disabled={statusUpdatingId !== null}
-                            onPress={() => setLifecycleTarget(null)}
-                            style={styles.secondaryButton}
-                          >
-                            <Text style={styles.secondaryButtonText}>Cancel</Text>
-                          </Pressable>
+                          <ActionButton label={statusUpdatingId === student.id ? 'Deactivatingâ€¦' : 'Confirm Deactivation'} accessibilityLabel={`Confirm deactivation for ${student.name}`} disabled={statusUpdatingId !== null} onPress={() => { void handleStatusChange(student, false); }} loading={statusUpdatingId === student.id} />
+                          <ActionButton label="Cancel" disabled={statusUpdatingId !== null} onPress={() => setLifecycleTarget(null)} variant="secondary" />
                         </View>
                       </View>
                     )}
@@ -580,31 +498,22 @@ export default function StudentManagementScreen() {
 }
 
 const styles = StyleSheet.create({
+  selectedSummary: { backgroundColor: Brand.pale, borderColor: Brand.blue, borderWidth: 1, borderRadius: 12, padding: 18, marginBottom: 18 },
+  selectedEntry: { borderColor: Brand.blue, borderWidth: 2, borderRadius: 10, padding: 10 },
   screen: { flex: 1, backgroundColor: Brand.canvas },
   header: { backgroundColor: Brand.navy, paddingHorizontal: 28, paddingVertical: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
   headerCopy: { flexShrink: 1 },
   brand: { color: Brand.surface, fontSize: 20, fontWeight: '800' },
   headerSubtitle: { color: Brand.onNavy, fontSize: 12, marginTop: 4 },
-  backButton: { borderWidth: 1, borderColor: Brand.onNavy, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
-  backButtonText: { color: Brand.surface, fontWeight: '700' },
   content: { width: '100%', maxWidth: 1120, alignSelf: 'center', padding: 24, paddingBottom: 64 },
   eyebrow: { color: Brand.blue, fontSize: 12, fontWeight: '800', letterSpacing: 1.3, marginTop: 12, marginBottom: 10 },
-  title: { color: Brand.navy, fontSize: 32, fontWeight: '800' },
+  title: { color: Brand.navy, ...Typography.pageTitle },
   subtitle: { color: Brand.muted, fontSize: 15, lineHeight: 24, marginTop: 10, marginBottom: 22 },
   sections: { gap: 18 },
   sectionsWide: { flexDirection: 'row', alignItems: 'flex-start' },
   card: { flex: 1, minWidth: 0, backgroundColor: Brand.surface, borderWidth: 1, borderColor: Brand.line, borderRadius: 14, padding: 22 },
-  cardTitle: { color: Brand.navy, fontSize: 20, fontWeight: '800' },
+  cardTitle: { color: Brand.navy, ...Typography.cardHeading },
   cardDescription: { color: Brand.muted, fontSize: 14, lineHeight: 21, marginTop: 7, marginBottom: 18 },
-  label: { color: Brand.ink, fontSize: 14, fontWeight: '700', marginBottom: 7 },
-  input: { minHeight: 50, borderWidth: 1, borderColor: Brand.inputBorder, borderRadius: 10, paddingHorizontal: 14, color: Brand.ink, backgroundColor: Brand.surface, fontSize: 15, marginBottom: 16 },
-  primaryButton: { minHeight: 50, backgroundColor: Brand.navy, borderRadius: 9, paddingHorizontal: 18, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  primaryButtonText: { color: Brand.surface, fontSize: 15, fontWeight: '800' },
-  disabledButton: { opacity: 0.55 },
-  secondaryButton: { minHeight: 44, borderWidth: 1, borderColor: Brand.blue, borderRadius: 8, paddingHorizontal: 14, justifyContent: 'center', alignItems: 'center' },
-  secondaryButtonText: { color: Brand.blue, fontSize: 13, fontWeight: '800' },
-  textButton: { minHeight: 44, paddingHorizontal: 4, justifyContent: 'center' },
-  textButtonText: { color: Brand.error, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
   error: { color: Brand.error, backgroundColor: '#FFF0F1', borderWidth: 1, borderColor: '#F0C5CA', borderRadius: 8, padding: 12, lineHeight: 20, marginBottom: 12 },
   success: { color: Brand.success, backgroundColor: '#EDF8F3', borderWidth: 1, borderColor: '#B8DECD', borderRadius: 8, padding: 12, lineHeight: 20, marginBottom: 12 },
   passwordCard: { marginTop: 18, padding: 16, borderRadius: 10, borderWidth: 1, borderColor: Brand.gold, backgroundColor: Brand.goldPale },
@@ -625,24 +534,8 @@ const styles = StyleSheet.create({
   studentCopy: { flex: 1, minWidth: 0 },
   studentName: { color: Brand.ink, fontSize: 15, fontWeight: '800' },
   studentEmail: { color: Brand.muted, fontSize: 13, marginTop: 4 },
-  statusBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  statusActive: { backgroundColor: '#E3F3EB' },
-  statusInactive: { backgroundColor: '#F3E8EA' },
-  statusText: { fontSize: 12, fontWeight: '800' },
-  statusTextActive: { color: Brand.success },
-  statusTextInactive: { color: Brand.error },
   studentActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
-  resetButton: { minHeight: 40, borderWidth: 1, borderColor: Brand.blue, borderRadius: 8, paddingHorizontal: 12, justifyContent: 'center' },
-  resetButtonText: { color: Brand.blue, fontSize: 12, fontWeight: '800' },
-  deactivateButton: { minHeight: 40, borderWidth: 1, borderColor: Brand.error, borderRadius: 8, paddingHorizontal: 12, justifyContent: 'center' },
-  deactivateButtonText: { color: Brand.error, fontSize: 12, fontWeight: '800' },
-  reactivateButton: { minHeight: 40, borderWidth: 1, borderColor: Brand.success, borderRadius: 8, paddingHorizontal: 12, justifyContent: 'center' },
-  reactivateButtonText: { color: Brand.success, fontSize: 12, fontWeight: '800' },
-  deactivateConfirmButton: { minHeight: 44, backgroundColor: Brand.error, borderRadius: 8, paddingHorizontal: 14, justifyContent: 'center' },
-  deactivateConfirmButtonText: { color: Brand.surface, fontSize: 13, fontWeight: '800' },
   confirmation: { borderTopWidth: 1, borderTopColor: Brand.line, backgroundColor: Brand.goldPale, padding: 14 },
   confirmationText: { color: Brand.ink, fontSize: 13, lineHeight: 20 },
   confirmationActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
-  primarySmallButton: { minHeight: 44, backgroundColor: Brand.navy, borderRadius: 8, paddingHorizontal: 14, justifyContent: 'center' },
-  primarySmallButtonText: { color: Brand.surface, fontSize: 13, fontWeight: '800' },
 });

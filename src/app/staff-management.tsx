@@ -1,7 +1,10 @@
+import { Typography } from '../constants/typography';
 import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { AppText as Text } from '../components/app-text';
+import { ActionButton, FormField, StatusBadge } from '../components/ui-controls';
 import { Brand } from '../constants/brand';
 import { ApiError } from '../services/api';
 import { useSession, validEmail } from '../services/auth';
@@ -27,6 +30,8 @@ export default function StaffManagementScreen() {
   const emailInput = useRef<TextInput>(null);
   const generation = useRef(0);
   const [name, setName] = useState('');
+  const [search, setSearch] = useState('');
+  const [lifecycleFailed, setLifecycleFailed] = useState(false);
   const [email, setEmail] = useState('');
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState('');
@@ -129,7 +134,7 @@ export default function StaffManagementScreen() {
 
   const handleStatusChange = async (manager: KnowledgeManagerAccount, active: boolean) => {
     if (!token || statusUpdatingId) return;
-    setStatusUpdatingId(manager.id);
+    setStatusUpdatingId(manager.id); setLifecycleFailed(false);
     setLifecycleMessage('');
     try {
       const result = await updateKnowledgeManagerStatus(manager.id, active);
@@ -142,7 +147,7 @@ export default function StaffManagementScreen() {
         : `${result.user.name} has been deactivated. Existing sessions are no longer valid.`);
       setLifecycleTarget(null);
     } catch (cause) {
-      setLifecycleMessage(cause instanceof Error ? cause.message : 'Unable to update the manager account.');
+      setLifecycleFailed(true); setLifecycleMessage(cause instanceof Error ? cause.message : 'Unable to update the manager account.');
     } finally {
       setStatusUpdatingId(null);
     }
@@ -161,29 +166,23 @@ export default function StaffManagementScreen() {
           <Text style={styles.brand}>TRAIL AI Desk</Text>
           <Text style={styles.headerSubtitle}>Administrator Workspace</Text>
         </View>
-        <Pressable accessibilityRole="button" onPress={() => { clearCredential(); router.replace('/admin-dashboard'); }} style={styles.backButton}>
-          <Text style={styles.backButtonText}>Back to dashboard</Text>
-        </Pressable>
+        <ActionButton label="Back to dashboard" onPress={() => { clearCredential(); router.replace('/admin-dashboard'); }} variant="inverse" />
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.eyebrow}>STAFF MANAGEMENT</Text>
         <Text accessibilityRole="header" style={styles.title}>Knowledge-Base Manager Accounts</Text>
+        <ActionButton label="Manage Office assignments" onPress={() => router.push('/office-assignments')} variant="inverse" />
         <Text style={styles.subtitle}>Provision the independent knowledge-governance role. This workflow cannot create Admin accounts.</Text>
 
         <View style={[styles.sections, twoColumns && styles.sectionsWide]}>
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Create Knowledge-Base Manager</Text>
-            <Text style={styles.cardDescription}>The backend fixes the role and generates a secure temporary password.</Text>
-            <Text style={styles.label}>Full Name</Text>
-            <TextInput accessibilityLabel="Knowledge-Base Manager full name" value={name} onChangeText={(value) => { setName(value); setFormError(''); }} editable={!creating} maxLength={100} autoCapitalize="words" autoComplete="name" returnKeyType="next" onSubmitEditing={() => emailInput.current?.focus()} style={styles.input} />
-            <Text style={styles.label}>Registered Email</Text>
-            <TextInput ref={emailInput} accessibilityLabel="Knowledge-Base Manager registered email" value={email} onChangeText={(value) => { setEmail(value); setFormError(''); }} editable={!creating} maxLength={254} autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" returnKeyType="go" onSubmitEditing={() => { void handleCreate(); }} style={styles.input} />
+            <Text style={styles.cardDescription}>Create an authorized Knowledge-Base Manager account. Initial credentials are shown once for private delivery.</Text>
+            <FormField label="Full Name" accessibilityLabel="Knowledge-Base Manager full name" value={name} onChangeText={(value) => { setName(value); setFormError(''); }} editable={!creating} maxLength={100} autoCapitalize="words" autoComplete="name" returnKeyType="next" onSubmitEditing={() => emailInput.current?.focus()}  />
+            <FormField label="Registered Email" inputRef={emailInput} accessibilityLabel="Knowledge-Base Manager registered email" value={email} onChangeText={(value) => { setEmail(value); setFormError(''); }} editable={!creating} maxLength={254} autoCapitalize="none" autoCorrect={false} autoComplete="email" keyboardType="email-address" returnKeyType="go" onSubmitEditing={() => { void handleCreate(); }}  />
             {formError !== '' && <Text accessibilityRole="alert" style={styles.error}>{formError}</Text>}
             {notice !== '' && <Text accessibilityLiveRegion="polite" style={styles.success}>{notice}</Text>}
-            <Pressable accessibilityRole="button" accessibilityState={{ busy: creating, disabled: creating }} disabled={creating} onPress={() => { void handleCreate(); }} style={[styles.primaryButton, creating && styles.disabledButton]}>
-              {creating && <ActivityIndicator color={Brand.surface} />}
-              <Text style={styles.primaryButtonText}>{creating ? 'Creating account…' : 'Create Manager Account'}</Text>
-            </Pressable>
+            <ActionButton label={creating ? 'Creating account…' : 'Create Manager Account'} disabled={creating} onPress={() => { void handleCreate(); }} loading={creating} />
 
             {activeCredential && (
               <View style={styles.passwordCard} accessibilityLiveRegion="polite">
@@ -195,9 +194,9 @@ export default function StaffManagementScreen() {
                 <Text style={styles.passwordNotice}>Deliver privately. The manager must replace this password before dashboard access.</Text>
                 {copyStatus !== '' && <Text accessibilityLiveRegion="polite" style={styles.copyStatus}>{copyStatus}</Text>}
                 <View style={styles.actions}>
-                  <Pressable accessibilityRole="button" onPress={() => setPasswordRevealed((value) => !value)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>{passwordRevealed ? 'Hide password' : 'Reveal password'}</Text></Pressable>
-                  <Pressable accessibilityRole="button" onPress={() => { void handleCopyPassword(); }} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Copy password</Text></Pressable>
-                  <Pressable accessibilityRole="button" onPress={clearCredential} style={styles.textButton}><Text style={styles.textButtonText}>Dismiss and clear</Text></Pressable>
+                  <ActionButton label={passwordRevealed ? 'Hide password' : 'Reveal password'} onPress={() => setPasswordRevealed((value) => !value)} variant="secondary" />
+                  <ActionButton label="Copy password" onPress={() => { void handleCopyPassword(); }} variant="secondary" />
+                  <ActionButton label="Dismiss and clear" onPress={clearCredential} variant="secondary" />
                 </View>
               </View>
             )}
@@ -206,34 +205,35 @@ export default function StaffManagementScreen() {
           <View style={styles.card}>
             <View style={styles.headingRow}>
               <Text style={styles.cardTitle}>Existing Managers</Text>
-              <Pressable accessibilityRole="button" onPress={() => setReload((value) => value + 1)}><Text style={styles.link}>Refresh</Text></Pressable>
+              <ActionButton label="Refresh" onPress={() => setReload((value) => value + 1)} variant="secondary" />
             </View>
-            {lifecycleMessage !== '' && <Text accessibilityLiveRegion="polite" style={styles.statusMessage}>{lifecycleMessage}</Text>}
+            <FormField label="Search Managers in current list" value={search} onChangeText={setSearch} />
+            {currentList && !currentList.loading && !currentList.error && currentList.items.length > 0 && !currentList.items.some((manager) => (manager.name + ' ' + manager.email).toLowerCase().includes(search.trim().toLowerCase())) ? <Text style={styles.empty}>No Managers match the current list search.</Text> : null}
+            {lifecycleMessage !== '' && <Text accessibilityRole={lifecycleFailed ? 'alert' : undefined} accessibilityLiveRegion="polite" style={lifecycleFailed ? styles.error : styles.statusMessage}>{lifecycleMessage}</Text>}
             {!currentList || currentList.loading ? <ActivityIndicator color={Brand.blue} /> : currentList.error !== '' ? (
               <Text accessibilityRole="alert" style={styles.error}>{currentList.error}</Text>
-            ) : currentList.items.length === 0 ? <Text style={styles.empty}>No Knowledge-Base Manager accounts found.</Text> : currentList.items.map((manager) => (
+            ) : currentList.items.length === 0 ? <Text style={styles.empty}>No Knowledge-Base Manager accounts found.</Text> : currentList.items.filter((manager) => (manager.name + ' ' + manager.email).toLowerCase().includes(search.trim().toLowerCase())).map((manager) => (
               <View key={manager.id} style={styles.accountRow}>
                 <Text style={styles.accountName}>{manager.name}</Text>
                 <Text style={styles.accountEmail}>{manager.email}</Text>
-                <Text style={[styles.badge, manager.active ? styles.activeBadge : styles.inactiveBadge]}>{manager.active ? 'Active' : 'Inactive'}</Text>
-                <Pressable accessibilityRole="button" disabled={statusUpdatingId === manager.id} onPress={() => setLifecycleTarget(manager)} style={styles.secondaryButton}>
-                  <Text style={styles.secondaryButtonText}>{statusUpdatingId === manager.id ? 'Updating…' : manager.active ? 'Deactivate' : 'Reactivate'}</Text>
-                </Pressable>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {lifecycleTarget && (
+                <StatusBadge label={manager.active ? 'Active' : 'Inactive'} tone={manager.active ? 'success' : 'neutral'} />
+                <ActionButton label={statusUpdatingId === manager.id ? 'Updating…' : manager.active ? 'Deactivate' : 'Reactivate'} accessibilityLabel={`${manager.active ? 'Deactivate' : 'Reactivate'} ${manager.name}`} disabled={statusUpdatingId !== null} onPress={() => setLifecycleTarget(manager)} variant="secondary" />
+              {lifecycleTarget?.id === manager.id && (
           <View style={styles.confirmCard} accessibilityRole="alert">
             <Text style={styles.cardTitle}>{lifecycleTarget.active ? 'Deactivate' : 'Reactivate'} {lifecycleTarget.name}?</Text>
             <Text style={styles.cardDescription}>{lifecycleTarget.active ? 'Existing sessions will become invalid immediately.' : 'Old sessions remain invalid; the manager must sign in again.'}</Text>
             <View style={styles.actions}>
-              <Pressable accessibilityRole="button" onPress={() => { void handleStatusChange(lifecycleTarget, !lifecycleTarget.active); }} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Confirm</Text></Pressable>
-              <Pressable accessibilityRole="button" onPress={() => setLifecycleTarget(null)} style={styles.secondaryButton}><Text style={styles.secondaryButtonText}>Cancel</Text></Pressable>
+              <ActionButton label="Confirm" disabled={statusUpdatingId !== null} loading={statusUpdatingId !== null} onPress={() => { void handleStatusChange(lifecycleTarget, !lifecycleTarget.active); }} variant="primary" />
+              <ActionButton label="Cancel" disabled={statusUpdatingId !== null} onPress={() => setLifecycleTarget(null)} variant="secondary" />
             </View>
           </View>
         )}
+</View>
+            ))}
+          </View>
+        </View>
+
+        
       </ScrollView>
     </View>
   );
@@ -244,26 +244,15 @@ const styles = StyleSheet.create({
   header: { minHeight: 76, paddingHorizontal: 28, paddingVertical: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, backgroundColor: Brand.navy },
   brand: { color: Brand.surface, fontSize: 20, fontWeight: '800' },
   headerSubtitle: { color: Brand.onNavy, fontSize: 12, marginTop: 4 },
-  backButton: { borderWidth: 1, borderColor: Brand.onNavy, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
-  backButtonText: { color: Brand.surface, fontWeight: '700' },
   content: { width: '100%', maxWidth: 1120, alignSelf: 'center', padding: 24, paddingBottom: 64 },
   eyebrow: { color: Brand.blue, fontSize: 12, fontWeight: '800', letterSpacing: 1.3, marginTop: 12, marginBottom: 10 },
-  title: { color: Brand.navy, fontSize: 32, fontWeight: '800' },
+  title: { color: Brand.navy, ...Typography.pageTitle },
   subtitle: { color: Brand.muted, fontSize: 15, lineHeight: 24, marginTop: 10, marginBottom: 22 },
   sections: { gap: 18 },
   sectionsWide: { flexDirection: 'row', alignItems: 'flex-start' },
   card: { flex: 1, minWidth: 0, backgroundColor: Brand.surface, borderWidth: 1, borderColor: Brand.line, borderRadius: 14, padding: 22 },
-  cardTitle: { color: Brand.navy, fontSize: 19, fontWeight: '800', marginBottom: 10 },
+  cardTitle: { color: Brand.navy, marginBottom: 10, ...Typography.cardHeading },
   cardDescription: { color: Brand.muted, fontSize: 14, lineHeight: 22, marginBottom: 14 },
-  label: { color: Brand.ink, fontSize: 14, fontWeight: '700', marginTop: 10, marginBottom: 7 },
-  input: { minHeight: 52, borderWidth: 1, borderColor: Brand.inputBorder, borderRadius: 10, paddingHorizontal: 14, color: Brand.ink, fontSize: 15 },
-  primaryButton: { minHeight: 46, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start', backgroundColor: Brand.navy, borderRadius: 8, paddingHorizontal: 18, paddingVertical: 11, marginTop: 14 },
-  primaryButtonText: { color: Brand.surface, fontWeight: '700' },
-  disabledButton: { opacity: 0.6 },
-  secondaryButton: { minHeight: 42, justifyContent: 'center', backgroundColor: Brand.pale, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 9 },
-  secondaryButtonText: { color: Brand.navy, fontWeight: '700' },
-  textButton: { minHeight: 42, justifyContent: 'center', paddingHorizontal: 8 },
-  textButtonText: { color: Brand.blue, fontWeight: '700', textDecorationLine: 'underline' },
   error: { color: Brand.error, backgroundColor: '#FFF0F1', borderRadius: 8, padding: 12, marginTop: 12 },
   success: { color: Brand.success, backgroundColor: '#E6F6EE', borderRadius: 8, padding: 12, marginTop: 12 },
   passwordCard: { backgroundColor: Brand.goldPale, borderRadius: 10, padding: 16, marginTop: 18 },
@@ -275,14 +264,10 @@ const styles = StyleSheet.create({
   copyStatus: { color: Brand.success, fontSize: 13, marginTop: 8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   headingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  link: { color: Brand.blue, fontWeight: '800', padding: 10 },
   statusMessage: { color: Brand.blue, fontSize: 13, lineHeight: 20, marginBottom: 12 },
   empty: { color: Brand.muted, fontSize: 14 },
   accountRow: { borderTopWidth: 1, borderTopColor: Brand.line, paddingVertical: 14, gap: 7 },
   accountName: { color: Brand.navy, fontSize: 15, fontWeight: '800' },
   accountEmail: { color: Brand.muted, fontSize: 13 },
-  badge: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, fontSize: 12, fontWeight: '800' },
-  activeBadge: { color: Brand.success, backgroundColor: '#E6F6EE' },
-  inactiveBadge: { color: Brand.error, backgroundColor: '#FFF0F1' },
   confirmCard: { backgroundColor: Brand.surface, borderWidth: 2, borderColor: Brand.warning, borderRadius: 14, padding: 20, marginTop: 18 },
 });

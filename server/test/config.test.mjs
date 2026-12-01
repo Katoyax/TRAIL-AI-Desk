@@ -4,12 +4,46 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   MONGODB_TARGET,
+  validateConfig,
   validateMongoConfig,
 } from '../src/config.mjs';
 import { connectMongo } from '../src/db/mongo.mjs';
 
 const approvedUri =
   'mongodb+srv://trail_db:test-password@cluster1.9duxxbp.mongodb.net/';
+
+const localUri = 'mongodb://127.0.0.1:27017/trail_db?replicaSet=rs0&directConnection=true';
+const localConfig = {
+  MONGODB_TARGET: 'local', NODE_ENV: 'development', MONGODB_DATABASE: 'trail_db', MONGODB_URI: localUri,
+};
+
+test('startup accepts the explicit development target on either loopback host and preserves Atlas', () => {
+  for (const uri of [localUri, localUri.replace('127.0.0.1', 'localhost')]) {
+    const config = { ...localConfig, MONGODB_URI: uri };
+    assert.equal(validateConfig(config), config);
+    assert.deepEqual(validateMongoConfig(config), { mode: 'live', uri, databaseName: 'trail_db' });
+  }
+  assert.equal(validateMongoConfig({
+    MONGODB_TARGET: 'atlas', NODE_ENV: 'production', MONGODB_DATABASE: 'trail_db', MONGODB_URI: approvedUri,
+  }).mode, 'live');
+});
+
+test('local validation fails closed for incorrect targets, environments and connection options', () => {
+  for (const override of [
+    { MONGODB_TARGET: undefined }, { MONGODB_TARGET: 'unknown' },
+    { NODE_ENV: 'production' }, { NODE_ENV: undefined }, { MONGODB_URI: approvedUri },
+    { MONGODB_URI: undefined, MONGODB_DATABASE: undefined }, { MONGODB_DATABASE: 'other' },
+    ...[
+      localUri.replace('127.0.0.1', 'other.example'), localUri.replace('127.0.0.1', 'localhost,other.example'),
+      localUri.replace('27017', '27018'), localUri.replace('trail_db', 'other'),
+      localUri.replace('rs0', 'rs1'), localUri.replace('replicaSet=rs0&', ''),
+      localUri.replace('&directConnection=true', ''), localUri.replace('true', 'false'),
+      localUri + '&replicaSet=other', localUri + '&proxyHost=other.example',
+    ].map((uri) => ({ MONGODB_URI: uri })),
+  ]) {
+    assert.throws(() => validateConfig({ ...localConfig, ...override }), /MongoDB|MONGODB/);
+  }
+});
 
 test('MongoDB validation preserves explicit demo mode only when live settings are absent', () => {
   assert.deepEqual(validateMongoConfig({}), {
@@ -95,16 +129,22 @@ test('MongoDB connection initialization selects only the validated trail_db targ
     close: async () => {},
   });
 
-  const connection = await connectMongo({
-    uri: approvedUri,
-    databaseName: 'trail_db',
-    logger: { info() {}, error() {} },
-    clientFactory,
-  });
+  for (const [mongoTarget, uri] of [['atlas', approvedUri], ['local', localUri]]) {
+    connected = false;
+    selectedDatabase = undefined;
+    const connection = await connectMongo({
+      uri,
+      mongoTarget,
+      nodeEnv: 'development',
+      databaseName: 'trail_db',
+      logger: { info() {}, error() {} },
+      clientFactory,
+    });
 
-  assert.equal(connected, true);
-  assert.equal(selectedDatabase, 'trail_db');
-  assert.equal(connection.database, database);
+    assert.equal(connected, true);
+    assert.equal(selectedDatabase, 'trail_db');
+    assert.equal(connection.database, database);
+  }
 });
 
 test('Admin provisioning rejects a legacy database target before password input or database work', () => {

@@ -1,14 +1,10 @@
+import { Typography } from '../constants/typography';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '../components/app-text';
+import { ActionButton, FormField, StatusBadge } from '../components/ui-controls';
 import { Brand } from '../constants/brand';
 import {
   approvePasswordResetRequest,
@@ -37,7 +33,7 @@ function readableDate(value: string | null) {
   return Number.isFinite(date.getTime()) ? date.toLocaleString() : 'Invalid date';
 }
 
-// Lets an authenticated Admin review, approve, or dismiss Student recovery requests.
+// Lets an authenticated Admin review, approve, or dismiss Student and manager recovery requests.
 export default function PasswordRequestsScreen() {
   const session = useSession();
   const token = session?.token;
@@ -49,6 +45,7 @@ export default function PasswordRequestsScreen() {
   const [actionId, setActionId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [actionError, setActionError] = useState('');
+  const [search, setSearch] = useState('');
   const [approvalTarget, setApprovalTarget] = useState<PasswordResetRequest | null>(null);
   const [identityVerified, setIdentityVerified] = useState(false);
   const [credential, setCredential] = useState<OneTimeCredential | null>(null);
@@ -156,7 +153,7 @@ export default function PasswordRequestsScreen() {
       setCopyStatus('');
       setApprovalTarget(null);
       setIdentityVerified(false);
-      setMessage('Student password reset completed. Deliver the temporary password through an approved private channel.');
+      setMessage('Password reset completed. Deliver the temporary password through an approved private channel.');
     } catch (cause) {
       if (actionGeneration.current === generation) {
         const detail = cause instanceof Error ? cause.message : 'The reset could not be confirmed.';
@@ -167,7 +164,7 @@ export default function PasswordRequestsScreen() {
     }
   };
 
-  // Dismisses a pending request without changing the Student credential.
+  // Dismisses a pending request without changing the account credential.
   const dismissRequest = async (request: PasswordResetRequest) => {
     if (actionId) return;
     const generation = ++actionGeneration.current;
@@ -188,7 +185,7 @@ export default function PasswordRequestsScreen() {
       });
       setApprovalTarget(null);
       setIdentityVerified(false);
-      setMessage('Request dismissed without changing the Student password.');
+      setMessage('Request dismissed without changing the account password.');
     } catch (cause) {
       if (actionGeneration.current === generation) {
         setActionError(cause instanceof Error ? cause.message : 'Unable to dismiss the request.');
@@ -218,16 +215,14 @@ export default function PasswordRequestsScreen() {
           <Text style={styles.brand}>TRAIL AI Desk</Text>
           <Text style={styles.headerSubtitle}>Administrator Workspace</Text>
         </View>
-        <Pressable accessibilityRole="button" onPress={handleBack} style={styles.headerButton}>
-          <Text style={styles.headerButtonText}>Back to dashboard</Text>
-        </Pressable>
+        <ActionButton label="Back to dashboard" onPress={handleBack} variant="inverse" />
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.eyebrow}>ACCOUNT RECOVERY</Text>
         <Text accessibilityRole="header" style={styles.title}>Password Reset Requests</Text>
         <Text style={styles.subtitle}>
-          Review Student recovery-assistance requests, verify identity, and issue a one-time temporary password.
+          Review Student and Knowledge-Base Manager recovery requests, verify identity, and issue a one-time temporary password.
         </Text>
 
         <View style={styles.warning}>
@@ -241,19 +236,18 @@ export default function PasswordRequestsScreen() {
             <Text style={styles.summaryLabel}>Pending requests</Text>
             <Text style={styles.summaryValue}>{current?.pendingCount ?? '—'}</Text>
           </View>
-          <Pressable accessibilityRole="button" onPress={refresh} style={styles.secondaryButton}>
-            <Text style={styles.secondaryButtonText}>Refresh</Text>
-          </Pressable>
+          <ActionButton label="Refresh" onPress={refresh} variant="secondary" />
         </View>
 
+        <FormField label="Search requests in current list" value={search} onChangeText={setSearch} />
         {message !== '' && <Text accessibilityLiveRegion="polite" style={styles.success}>{message}</Text>}
         {actionError !== '' && <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text>}
 
         {activeCredential && (
           <View style={styles.passwordCard} accessibilityLiveRegion="polite">
             <Text style={styles.passwordTitle}>Recovery credentials — shown once</Text>
-            <Text style={styles.credentialLine}><Text style={styles.credentialLabel}>Student Name: </Text>{activeCredential.studentName}</Text>
-            {activeCredential.studentIdNumber && (
+            <Text style={styles.credentialLine}><Text style={styles.credentialLabel}>Account Name: </Text>{activeCredential.studentName}</Text>
+            {activeCredential.accountRole === 'student' && activeCredential.studentIdNumber && (
               <Text style={styles.credentialLine}><Text style={styles.credentialLabel}>Student ID Number: </Text>{activeCredential.studentIdNumber}</Text>
             )}
             <Text style={styles.credentialLine}><Text style={styles.credentialLabel}>Registered Email: </Text>{activeCredential.registeredEmail}</Text>
@@ -262,24 +256,13 @@ export default function PasswordRequestsScreen() {
               {passwordRevealed ? activeCredential.temporaryPassword : '•••••••••••••••••••••••••••••••••••••••••••'}
             </Text>
             <Text style={styles.passwordNotice}>
-              This password cannot be retrieved again. Deliver it through an approved private channel. The Student must replace it at the next login.
+              This password cannot be retrieved again. Deliver it through an approved private channel. The account holder must replace it at the next login.
             </Text>
             {copyStatus !== '' && <Text accessibilityLiveRegion="polite" style={styles.copyStatus}>{copyStatus}</Text>}
             <View style={styles.passwordActions}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={passwordRevealed ? 'Hide temporary password' : 'Reveal temporary password'}
-                onPress={() => setPasswordRevealed((value) => !value)}
-                style={styles.secondaryButton}
-              >
-                <Text style={styles.secondaryButtonText}>{passwordRevealed ? 'Hide password' : 'Reveal password'}</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => { void copyTemporaryPassword(); }} style={styles.secondaryButton}>
-                <Text style={styles.secondaryButtonText}>Copy password</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={clearTemporaryCredential} style={styles.dismissButton}>
-                <Text style={styles.dismissText}>Dismiss and clear</Text>
-              </Pressable>
+              <ActionButton label={passwordRevealed ? 'Hide password' : 'Reveal password'} accessibilityLabel={passwordRevealed ? 'Hide temporary password' : 'Reveal temporary password'} onPress={() => setPasswordRevealed((value) => !value)} variant="secondary" />
+              <ActionButton label="Copy password" onPress={() => { void copyTemporaryPassword(); }} variant="secondary" />
+              <ActionButton label="Dismiss and clear" onPress={clearTemporaryCredential} variant="secondary" />
             </View>
           </View>
         )}
@@ -292,46 +275,25 @@ export default function PasswordRequestsScreen() {
           <Text style={styles.empty}>No password reset requests are currently available.</Text>
         ) : (
           <View style={styles.list}>
-            {current?.items.map((request) => (
+            {current && current.items.length > 0 && !current.items.some((request) => (request.studentName + ' ' + request.studentEmail).toLowerCase().includes(search.trim().toLowerCase())) ? <Text style={styles.meta}>No requests match the current list search.</Text> : null}
+            {current?.items.filter((request) => (request.studentName + ' ' + request.studentEmail).toLowerCase().includes(search.trim().toLowerCase())).map((request) => (
               <View key={request.id} style={styles.card}>
                 <View style={styles.cardHeading}>
                   <View style={styles.studentCopy}>
                     <Text style={styles.studentName}>{request.studentName}</Text>
+                    <Text style={styles.meta}>{request.accountRole === 'knowledge_manager' ? 'Knowledge-Base Manager' : 'Student'}</Text>
                     <Text style={styles.studentEmail}>{request.studentEmail}</Text>
                   </View>
-                  <View style={[styles.badge, request.status === 'pending' ? styles.pendingBadge : styles.closedBadge]}>
-                    <Text style={request.status === 'pending' ? styles.pendingText : styles.closedText}>{request.status}</Text>
-                  </View>
+                  <StatusBadge label={request.status} tone={request.status === 'pending' ? 'warning' : 'neutral'} />
                 </View>
                 <Text style={styles.meta}>Requested: {readableDate(request.requestedAt)}</Text>
                 {request.resolutionAt && <Text style={styles.meta}>Updated: {readableDate(request.resolutionAt)}</Text>}
                 <View style={styles.actions}>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => router.push({ pathname: '/student-management', params: { studentId: request.studentId } })}
-                    style={styles.secondaryButton}
-                  >
-                    <Text style={styles.secondaryButtonText}>View Student</Text>
-                  </Pressable>
+                  {request.accountRole === 'student' && request.studentId && <ActionButton label="View Student" onPress={() => router.push({ pathname: '/student-management', params: { studentId: request.studentId } })} variant="secondary" />}
                   {request.status === 'pending' && (
                     <>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: actionId !== null }}
-                        disabled={actionId !== null}
-                        onPress={() => beginApproval(request)}
-                        style={[styles.primaryButton, actionId !== null && styles.disabled]}
-                      >
-                        <Text style={styles.primaryButtonText}>Approve &amp; Reset</Text>
-                      </Pressable>
-                      <Pressable
-                        accessibilityRole="button"
-                        disabled={actionId !== null}
-                        onPress={() => { void dismissRequest(request); }}
-                        style={[styles.dismissButton, actionId !== null && styles.disabled]}
-                      >
-                        <Text style={styles.dismissText}>Dismiss</Text>
-                      </Pressable>
+                      <ActionButton label="Approve & Reset" disabled={actionId !== null} onPress={() => beginApproval(request)} variant="primary" />
+                      <ActionButton label="Dismiss" disabled={actionId !== null} onPress={() => { void dismissRequest(request); }} variant="secondary" />
                     </>
                   )}
                 </View>
@@ -339,7 +301,7 @@ export default function PasswordRequestsScreen() {
                 {approvalTarget?.id === request.id && request.status === 'pending' && (
                   <View style={styles.confirmation}>
                     <Text style={styles.confirmationText}>
-                      Reset {request.studentName}&apos;s password only after verifying the Student through the approved identity-assistance procedure. This will revoke existing sessions.
+                      Reset {request.studentName}&apos;s password only after independently verifying this account holder through the approved identity-assistance procedure. This will revoke existing sessions.
                     </Text>
                     <Pressable
                       accessibilityRole="checkbox"
@@ -350,26 +312,11 @@ export default function PasswordRequestsScreen() {
                       <View style={[styles.checkbox, identityVerified && styles.checkboxChecked]}>
                         <Text style={styles.checkboxMark}>{identityVerified ? '✓' : ''}</Text>
                       </View>
-                      <Text style={styles.checkboxLabel}>I confirm that the Student&apos;s identity was verified through an approved procedure.</Text>
+                      <Text style={styles.checkboxLabel}>I confirm that the account holder&apos;s identity was verified through an approved procedure.</Text>
                     </Pressable>
                     <View style={styles.confirmationActions}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ busy: actionId === request.id, disabled: !identityVerified || actionId !== null }}
-                        disabled={!identityVerified || actionId !== null}
-                        onPress={() => { void approveReset(request); }}
-                        style={[styles.primaryButton, (!identityVerified || actionId !== null) && styles.disabled]}
-                      >
-                        <Text style={styles.primaryButtonText}>{actionId === request.id ? 'Resetting…' : 'Confirm Approve & Reset'}</Text>
-                      </Pressable>
-                      <Pressable
-                        accessibilityRole="button"
-                        disabled={actionId !== null}
-                        onPress={() => { setApprovalTarget(null); setIdentityVerified(false); }}
-                        style={styles.secondaryButton}
-                      >
-                        <Text style={styles.secondaryButtonText}>Cancel</Text>
-                      </Pressable>
+                      <ActionButton label={actionId === request.id ? 'Resetting…' : 'Confirm Approve & Reset'} loading={actionId === request.id} disabled={!identityVerified || actionId !== null} onPress={() => { void approveReset(request); }} variant="primary" />
+                      <ActionButton label="Cancel" disabled={actionId !== null} onPress={() => { setApprovalTarget(null); setIdentityVerified(false); }} variant="secondary" />
                     </View>
                   </View>
                 )}
@@ -387,11 +334,9 @@ const styles = StyleSheet.create({
   header: { backgroundColor: Brand.navy, paddingHorizontal: 28, paddingVertical: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 16 },
   brand: { color: Brand.surface, fontSize: 20, fontWeight: '800' },
   headerSubtitle: { color: Brand.onNavy, fontSize: 12, marginTop: 4 },
-  headerButton: { borderWidth: 1, borderColor: Brand.onNavy, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
-  headerButtonText: { color: Brand.surface, fontWeight: '700' },
   content: { width: '100%', maxWidth: 960, alignSelf: 'center', padding: 24, paddingBottom: 64 },
   eyebrow: { color: Brand.blue, fontSize: 12, fontWeight: '800', letterSpacing: 1.3, marginTop: 12, marginBottom: 10 },
-  title: { color: Brand.navy, fontSize: 32, fontWeight: '800' },
+  title: { color: Brand.navy, ...Typography.pageTitle },
   subtitle: { color: Brand.muted, fontSize: 15, lineHeight: 24, marginTop: 10, marginBottom: 18 },
   warning: { backgroundColor: Brand.goldPale, borderColor: Brand.gold, borderWidth: 1, borderRadius: 10, padding: 14, marginBottom: 18 },
   warningText: { color: Brand.ink, fontSize: 13, lineHeight: 21 },
@@ -408,19 +353,7 @@ const styles = StyleSheet.create({
   studentName: { color: Brand.ink, fontSize: 16, fontWeight: '800' },
   studentEmail: { color: Brand.muted, fontSize: 13, marginTop: 4 },
   meta: { color: Brand.muted, fontSize: 12, marginTop: 8 },
-  badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  pendingBadge: { backgroundColor: Brand.goldPale },
-  closedBadge: { backgroundColor: Brand.pale },
-  pendingText: { color: Brand.warning, fontSize: 12, fontWeight: '800', textTransform: 'capitalize' },
-  closedText: { color: Brand.muted, fontSize: 12, fontWeight: '800', textTransform: 'capitalize' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 16 },
-  primaryButton: { minHeight: 44, backgroundColor: Brand.navy, borderRadius: 8, paddingHorizontal: 14, justifyContent: 'center', alignItems: 'center' },
-  primaryButtonText: { color: Brand.surface, fontSize: 13, fontWeight: '800' },
-  secondaryButton: { minHeight: 44, borderWidth: 1, borderColor: Brand.blue, borderRadius: 8, paddingHorizontal: 14, justifyContent: 'center', alignItems: 'center' },
-  secondaryButtonText: { color: Brand.blue, fontSize: 13, fontWeight: '800' },
-  dismissButton: { minHeight: 44, paddingHorizontal: 10, justifyContent: 'center' },
-  dismissText: { color: Brand.error, fontSize: 13, fontWeight: '800', textDecorationLine: 'underline' },
-  disabled: { opacity: 0.55 },
   success: { color: Brand.success, backgroundColor: '#EDF8F3', borderWidth: 1, borderColor: '#B8DECD', borderRadius: 8, padding: 12, lineHeight: 20, marginBottom: 12 },
   error: { color: Brand.error, backgroundColor: '#FFF0F1', borderWidth: 1, borderColor: '#F0C5CA', borderRadius: 8, padding: 12, lineHeight: 20, marginBottom: 12 },
   confirmation: { borderTopWidth: 1, borderTopColor: Brand.line, backgroundColor: Brand.goldPale, padding: 14, marginTop: 16, borderRadius: 8 },

@@ -1,5 +1,14 @@
 # TRAIL AI Desk — Defect, Issue, and Technical Risk Register
 
+## P01B-UI-INTERACTION-FIX-01 — U03 / U01 (2026-11-30)
+
+**Status: fixed in source and isolated handler tests; rendered acceptance NOT TESTED.**
+
+- **U03 / View Student:** Password Requests passed an internal `studentId` UUID, but Student Management never consumed the route parameter. The screen now resolves it only against the authorized returned Student list, presents the selected record above the form and highlights its list row. Absent parameters retain normal management; malformed/repeated parameters, list errors and unavailable UUIDs have explicit states. The list remains capped at 100; not-in-list does not establish that an account does not exist. No new detail endpoint, account query or role access was introduced.
+- **U01 / stale knowledge responses:** Source detail/version handlers checked only whether the screen was mounted. Rapid selections and concurrent scope reloads could apply older responses, errors or completion flags over newer state. Abortable request generations now guard list/scope and detail/history operations, including session-token and Office-scope checks. Scope/selection changes clear private detail state; saves/submissions disable conflicting controls and reject stale asynchronous completions. Existing Office, creator, status and revision authorization remain backend-enforced.
+
+Tests exercise the actual screen handlers through synthetic hooks/services and deferred responses, including the View Student button, malformed/unavailable references, rapid switching, stale errors, Office refresh, retry, logout and create/edit/submit connections. No live account, database or browser reproduction was performed. Other UI_AUDIT findings remain open; real-time Office reassignment notification is not implemented.
+
 **Project:** TRAIL AI Desk  
 **Institution:** University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro Campus  
 **Document status:** Active foundational reference — recovered from the P00-E4 historical backup and modernized November 8, 2026  
@@ -629,6 +638,10 @@ If no defect investigation occurred, the report must say so.
 
 ### Project authority
 
+### P01B-WEB-SESSION-PERSISTENCE-01 — refresh loses login (2026-11-30)
+
+Owner-reported symptom: authenticated localhost web users return to login after refresh. Confirmed source cause: `src/services/auth.ts` initialized its module-only session to null, with no persistent credential or restoration step, and `_layout.tsx` evaluated protected guards immediately. The implemented fix persists a real token/expiry pair in tab sessionStorage and blocks routing until backend verification. Source and isolated frontend tests support the fix; actual Chrome refresh, deep-link routing, and browser-reopen behavior remain NOT TESTED. sessionStorage is JavaScript-readable and tab-lifetime persistence only; no HttpOnly-cookie or remember-me implementation is claimed.
+
 The project owner retains final authority over investigation, prioritization, fixes, repository operations, defect acceptance, and phase advancement.
 
 ChatGPT may prepare issue records and analyze supplied evidence.
@@ -637,3 +650,15 @@ Codex may inspect or modify the local repository only within explicit, bounded o
 
 Preparation or acceptance of this document does not by itself authorize defect reproduction, code correction, MongoDB troubleshooting, security scanning, test execution, or implementation work outside an owner-approved checkpoint.
 
+
+## P01B-KNOWLEDGE-SUBMISSION-REGRESSION-01 (2026-11-30)
+
+Symptom reported by the owner: Office-scoped draft creation, editing and version history work, but Submit for Review cannot complete. Confirmed source cause: the eligible draft button invoked confirmSubmit(), which used React Native Alert.alert. The installed react-native-web/dist/exports/Alert/index.js defines static alert() as an empty method. On web no confirmation callback runs, so submitSelected() and the API request are never reached through this action. This is a confirmed web event-path defect; no fresh rendered browser reproduction or private-record inspection was performed.
+
+The frontend now uses an inline confirmation with Confirm submission and Cancel actions, following existing cross-platform confirmation patterns. It binds confirmation to the saved source ID/revision, cancels on source/edit/save changes and blocks duplicate in-flight submits. The existing POST service payload and backend scope/creator/status/transaction checks are unchanged. Success sets the selected DTO to pending_review and refreshes list/version history. Source inspection and isolated regressions support the correction; Chrome/native interaction remains pending manual verification.
+
+## P01B-OFFICE-LIFECYCLE-AND-ASSIGNMENT-FIX-01 (2026-11-30)
+
+Office deactivation: the owner reports failure in Chrome. Inspection confirmed the current screen already used inline confirmation, not Alert.alert, and the backend already atomically deactivated the Office and terminated active assignments. The concrete UI defect was a confirmation panel above the whole directory/form, potentially outside the viewport when a lower row was clicked. Its copy falsely said assignments would remain unchanged. No live database or rendered reproduction was authorized, so an additional running-server failure cause remains unverified. The confirmation was moved inside its Office row, text corrected, immediate local status update added, duplicate status requests guarded and refresh-before-retry guidance retained.
+
+Same-Office reassignment: confirmed source cause was filtering options only by active status and retaining officeId when switching Managers. The UI now excludes the current Office, clears selections/confirmation when Managers change, waits for current history before enabling options, disables assignment without an eligible alternative and explains the existing relationship. Existing backend same-Office idempotence is retained; no duplicate/history mutation is introduced. A same-Manager click no longer clears history without triggering a reload. Runtime Chrome acceptance remains pending.

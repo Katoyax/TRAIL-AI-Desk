@@ -1,11 +1,16 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, TextInput } from 'react-native';
+import { Pressable } from 'react-native';
+import { AppText as Text } from '../components/app-text';
 import { DeskForm, FormButton, formStyles as styles } from '../components/desk-form';
-import { forgotPassword, hasConfiguredApi, validEmail } from '../services/auth';
+import { FormField } from '../components/ui-controls';
+import { forgotManagerPassword, forgotPassword, hasConfiguredApi, validEmail } from '../services/auth';
 
-// Lets a Student request Admin assistance without revealing account eligibility.
+// Shows Student recovery or an accurate Staff recovery limitation without exposing account eligibility.
 export default function ForgotPasswordScreen() {
+  const params = useLocalSearchParams<{ accountType?: string }>();
+  const accountType = Array.isArray(params.accountType) ? params.accountType[0] : params.accountType;
+  const isKnowledgeManagerRequest = accountType === 'knowledge_manager';
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -25,7 +30,7 @@ export default function ForgotPasswordScreen() {
     setError('');
 
     try {
-      const result = await forgotPassword(email);
+      const result = await (isKnowledgeManagerRequest ? forgotManagerPassword(email) : forgotPassword(email));
       setMessage(result.message);
     } catch (cause) {
       setError(
@@ -40,8 +45,9 @@ export default function ForgotPasswordScreen() {
 
   return (
     <DeskForm
-      title="Forgot password?"
-      description="Enter your registered email to request password reset assistance. An Admin will review eligible requests."
+      title={isKnowledgeManagerRequest ? 'Knowledge-Base Manager password assistance' : 'Forgot password?'}
+      description={isKnowledgeManagerRequest ? 'Knowledge-Base Managers: enter your registered Staff email. An Admin will review eligible requests after independent identity verification.' : 'Students: enter your registered email. An Admin will review eligible password-assistance requests.'}
+      backHref={isKnowledgeManagerRequest ? '/staff-login' : '/'}
     >
       {message ? (
         <Text accessibilityRole="alert" style={styles.success}>
@@ -49,8 +55,8 @@ export default function ForgotPasswordScreen() {
         </Text>
       ) : (
         <>
-          <Text style={styles.label}>Registered email</Text>
-          <TextInput
+          <FormField
+            label="Registered email"
             accessibilityLabel="Registered email"
             value={email}
             onChangeText={(value) => {
@@ -85,7 +91,7 @@ export default function ForgotPasswordScreen() {
       )}
       <Pressable
         accessibilityRole="button"
-        onPress={() => router.replace('/')}
+        onPress={() => router.replace(isKnowledgeManagerRequest ? '/staff-login' : '/')}
       >
         <Text style={styles.link}>Back to sign in</Text>
       </Pressable>

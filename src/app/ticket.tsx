@@ -1,6 +1,8 @@
+import { Typography } from '../constants/typography';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { AppText as Text } from '../components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brand } from '../constants/brand';
 import { useSession, validEmail } from '../services/auth';
@@ -106,12 +108,12 @@ const styles = StyleSheet.create({
   formCard: { backgroundColor: Brand.surface, borderWidth: 1, borderColor: Brand.line, borderRadius: 22, padding: 24 },
   accent: { width: 36, height: 4, borderRadius: 2, backgroundColor: Brand.gold, marginBottom: 20 },
   eyebrow: { color: Brand.blue, fontSize: 12, lineHeight: 18, fontWeight: '800', letterSpacing: 1.1, marginBottom: 10 },
-  title: { color: Brand.ink, fontSize: 28, lineHeight: 35, fontWeight: '800' },
+  title: { color: Brand.ink, ...Typography.pageTitle },
   description: { color: Brand.muted, fontSize: 15, lineHeight: 23, marginTop: 9, marginBottom: 20 },
   prototypeNotice: { backgroundColor: Brand.goldPale, borderLeftColor: Brand.gold, borderLeftWidth: 3, borderRadius: 11, padding: 15, marginBottom: 10 },
   prototypeTitle: { color: Brand.warning, fontSize: 13, lineHeight: 20, fontWeight: '800', marginBottom: 5 },
   prototypeText: { color: Brand.warning, fontSize: 12, lineHeight: 19 },
-  label: { color: Brand.ink, fontSize: 14, fontWeight: '700', marginBottom: 9, marginTop: 18 },
+  label: { color: Brand.ink, marginBottom: 9, marginTop: 18, ...Typography.label },
   input: { minHeight: 52, borderWidth: 1, borderColor: Brand.inputBorder, borderRadius: 12, backgroundColor: Brand.surface, paddingHorizontal: 14, paddingVertical: 13, color: Brand.ink, fontSize: 15 },
   categories: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   category: { minHeight: 46, justifyContent: 'center', borderWidth: 1, borderColor: Brand.inputBorder, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 11, backgroundColor: Brand.surface },

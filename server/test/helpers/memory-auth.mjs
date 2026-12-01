@@ -85,7 +85,12 @@ export function createMemoryAuthStore(seedUsers = []) {
     },
     async consumePasswordReset({ tokenHash, passwordHash, now }) {
       // No awaits before mutation: behaves as one atomic operation in tests.
-      const user = [...users.values()].find((item) => item.resetTokenHash === tokenHash && item.resetExpiresAt > now && item.active === true);
+      const user = [...users.values()].find((item) => (
+        item.resetTokenHash === tokenHash &&
+        item.resetExpiresAt > now &&
+        item.active === true &&
+        item.role === 'student'
+      ));
       if (!user) return false;
       user.passwordHash = passwordHash;
       user.credentialVersion += 1;
@@ -97,7 +102,7 @@ export function createMemoryAuthStore(seedUsers = []) {
     },
     async createPasswordResetRequest(request) {
       const existing = [...passwordRequests.values()].find(
-        (item) => item.studentId === request.studentId && item.status === 'pending',
+        (item) => (request.managerId ? item.managerId === request.managerId : item.studentId === request.studentId) && item.status === 'pending',
       );
       if (existing) return copy(existing);
       passwordRequests.set(request.id, copy(request));
@@ -123,8 +128,8 @@ export function createMemoryAuthStore(seedUsers = []) {
       // Synchronous mutation makes the request claim and credential replacement atomic in tests.
       const request = passwordRequests.get(id);
       if (!request || request.status !== 'pending') return null;
-      const user = users.get(request.studentId);
-      if (!user || user.role !== 'student' || user.active !== true) return null;
+      const user = users.get(request.managerId || request.studentId);
+      if (!user || user.role !== (request.managerId ? 'knowledge_manager' : 'student') || user.active !== true) return null;
 
       user.passwordHash = passwordHash;
       user.passwordChangedAt = new Date(changedAt);

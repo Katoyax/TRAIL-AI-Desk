@@ -1,12 +1,16 @@
 import { MongoClient } from 'mongodb';
 import dns from 'node:dns';
 import { ensureAuthIndexes } from '../auth/store.mjs';
+import { ensureOfficeIndexes } from './office-store.mjs';
+import { ensureAssignmentIndexes } from './assignment-store.mjs';
 import { validateMongoConfig } from '../config.mjs';
 import { demoKnowledge } from '../knowledge.mjs';
 
 export async function connectMongo({
   uri = process.env.MONGODB_URI,
   databaseName = process.env.MONGODB_DATABASE,
+  mongoTarget = process.env.MONGODB_TARGET,
+  nodeEnv = process.env.NODE_ENV,
   timeoutMS = 5000,
   logger = console,
   clientFactory = (clientUri, options) => new MongoClient(clientUri, options),
@@ -14,6 +18,8 @@ export async function connectMongo({
   const target = validateMongoConfig({
     MONGODB_URI: uri,
     MONGODB_DATABASE: databaseName,
+    MONGODB_TARGET: mongoTarget,
+    NODE_ENV: nodeEnv,
   });
 
   if (target.mode === 'demo') {
@@ -27,7 +33,7 @@ export async function connectMongo({
     // Optional DNS configuration for MongoDB Atlas
     const dnsServer = process.env.MONGODB_DNS_SERVER?.trim();
 
-    if (dnsServer) {
+    if (mongoTarget !== 'local' && dnsServer) {
       dns.setServers([dnsServer]);
     }
 
@@ -61,6 +67,7 @@ export async function connectMongo({
 
     await sources.createIndex({ category: 1, isActive: 1 });
     await sources.createIndex({ createdBy: 1, draftStatus: 1, lastUpdated: -1 });
+    await sources.createIndex({ officeId: 1, lastUpdated: -1 });
     await sources.createIndex(
       { sourceUrl: 1 },
       { sparse: true }
@@ -94,6 +101,8 @@ export async function connectMongo({
 
     // Preserve existing authentication indexes
     await ensureAuthIndexes(database);
+    await ensureOfficeIndexes(database);
+    await ensureAssignmentIndexes(database);
 
     // Only seed demo records when explicitly enabled
     if (

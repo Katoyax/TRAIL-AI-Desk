@@ -1,7 +1,9 @@
+import { Typography } from '../constants/typography';
 
 import { Redirect, router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { createElement, useRef, useState, type ChangeEvent } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { AppText as Text } from '../components/app-text';
 import { LoginLayout } from '../components/login-layout';
 import { Brand } from '../constants/brand';
 import {
@@ -11,6 +13,7 @@ import {
   validEmail,
 } from '../services/auth';
 
+// Authenticates the selected Staff role using platform-accessible role controls.
 export default function StaffLoginScreen() {
   const session = useSession();
   const passwordInput = useRef<TextInput>(null);
@@ -88,10 +91,24 @@ export default function StaffLoginScreen() {
       preFormFields={(
         <View style={styles.roleField}>
           <Text nativeID="staff-login-role-label" style={styles.label}>Login as</Text>
+          {Platform.OS === 'web' ? createElement('select', {
+            'aria-label': 'Login as',
+            'aria-labelledby': 'staff-login-role-label',
+            value: selectedRole,
+            disabled: loading,
+            onChange: (event: ChangeEvent<HTMLSelectElement>) => {
+              const role = event.currentTarget.value;
+              if (role === 'admin' || role === 'knowledge_manager') {
+                setSelectedRole(role); setError('');
+              }
+            },
+            style: { width: '100%', maxWidth: '100%', minWidth: 0, minHeight: 54, boxSizing: 'border-box', padding: '12px 15px', border: `1px solid ${Brand.inputBorder}`, borderRadius: 10, color: Brand.ink, backgroundColor: Brand.surface, fontSize: 16, lineHeight: 1.5 },
+          }, createElement('option', { value: 'admin' }, 'Admin'), createElement('option', { value: 'knowledge_manager' }, 'Knowledge-Base Manager')) : <>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Login as"
             accessibilityHint="Choose Admin or Knowledge-Base Manager"
+            accessibilityValue={{ text: selectedRole === 'admin' ? 'Admin' : 'Knowledge-Base Manager' }}
             accessibilityState={{ expanded: roleMenuOpen, disabled: loading }}
             disabled={loading}
             onPress={() => setRoleMenuOpen((open) => !open)}
@@ -103,7 +120,7 @@ export default function StaffLoginScreen() {
             <Text aria-hidden style={styles.chevron}>{roleMenuOpen ? '▲' : '▼'}</Text>
           </Pressable>
           {roleMenuOpen && (
-            <View accessibilityRole="radiogroup" style={styles.roleMenu}>
+            <View accessibilityRole="radiogroup" accessibilityLabel="Login as" style={styles.roleMenu}>
               {([
                 ['admin', 'Admin'],
                 ['knowledge_manager', 'Knowledge-Base Manager'],
@@ -111,7 +128,9 @@ export default function StaffLoginScreen() {
                 <Pressable
                   key={value}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: selectedRole === value }}
+                  accessibilityLabel={label}
+                  accessibilityState={{ checked: selectedRole === value, disabled: loading }}
+                  disabled={loading}
                   onPress={() => {
                     setSelectedRole(value);
                     setRoleMenuOpen(false);
@@ -130,6 +149,7 @@ export default function StaffLoginScreen() {
               ))}
             </View>
           )}
+          </>}
         </View>
       )}
       email={email}
@@ -151,7 +171,9 @@ export default function StaffLoginScreen() {
           ? undefined
           : 'Staff authentication requires a configured backend connection.'
       }
-      onForgotPassword={() => router.push('/forgot-password')}
+      onForgotPassword={selectedRole === 'knowledge_manager'
+        ? () => router.push({ pathname: '/forgot-password', params: { accountType: 'knowledge_manager' } })
+        : undefined}
       alternatePrompt="Are you a student?"
       alternateAction="Sign in here"
       alternateAccessibilityLabel="Are you a student? Sign in here"
@@ -165,7 +187,7 @@ export default function StaffLoginScreen() {
 
 const styles = StyleSheet.create({
   roleField: { marginBottom: 16 },
-  label: { color: Brand.ink, fontSize: 15, lineHeight: 22, fontWeight: '600', marginBottom: 9 },
+  label: { color: Brand.ink, marginBottom: 9, ...Typography.label },
   selector: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: Brand.inputBorder, borderRadius: 10, paddingHorizontal: 15, backgroundColor: Brand.surface },
   selectorText: { color: Brand.ink, fontSize: 16, fontWeight: '600' },
   chevron: { color: Brand.blue, fontSize: 13 },

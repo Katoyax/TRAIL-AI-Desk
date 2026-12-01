@@ -1,5 +1,104 @@
 # TRAIL AI Desk — Testing, Quality Assurance, and Acceptance Reference
 
+## P01B-UI-ACCEPTANCE-01 verification (2026-12-01)
+
+**Acceptance: PARTIAL.** Fresh isolated checks passed; rendered public-page inspection was completed, but authenticated role journeys and accessibility acceptance remain unverified. No application source correction was made because the performed checks established no defect requiring one.
+
+Executed from repository root with the installed Node.js v22.23.2 binary:
+
+- `node --test --test-reporter=spec server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs server/test/web-session.test.mjs`: **46 passed, 0 failed, 0 skipped**, exit 0 (8 controls, 32 interactions, 6 session tests). Existing experimental TypeScript-stripping warning only. These tests isolate services/hooks/native primitives; they do not prove rendered behavior or live authorization.
+- `node node_modules/typescript/bin/tsc --noEmit`: PASS, exit 0, no diagnostics.
+- Focused `node node_modules/eslint/bin/eslint.js`: PASS, exit 0, no diagnostics. Scope: root layout; Student/Staff login; Admin/Manager dashboards; Student/Staff/Office management; assignments; password requests; knowledge workspace; forgot/reset/initial-password screens; Explore redirect; shared DeskForm, dashboard UI, controls, AppText, SourceCard and StudentDesk; UI controls/interaction tests.
+- Backend regression: NOT RUN; no backend files changed.
+
+**Rendered evidence:** installed Windows Chrome, headless mode with a fresh isolated profile, desktop viewport emulation at **375 x 1000, 768 x 1000, and 1440 x 1000**. Loaded `/`, `/staff-login`, and `/forgot-password?accountType=knowledge_manager` at all three sizes. Captured and visually inspected nine viewport screenshots. At each size, measured document scroll width equaled viewport width; no horizontal page overflow was detected. Inspected regions showed readable wrapping, stacked narrow login layouts and a split desktop login layout without visible text overlap. Staff selector contained exactly Admin and Knowledge-Base Manager; Admin was selected in the captures. Narrow login screenshots do not include the entire form below the fold; full-page scrolling and offscreen controls were not accepted by this check.
+
+Preview used `EXPO_NO_DOTENV=1`, `CI=1`, and `node node_modules/expo/bin/cli start --offline --port 8082`. Port 8081 was unavailable, so its preview attempt stopped without starting another server there. Chrome blocked `*/api/*` before navigation: no login, recovery submission, backend bootstrap or database operation was performed. Preview-only service-unavailable wording is not evidence of a production connectivity defect. Screenshot evidence is in the temporary directory `C:\Users\Rensel\AppData\Local\Temp\trail-ui-acceptance-iPmObl`. Chrome closed and the temporary Expo preview was stopped with Ctrl-C (interrupt exit 1). An initial sandboxed Chrome debugging connection failed; the permitted retry outside the sandbox completed successfully. Some inspection/image output was truncated; screenshots were subsequently inspected in smaller groups.
+
+**NOT TESTED in rendered Chrome:** successful Student/Admin/Manager login; protected dashboards; account/Office forms and lifecycle operations; assignment confirmations; source create/edit/version/submit; Save/Discard/Cancel and failed-save protection; authenticated refresh/logout; protected error/retry/empty states; clipboard. Existing isolated tests cover several corresponding handlers and session cases, not these browser journeys. No mobile device/native runtime was tested. Keyboard-only interaction, selector switching, focus visibility, measured touch targets, screen-reader announcements, browser 200% zoom and native font scaling were NOT TESTED. No accessibility conformance claim is made.
+
+**Remaining manual checklist (requires a separately authorized test environment for account/data operations):**
+
+1. At 375/768/1440px, sign in as each real supported role; verify its dashboard, permitted navigation, password-change gate, refresh restoration and logout. Check long names/emails/URLs, full-page scrolling, visible actions and overflow; verify navigation rails and source/editor stacking.
+2. Admin: exercise existing account and Office forms, inline deactivation Cancel/Confirm, assignment Manager switching/current-Office exclusion/reassignment/end confirmation, and recovery review using approved test records. Confirm loading, duplicate-action prevention, errors, empty states and retry without displaying secrets in evidence.
+3. Manager: create/edit a permitted draft, inspect versions and submit for review. With unsaved edits, switch sources and test Save, Discard and Cancel; test invalid/failed/conflicted saves and lost Office access. Verify old responses cannot overwrite a newer selection and that submission reports pending review, not publication.
+4. Student: verify dashboard/chat/source links and recovery wording; verify mandatory password change where applicable. Do not treat a demo journey as real authenticated acceptance.
+5. Use Tab/Shift-Tab, Enter/Space and selector arrow keys; verify visible focus, labels, errors and status announcements. Confirm Admin recovery stays hidden and Manager recovery appears when switching roles. Repeat representative forms/navigation at actual 200% browser zoom and with an available screen reader/mobile font scaling.
+
+Only this verification record was edited. No source/backend/schema changes, environment-file inspection, live database access, account changes, Git or dependency installation occurred. Protected workflows remain pending acceptance; no next development checkpoint was started.
+
+## P01B-UI-POLISH-ALL-ROLES-01 verification (2026-12-01)
+
+**Final results: 46/46 frontend tests PASS, 0 failures/skips; TypeScript PASS; focused ESLint PASS, no final warnings.** Used installed `C:\Users\Rensel\AppData\Local\Author Software\nvm\installs\v22.23.2\node.exe` from repository root:
+
+- `--test --test-reporter=spec server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs server/test/web-session.test.mjs` — final exit 0; 8 shared-control tests, 32 interaction tests, 6 existing session tests. Existing stripTypeScriptTypes experimental warning only.
+- `node_modules/typescript/bin/tsc --noEmit` — final exit 0, no diagnostics.
+- Focused ESLint via `node_modules/eslint/bin/eslint.js` on `_layout.tsx`, `admin-dashboard.tsx`, `kb-manager-dashboard.tsx`, `student-management.tsx`, `staff-management.tsx`, `password-requests.tsx`, `office-assignments.tsx`, `knowledge-source-management.tsx`, `change-initial-password.tsx`, `forgot-password.tsx`, `reset-password.tsx`, `explore.tsx` under `src/app/`; `desk-form.tsx`, `dashboard-ui.tsx`, `source-card.tsx`, `student-desk.tsx` under `src/components/`; and both modified frontend test files — exit 0. The final test-harness token update was also linted separately, exit 0.
+
+Added coverage: actual Save/Discard/Cancel handlers; invalid/failed saves retaining edits; synchronous duplicate-save prevention; Office reassignment blocking writes; revision-conflict blocking; dirty refresh/new-draft/dashboard/router-removal warnings without blocking logout; Admin management routes; selected Student remaining visible under a nonmatching query; Manager reassignment alternatives and selection clearing; row-local Manager confirmation and disabled busy controls; Student resource/settings/logout navigation; safe citation opening; shared Planned/selected navigation disabling. Prior source-race, submission, Office UI, recovery-role and session tests remain passing. Recovery tests also assert the new role-specific shell return destination.
+
+Tests transpile actual frontend modules but isolate hooks, JSX/native primitives and service boundaries. They are not rendered React/native/browser tests and do not prove live backend authorization, persistence, transaction behavior or screen-reader operation. No backend implementation changed, so no backend regression suite was run. No real database/API operation, provider request, account change, Git or environment-file access occurred. Official SDK documentation was the only external lookup.
+
+Intermediate verification found and corrected a missing shared-component import, an editing-generated duplicate comma in a text style, and unused imports. After the caption-token update, one synthetic dashboard test failed because its typography stub was empty; the harness now loads the real shared typography tokens, with expectations unchanged. One broad lint invocation stalled without output and was interrupted (exit 1); smaller batches and the final focused run completed successfully. Some bounded inspection output was truncated; final test/type/lint evidence was captured.
+
+**Rendered web/mobile/device testing: NOT TESTED.** Required manual checks: long names/emails/citations, narrow/wide rails/cards/forms, 200% zoom and native scaling, keyboard focus and screen-reader labels; Student/Staff recovery return links; one-time credential reveal/copy/clear; assignment selection/confirmation; source Save/Discard/Cancel with valid/invalid/conflicted saves and assignment changes. Test actual browser reload/close and native gesture/hardware back before accepting navigation-exit protection: beforeRemove/beforeunload behavior is platform-dependent and advisory. No complete browser-close guarantee or persistent local draft recovery is claimed. UI Acceptance and Independent Knowledge Review were not started.
+
+## P01B-UI-MANAGEMENT-POLISH-01 verification (2026-12-01)
+
+**Final results: 35/35 frontend tests PASS, 0 failures/skips; TypeScript PASS; focused ESLint PASS.** Used the installed `C:\Users\Rensel\AppData\Local\Author Software\nvm\installs\v22.23.2\node.exe` from repository root:
+
+- `--test server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs server/test/web-session.test.mjs` — exit 0; 6 shared-control tests, 23 interaction tests and 6 existing session tests. Existing stripTypeScriptTypes experimental warning only.
+- `node_modules/typescript/bin/tsc --noEmit` — exit 0, no diagnostics.
+- `node_modules/eslint/bin/eslint.js src/app/office-management.tsx server/test/ui-interactions.test.mjs` — exit 0, no diagnostics.
+
+Seven added Office scenarios execute actual screen handlers with isolated hooks/components and synthetic Office service dependencies: missing-name and invalid nonempty URL feedback; blank website creation, valid website editing and clearing with stable UUID; save loading and same-tick duplicate prevention; duplicate-name/storage failure feedback without automatic retries; deactivation confirmation/Cancel, single status request and immediate inactive/active badge updates; failed status operation feedback with unchanged displayed active status; directory contact text, actual 250ms search debounce, empty/error/retry/clear-search behavior and rejection of non-Admin views. Existing shared controls/race/source submission/recovery/session tests continue passing.
+
+Tests mock service results and do not prove live MongoDB persistence, assignment termination, transaction rollback, server authorization or deployed connectivity. No backend implementation changed, so no backend regression suite was run. No database access, real Office writes, environment files, Git or package/dependency operations occurred. Some bounded inspection output was truncated; final check output was captured without truncation.
+
+**Rendered browser/device testing: NOT TESTED.** Manual acceptance in a separately permitted test environment: inspect narrow/wide form and directory layout, long names/contact URLs, keyboard focus and field labels; create with a blank website, edit/clear it, test invalid nonempty URLs, confirm/cancel deactivation and activate again, inspect loading and failure feedback, search/clear/retry and check 200% zoom/native font scaling. Confirm assignment termination only in a separately authorized integration test; it was not reverified by these frontend tests.
+
+## P01B-UI-DESIGN-SYSTEM-01 verification (2026-11-30)
+
+**Final results: 28/28 frontend tests PASS, 0 failures/skips; TypeScript PASS; focused ESLint PASS.** Used the installed `C:\Users\Rensel\AppData\Local\Author Software\nvm\installs\v22.23.2\node.exe` directly from repository root:
+
+- `--test server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs server/test/web-session.test.mjs` — exit 0; 6 shared-component tests, 16 interaction tests and 6 existing session tests. Existing stripTypeScriptTypes experimental warning only.
+- `node_modules/typescript/bin/tsc --noEmit` — exit 0, no diagnostics.
+- `node_modules/eslint/bin/eslint.js src/constants/brand.ts src/components/ui-controls.tsx src/components/desk-form.tsx src/components/dashboard-ui.tsx src/app/forgot-password.tsx server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs` — exit 0, no diagnostics.
+
+Shared-component tests transpile real frontend modules with the installed TypeScript and mocked native primitives. They cover button names/targets/wrapping configuration, pressed/disabled/busy/missing-handler behavior, input value/callback/autocomplete/label/error forwarding, explicit badge text/colors, real retry/logout callback delegation, Planned/disconnected card disabling, null metric display and FormButton compatibility. An added screen-handler test verifies that both Student and Manager recovery still call their respective existing services and show generic confirmation with the shared field. Existing source race/edit/submit and session tests remain passing. An earlier 27-test pass was followed by the added recovery scenario and the final 28-test run; no test failures occurred in this checkpoint.
+
+**Rendered browser/device testing: NOT TESTED.** These isolated JSX/hook/native-prop tests do not establish actual React layout, CSS hover/focus rendering, contrast compliance or screen-reader behavior. Manual acceptance should inspect Forgot Password and Reset Password buttons, dashboard errors/retry, shared planned cards, keyboard focus, large labels at 200% zoom/native font scaling and narrow/wide layouts. No backend regression suite was run because backend implementation did not change. No live API/database requests, secrets, Git or dependency operations were used. Some bounded source-inspection output was truncated; final check outputs were captured without truncation.
+
+## P01B-UI-RESPONSIVE-ACCESSIBILITY-01 verification (2026-11-30)
+
+**Results:** 21/21 frontend tests PASS, 0 failures/skips; TypeScript PASS; focused ESLint PASS. No backend implementation changed and no backend regression suite was run. All checks used the installed `C:\Users\Rensel\AppData\Local\Author Software\nvm\installs\v22.23.2\node.exe` directly from repository root, without dependency installation or environment-file access:
+
+- `--test server/test/ui-interactions.test.mjs server/test/web-session.test.mjs` — exit 0; 15 interaction tests and 6 existing session-restoration tests. Existing stripTypeScriptTypes experimental warning only.
+- `node_modules/typescript/bin/tsc --noEmit` — final exit 0, no diagnostics. Initial run found TS2339 on a browser select event inferred as HTMLElement; explicit ChangeEvent<HTMLSelectElement> corrected it.
+- `node_modules/eslint/bin/eslint.js src/app/knowledge-source-management.tsx src/app/staff-login.tsx src/app/admin-dashboard.tsx src/app/kb-manager-dashboard.tsx src/components/dashboard-ui.tsx server/test/ui-interactions.test.mjs` — exit 0, no diagnostics. Staff Login was checked again after the type correction, exit 0.
+
+Five added isolated tests cover full-width vertical panel configuration at 320/360/768px versus desktop columns at 1200px; keyboard avoidance/scroll and labeled target configuration; web native select labels/options/state with role-matched signIn and correct recovery visibility; native radio checked state and role/password-change redirects; global select font/focus rules. Prior tests continue covering Student selection, out-of-order source requests, Office refresh, error/retry, source creation/edit/version/submission and session validation. The existing synthetic JSX/hook/service harness was extended; no new test dependency was installed. Tests inspect actual handlers and props/styles, not real React layout, browser key events, screen-reader announcements or database behavior.
+
+**Rendered Chrome/mobile/device tests: NOT TESTED.** Required manual acceptance: at 320/360px and wide desktop, inspect long source titles/URLs, source list/editor stacking, draft saving/version history/submission, retry/error states and readable dark navigation. At 200% browser zoom and native large-font settings, check wrapping, button growth and lack of overlap. Tab to Staff Login's select, use platform arrow/Enter/Escape keys, verify visible focus and screen-reader label/value, and verify Admin recovery hiding versus Manager recovery access. On iOS/Android, open the keyboard on bottom editor fields and verify scrolling/actions remain reachable; test VoiceOver/TalkBack on native role radios. No rendered compliance or complete system-wide accessibility pass is claimed.
+
+Only the approved frontend/test/documentation files were edited. No API/authentication/backend changes, live MongoDB operations, secrets, Git operations or unrelated modules were involved. Some bounded inspection output was truncated; final test and compiler/linter results were captured without truncation.
+
+## P01B-UI-INTERACTION-FIX-01 verification (2026-11-30)
+
+**Final results:** 16 frontend tests passed, 0 failed, 0 skipped; TypeScript and focused ESLint passed. No backend implementation changed, so no backend regression suite was run. No database/API connections, real accounts, environment files, Git or dependency operations were used.
+
+The shell's default `node --version` failed (exit 1: no NVM version configured). The installed `C:\Users\Rensel\AppData\Local\Author Software\nvm\installs\v22.23.2\node.exe` successfully ran all checks directly. With that executable, commands from repository root were:
+
+1. `node_modules/typescript/bin/tsc --noEmit` — exit 0, no diagnostics.
+2. `--test server/test/ui-interactions.test.mjs server/test/web-session.test.mjs` — exit 0; 10 new interaction tests plus 6 existing frontend session tests, 16/16. The existing stripTypeScriptTypes experimental warning was emitted; no test failed.
+3. `node_modules/eslint/bin/eslint.js src/app/student-management.tsx src/app/knowledge-source-management.tsx src/services/knowledge.ts src/services/latest-request.ts server/test/ui-interactions.test.mjs` — exit 0, no diagnostics.
+
+New tests transpile actual screen modules with the already-installed TypeScript dependency and isolate hooks, JSX, navigation and service dependencies. This is handler-level testing, **not React reconciliation, browser layout, native rendering or real network integration testing**. Coverage includes clicking View Student and resolving its UUID; absent/malformed/repeated/unavailable references; list failure/retry and non-Admin denial; rapid source switching and out-of-order details/versions; cancellation signals; Office refresh during pending details; out-of-order Office responses; scope errors/retry; stale 403 suppression; logout during pending details; creation/edit/version/submission behavior and conflicting-control disabling. Synthetic fixtures never contact MongoDB.
+
+Earlier test-development runs failed on a missing asset mock and then on harness whitespace/asynchronous settling. Those harness issues were corrected without weakening application expectations; the final combined run passed. Some inspection/intermediate failure output was truncated; final combined test output and final type/lint results were captured. Initial speculative `test/` and `tests/` searches found no directories; existing isolated frontend tests were found under `server/test/`.
+
+**Rendered Chrome/mobile acceptance: NOT TESTED.** Manual follow-up: from Password Requests select a Student and verify its name/Student ID/email in the summary and highlighted entry; try an invalid UUID and a UUID absent from the bounded list; rapidly select sources under network throttling; refresh after Office reassignment; retry a failed read; save/edit/submit a draft and confirm pending_review plus version history. Check the actual loading/focus behavior on narrow and wide layouts. These steps were not executed, and other UI_AUDIT findings remain open.
+
 **Project:** TRAIL AI Desk  
 **Institution:** University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro Campus  
 **Document status:** Active foundational reference — recovered from the P00-E4 historical backup and modernized November 8, 2026  
@@ -933,3 +1032,134 @@ Local isolated verification used Node.js v22.23.2 and in-memory/fake persistence
 
 Coverage establishes protected manager route access, safe manual draft validation, version preservation, ownership rejection, submission state, lack of draft chunks/embeddings, exclusion from public retrieval, and regression of existing authentication and approved-content retrieval. It does not establish live Atlas persistence, rendered interaction quality, independent review, or publication.
 
+## P01B-DASHBOARD-ROLE-REFINEMENT-01 execution evidence (2026-11-25)
+
+Local frontend verification used the installed Node.js v22.23.2 executable directly because the NVM shim reported that no active version was selected.
+
+- TypeScript `tsc --noEmit`: passed.
+- Focused ESLint for both dashboards and the shared dashboard component: passed.
+- Source inspection confirmed the Admin Dashboard has no knowledge-source controls and that all working management links target existing protected routes.
+- Relevant automated UI tests: NOT FOUND in the inspected repository scope.
+- Rendered browser/device testing, navigation interaction, and narrow/wide viewport inspection: NOT TESTED because no browser/device inspection environment was available.
+
+These results establish static type and lint correctness. They do not establish rendered layout quality, live API availability, or runtime navigation behavior.
+
+## P01B-KB-MANAGER-PASSWORD-RECOVERY-01 execution evidence (2026-11-25)
+
+The isolated manager recovery test passed 1/1. The full backend runner passed 118/118. TypeScript and focused ESLint passed. Tests used memory fixtures; no live database, real email, or real accounts were used. Rendered browser/device testing was NOT TESTED. The manager request flow, generic responses, Admin approval, password hashing, session revocation, and repeated-approval rejection have automated evidence. Live MongoDB transaction behavior and rendered one-time credential interaction remain unverified.
+
+## P01B-STAFF-FORGOT-PASSWORD-ROLE-01 execution evidence (2026-11-25)
+
+Local verification used the installed Node.js v22.23.2 executable directly and isolated in-memory authentication fixtures. No `.env`, Atlas, local MongoDB, or real account was accessed.
+
+- Focused authentication suite: 50/50 passed.
+- Full backend regression runner: 117/117 passed.
+- TypeScript `tsc --noEmit`: passed.
+- Focused ESLint over the changed frontend, backend, and test files: passed.
+- Backend syntax checks: passed.
+- Source inspection confirms Admin selection supplies no Forgot Password handler, while Knowledge-Base Manager selection supplies the link and the Student Login source was unchanged.
+- Rendered dropdown interaction and browser/device navigation: NOT TESTED because no rendered UI inspection environment was available.
+
+Coverage confirms generic public responses, no Admin or Knowledge-Base Manager assistance records, rejection of Staff-linked reset tokens, unchanged Student recovery, exact Staff login-role matching, and existing authorization regression. It does not establish a functional Knowledge-Base Manager recovery mechanism; that remains a separately authorized feature.
+
+## P01B-GLOBAL-TYPOGRAPHY-VERIFY-01 local checks (2026-11-25)
+
+Static inspection found that `src/components/source-card.tsx` applied the 28-point page-title token to source titles inside citation cards. It was corrected to the 18-point card-heading token. TypeScript `tsc --noEmit` and focused ESLint passed using the installed Node.js v22.23.2 binary. No rendered browser or device inspection was performed; narrow/wide layouts and accessibility font scaling remain NOT TESTED.
+
+## P01B-LEGACY-ADMIN-KNOWLEDGE-SECURITY-01 local checks (2026-11-25)
+
+The legacy Admin knowledge endpoints are retired behind the existing Admin guard, and the automatic source-refresh scheduler is no longer started. Isolated tests use memory knowledge and authentication stores; no live database or external provider was contacted.
+
+- Backend syntax checks for `src/app.mjs` and `src/server.mjs`: passed.
+- Focused authentication tests: 51/51 passed. They verify that retired knowledge endpoints reject anonymous, Student, Knowledge Manager, and Admin requests without calling knowledge mutation methods; unrelated Admin account routes retain coverage.
+- Focused knowledge tests: 24/24 passed. Existing Manager draft/version/submit and published retrieval coverage remains in place.
+- Focused verified-RAG tests: 20/20 passed. Draft submission remains private, previously published documents remain available, and the retired HTTP refresh route has no fetch side effect.
+- Full backend regression runner: 118/118 passed after updating two tests that had used retired Admin knowledge routes.
+- Frontend TypeScript `tsc --noEmit` and focused ESLint for the changed frontend files: passed.
+
+These checks do not establish a completed independent review/publishing workflow or live database behavior. Historical internal knowledge-store approval and refresh methods remain in source but have no active HTTP or startup entry point in this checkpoint.
+
+## P01B-CUSTOM-KB-MANAGER-UI-01 local checks (2026-11-25)
+
+TypeScript and focused ESLint checks passed for the Manager dashboard and source-management screen. Route and handler connections were inspected in source. No relevant automated frontend UI test was found in the inspected `src/` test/spec file set. Rendered desktop/mobile, keyboard interaction, and accessibility font-scaling verification were NOT TESTED because no local browser/device inspection tool was available. No backend or database operation was run for this UI checkpoint.
+
+## P01B-OFFICE-MANAGEMENT-01 local verification (2026-11-30)
+
+Executed with the installed Node.js v22.23.2 binary directly, using isolated fixtures only:
+
+- `node --test test/offices.test.mjs` from `server/`: 6 passed, 0 failed, exit 0. Initial fixture failures (ObjectId cloning and synthetic bearer-token length) were corrected before the passing run; production expectations were retained.
+- `node test/run.mjs` from `server/`: 124 passed, 0 failed, 0 skipped, exit 0. This includes existing authentication/account management, recovery, configuration, knowledge-manager drafts and retrieval regression.
+- `node --check` for backend app, MongoDB initialization, Office store, Office tests and full test runner: all passed, exit 0.
+- `node node_modules/typescript/bin/tsc --noEmit`: passed, exit 0.
+- Focused ESLint for Office screen/service, Admin Dashboard, root layout, backend app, MongoDB initialization, Office store and Office tests: passed, exit 0 after fixing a render-time ref update flagged by React Hooks lint.
+
+Office tests cover index definitions/collation, ObjectId versus UUID identity, date storage, trimmed/case-insensitive duplicate names and concurrent creation, literal search, optional-field removal, edit collisions, inactive listing, status changes, malformed/unknown IDs, strict input allowlists, safe storage errors, and API CRUD without deletion. Real authentication-service guards reject synthetic anonymous/demo/Student/Manager/inactive/expired/revoked callers before Office access. The in-memory collection models index behavior; it does not prove a deployed MongoDB collation/index or live persistence.
+
+Rendered browser/device, responsive viewport interaction, keyboard behavior and inline confirmation interaction: NOT TESTED; no browser/device inspection tool was available. No live MongoDB, real account, `.env`, backend bootstrap, or Git operation was used. No assignment collection or synchronization was implemented. Office deactivation tests concern the Office record only.
+
+## P01B-WEB-SESSION-PERSISTENCE-01 verification (2026-11-30)
+
+Confirmed cause by source inspection: session state existed only in frontend module memory and route guards had no restoration gate. New isolated tests load the actual TypeScript auth/storage modules with synthetic API, React subscription, and browser-storage dependencies; no account, live API or database is used. Checks cover Student/Admin/Manager restoration from backend identity, mandatory-password-change flags, untrusted local-role rejection, expired/malformed/demo credentials, definitive 401/403 invalidation, transient failure/retry, malformed backend success, logout during pending validation, duplicate-startup single-flight validation and denied storage.
+
+Commands used the installed Node.js v22.23.2 binary: `node --test test/web-session.test.mjs test/auth.test.mjs` passed 56/56 (51 existing authentication tests plus the initial five restoration tests), exit 0. After adding the sixth restoration case, `node --test test/web-session.test.mjs` passed 6/6, exit 0. `tsc --noEmit` and focused ESLint for auth.ts, web-session.ts, _layout.tsx and web-session.test.mjs passed, exit 0. The tests emit Node's existing experimental TypeScript-stripping warning. Production backend files did not change; a full backend regression was not rerun. The new suite is registered in `server/test/run.mjs`.
+
+Actual Chrome refresh, protected deep-link preservation, loading/error UI, browser reopening, and native rendering: NOT TESTED. Manual acceptance: for each role sign in and refresh its protected route; verify the same authorized destination after validation, then repeat with mandatory initial-password change. Logout and refresh must remain logged out. With an independently authorized test account, repeat after expiry, deactivation or password reset/revocation; restoration must fail. During a temporary API outage, refresh must show the verification retry screen with no protected access; restoring connectivity and choosing Try again should validate normally. SessionStorage does not promise persistence after closing a tab/browser. No live account changes or browser operations were performed by this checkpoint.
+
+## P01B-OFFICE-OPTIONAL-WEBSITE-01 verification (2026-11-30)
+
+Current source inspection confirmed that Office website input already had no required validation, the service type already allowed omission, and the backend already omitted blank optional values. The form now explicitly labels Public website URL as optional. Added isolated store and HTTP regressions cover omitted/empty/whitespace websites, valid HTTP(S), invalid nonempty URLs, unrelated edits preserving a website, clearing it, retaining submitted email/phone, and compatible listing without contacts. Existing backend rules and contact-object replacement semantics remain unchanged.
+
+Using the installed Node.js v22.23.2 binary: `node --test test/offices.test.mjs` passed 8/8 (exit 0); `node test/run.mjs` passed 126/126, 0 skipped (exit 0); frontend `tsc --noEmit` passed (exit 0); focused ESLint for `src/app/office-management.tsx` and `server/test/offices.test.mjs` passed (exit 0). No live database or migration was used. Rendered form interaction was NOT TESTED; code inspection confirms missing website values use an empty input fallback and no website link is rendered by the Office list.
+
+
+## P01B-OFFICE-ASSIGNMENT-01 / P01B-SESSION-REFRESH-UI-01 verification (2026-11-30)
+
+Isolated checks used the installed Node.js v22.23.2 binary, without environment-file inspection, database connections, real accounts, or provider calls.
+
+- Focused `node --test test/assignments.test.mjs test/offices.test.mjs test/web-session.test.mjs`: 20/20 passed (six assignment cases, eight Office cases, six restoration cases), exit 0, after correcting a fixture assertion that incorrectly required a transaction for Office reactivation.
+- Final expanded `node --test test/assignments.test.mjs`: 8/8 passed, exit 0, including failed lifecycle rollback and concurrent Manager deactivation/competing assignments.
+- Full `node test/run.mjs`: 138/138 passed, 0 skipped, exit 0. The running process had loaded the initial six assignment tests; the two added cases passed separately afterward. Production backend code was unchanged after this regression started.
+- TypeScript `tsc --noEmit`: passed, exit 0, after fixing a nullable Office-label expression.
+- Focused ESLint across changed frontend, backend and fixture files: passed, exit 0.
+- Backend syntax checks for app, assignment store, Office store, MongoDB initialization, auth service/store and assignment tests: passed, exit 0.
+
+Assignment tests cover index declarations, same-Office idempotence, retained reassignment history, shared Offices, parent eligibility, injected fields, UUID validation, Office/Manager lifecycle, credential-version revocation, no restoration on reactivation, serialized competing operations, transaction rollback, fail-closed transaction absence and Admin HTTP boundaries. The transaction adapter serializes and rolls back synthetic writes: it verifies service coordination, not actual MongoDB snapshot/write-conflict behavior. Existing authentication, recovery, account management, knowledge and retrieval regressions passed in the full run. Session restoration tests remain unchanged and pass; visible verification text was removed only from the normal loading branch, leaving the accessible spinner, backend verification gate and error retry UI.
+
+Rendered Chrome/mobile, confirmation clicks, responsive layouts and spinner flicker: NOT TESTED. Live transaction deployment, index creation and persistence: NOT TESTED. Lists are capped at 100; history is active-first, then newest. A Manager must be selected in the Admin screen to load their current Office and history. No office-scoped knowledge, review/publication, concerns or ticket functionality was implemented.
+
+## P01B-OFFICE-SCOPED-KNOWLEDGE-01 verification (2026-11-30)
+
+Using the installed Node.js v22.23.2 binary and isolated fixtures:
+
+- `node --test test/knowledge.test.mjs test/verified-rag.test.mjs`: 44/44 passed, exit 0.
+- Initial `node --test test/office-knowledge.test.mjs test/assignments.test.mjs`: 14/14 passed (six scoped plus eight assignment tests), exit 0.
+- Final expanded `node --test test/office-knowledge.test.mjs`: 7/7 passed, exit 0, including serialized concurrent termination/source creation and failed source insertion rollback.
+- `node test/run.mjs`: 146/146 passed, 0 skipped, exit 0. The process loaded the original six scoped tests; the added seventh passed separately. Production backend code did not change after this regression started.
+- Backend syntax checks: passed, exit 0. An initial command ran from the repository root with server-relative paths and failed to locate src/app.mjs; rerunning from server/ passed.
+- TypeScript and focused ESLint for changed Manager screens/service, backend route/store, scoped tests, auth/RAG fixtures and memory helper: passed, exit 0. Missing Buffer imports and duplicate imports in inspected fixtures were corrected before the final lint run.
+
+Coverage establishes backend-bound officeId, client-override rejection, active account/password-change/assignment/Office eligibility, Office-filtered lists and private lookups, identical cross-Office/legacy/absent 404s, retained creator/status/revision rules, version history, pending submission without chunks/embeddings, changed scope after reassignment, transaction coordination and staged rollback, and role-guarded HTTP access. Auth and RAG fixtures now seed explicit synthetic Office assignments for Manager source API calls; published legacy document retrieval retains its prior assertions.
+
+Concurrency fixtures serialize transactions and model rollback; they verify shared parent/assignment write participation and permitted operation ordering, not actual MongoDB conflict/commit behavior. No live deployment, index creation, database durability or rendered browser/device behavior was tested. Missing assignment, changed ownership and unavailable scope UI were inspected in source; actual clicks, reassignment while a screen is open and responsive layouts remain NOT TESTED. No environment files, Git, accounts, live database, external providers, source migration, publication or automatic refresh were accessed/run. Future legacy ownership claiming requires separate authorization and reviewed Office mapping.
+
+## P01B-KNOWLEDGE-SUBMISSION-REGRESSION-01 verification (2026-11-30)
+
+Source inspection traced Submit for review through confirmSubmit -> Alert.alert -> submitSelected -> submitKnowledgeManagerSource(id, revision) -> POST Manager source submit route -> Office-scoped transaction -> submitManagerDraft. The installed react-native-web Alert implementation is a no-op, so its confirmation callback never dispatches the request on web. No backend defect or stale saved revision was found in the inspected path. The form now uses an inline confirmation tied to the saved source ID/revision, with Cancel and Confirm submission and a duplicate-request guard. Successful responses set pending_review through the existing selected-source/list/history update path.
+
+Using the installed Node.js v22.23.2 binary: focused knowledge + Office-scoped + assignment tests passed 40/40 (exit 0); the full backend runner passed 148/148, 0 skipped (exit 0); TypeScript and focused ESLint for the changed screen and scoped regression tests passed (exit 0). Backend implementation files did not change, so conditional backend syntax checks were not required; the test runner parsed/executed the backend code.
+
+Submission regressions verify edited owned drafts become pending_review, unchanged version counts on repeated submission, retained source revision/draft-version number on idempotent repeat, creator restrictions, cross-Office and legacy-unassigned rejection, inactive Office/Manager and ended-assignment rejection, stale-revision rejection, intact version history and pending-content exclusion from Student retrieval. Existing assignment and published retrieval regressions passed in the full suite. No live MongoDB, real accounts, environment files, Git, approval/publication, or migration was used.
+
+Rendered Chrome/native interaction remains NOT TESTED. Manual acceptance: open an eligible own-Office draft, save an edit, select Submit for review, verify the inline confirmation, test Cancel, then Confirm submission. Confirm pending_review appears and editing/submission controls are removed. Confirming submission must not show approval/publication success. This manual browser step was not executed during the checkpoint.
+
+## P01B-OFFICE-LIFECYCLE-AND-ASSIGNMENT-FIX-01 verification (2026-11-30)
+
+Source inspection traced Office Deactivate -> inline confirmation -> updateOfficeStatus -> PATCH /api/admin/offices/:id/status -> Office transaction -> endAssignments. No Alert.alert is used on this path. The confirmation was located above the entire form/list and contained obsolete assignment wording. It now appears within the Office row and gives accurate lifecycle information, a duplicate-request guard, immediate returned-status update and actionable refresh-before-retry error feedback. A deployment-specific database failure was not reproduced or diagnosed without live access.
+
+Same-Office UI options previously included every active Office and preserved stale selections across Manager switches. Current UI excludes the current active Office, resets selection/confirmation/history on Manager changes, waits for history before presenting options, disables reassignment without alternatives, and blocks stale/same-Office submissions locally. Existing backend idempotence remains unchanged and tested.
+
+Using the installed Node.js v22.23.2 binary: focused Office/assignment/Office-scoped knowledge tests passed 26/26 (exit 0); full `node test/run.mjs` passed 150/150, 0 skipped (exit 0); TypeScript and focused ESLint for both changed screens and assignment tests passed (exit 0), after correcting a nullable state expression detected by TypeScript. Backend syntax checks for app, Office store, assignment store and assignment test file passed (exit 0).
+
+New regression cases cover zero/one/multiple assigned Managers, retained UUID/history/termination evidence, unchanged Manager accounts, no automatic assignment restoration after Office reactivation, exact unchanged assignment history on same-Office repeats, and new history/one-active invariant on different-Office reassignment. Existing tests cover rollback, role authorization and Office-scoped knowledge protections. Transaction fixtures serialize and roll back synthetic records; they do not establish live MongoDB conflict behavior or deployment transaction availability.
+
+Rendered Chrome/mobile acceptance remains NOT TESTED. Manual checks: scroll to a lower Office row, select Deactivate, confirm that its inline confirmation is visible, Cancel once, then confirm and verify inactive status plus ended assignments with Manager accounts still active. Reactivate and confirm assignments stay inactive. Switch between Managers with different current Offices; selections must clear, current Offices must be excluded, and a Manager with no alternative active Office must have reassignment disabled. If the running application still reports a transaction/storage error, retain the sanitized response for a separately authorized deployment investigation. No live database, environment files, Git, migration or unrelated feature operations occurred.

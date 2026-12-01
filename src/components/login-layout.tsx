@@ -1,9 +1,8 @@
+import { Typography } from '../constants/typography';
 import type { ReactNode, RefObject } from 'react';
 import { useRef, useState, useSyncExternalStore } from 'react';
-import {
-  ActivityIndicator, Image, ImageBackground, KeyboardAvoidingView, Platform,
-  Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
-} from 'react-native';
+import { ActivityIndicator, Image, ImageBackground, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { AppText as Text } from './app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Brand } from '../constants/brand';
 
@@ -293,14 +292,14 @@ const styles = StyleSheet.create({
   portalLabel: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 18 },
   portalMark: { width: 7, height: 18, backgroundColor: Brand.gold, borderRadius: 2 },
   portalLabelText: { fontSize: 14, lineHeight: 20, letterSpacing: 1.5, fontWeight: '700', color: Brand.muted },
-  formTitle: { color: Brand.navy, fontWeight: '800', fontSize: 32, lineHeight: 40, letterSpacing: -0.7 },
-  formDescription: { color: Brand.muted, fontSize: 16, lineHeight: 25, marginTop: 10, marginBottom: 30 },
-  label: { color: Brand.ink, fontSize: 15, lineHeight: 22, fontWeight: '600', marginBottom: 9 },
+  formTitle: { color: Brand.navy, letterSpacing: -0.7, ...Typography.pageTitle },
+  formDescription: { color: Brand.muted, marginTop: 10, marginBottom: 30, ...Typography.body },
+  label: { color: Brand.ink, marginBottom: 9, ...Typography.label },
   inputShell: { minHeight: 54, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: Brand.inputBorder, borderRadius: 10, backgroundColor: Brand.surface, marginBottom: 12 },
   inputFocused: { borderColor: Brand.blue, borderWidth: 2 },
   input: { flex: 1, minWidth: 0, minHeight: 52, paddingHorizontal: 15, paddingVertical: 12, color: Brand.ink, fontSize: 16 },
   passwordHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', marginTop: 2 },
-  passwordLabel: { color: Brand.ink, fontSize: 15, lineHeight: 22, fontWeight: '600' },
+  passwordLabel: { color: Brand.ink, ...Typography.label },
   textButton: { minHeight: 44, paddingHorizontal: 2, justifyContent: 'center' },
   link: { color: Brand.blue, fontSize: 14, lineHeight: 22, fontWeight: '700', textDecorationLine: 'underline' },
   passwordToggle: { minWidth: 64, minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
@@ -310,7 +309,7 @@ const styles = StyleSheet.create({
   errorBox: { backgroundColor: '#FFF0F1', borderWidth: 1, borderColor: Brand.error, borderRadius: 8, padding: 12, marginBottom: 14 },
   errorText: { color: Brand.error, fontSize: 14, lineHeight: 22 },
   signInButton: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: Brand.navy, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 13, marginTop: 4 },
-  signInText: { color: Brand.surface, fontSize: 16, lineHeight: 24, fontWeight: '700' },
+  signInText: { color: Brand.surface, ...Typography.button },
   signInArrow: { color: Brand.surface, fontSize: 22, lineHeight: 26 },
   disabledButton: { backgroundColor: Brand.disabled },
   integrationNotice: { color: Brand.muted, fontSize: 13, lineHeight: 20, textAlign: 'center', marginTop: 12 },

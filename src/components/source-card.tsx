@@ -1,5 +1,7 @@
+import { Typography } from '../constants/typography';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { AppText as Text } from './app-text';
 import type { ChatSource, CheckVerification } from '../services/chat';
 import { apiUrl } from '../services/api';
 import { Brand } from '../constants/brand';
@@ -77,10 +79,10 @@ const styles = StyleSheet.create({
   card: { marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: Brand.line },
   statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 7, backgroundColor: Brand.goldPale, marginBottom: 4 },
   verifiedBadge: { backgroundColor: '#E6F6EE' },
-  status: { color: Brand.warning, fontSize: 12, lineHeight: 17, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 },
+  status: { color: Brand.warning, fontSize: 12, lineHeight: 17, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },
   verified: { color: Brand.success },
-  title: { color: Brand.ink, fontSize: 14, lineHeight: 21, fontWeight: '700', marginTop: 6 },
-  meta: { color: Brand.muted, fontSize: 12, lineHeight: 19, marginTop: 5 },
+  title: { color: Brand.ink, marginTop: 6, ...Typography.cardHeading },
+  meta: { color: Brand.muted, ...Typography.label, marginTop: 5 },
   warning: { color: Brand.warning, fontSize: 12, lineHeight: 19, marginTop: 8 },
   checkedSource: { marginTop: 8 },
   links: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

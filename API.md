@@ -278,7 +278,11 @@ The following operations are guarded by `requireAdmin()`:
 | `POST /api/admin/password-requests/:id/approve-reset` | Exactly `{ "identityVerified": true }` | Handled request plus a random temporary password returned once | Admin-only; active Student and pending request required; MongoDB transaction updates credential and request together; increments `credentialVersion`; sets `mustChangePassword: true` |
 | `PATCH /api/admin/password-requests/:id` | Exactly `{ "status": "dismissed" }` | Updated safe request | Dismissal never changes credentials; arbitrary or manual `handled` status injection is rejected |
 
-`POST /api/auth/forgot-password` records a pending assistance request only for an eligible active Student and returns the same generic public response for eligible, ineligible, and unknown emails. It does not require email-provider configuration, issue a reset token, or send email. Repeated pending Student requests are deduplicated. Reset-token and email issuance remain a separate Admin-authorized operation with the existing atomic per-account cooldown.
+`POST /api/auth/forgot-password` records a pending assistance request only for an eligible active Student and returns the same generic public response for eligible, ineligible, and unknown emails. Admin and Knowledge-Base Manager accounts are ineligible and create no assistance record or reset credential. It does not require email-provider configuration, issue a reset token, or send email. Repeated pending Student requests are deduplicated. Reset-token and email issuance remain a separate Admin-authorized operation with the existing atomic per-account cooldown.
+
+`POST /api/auth/reset-password` consumes only a valid, unexpired token attached to an active Student account. Staff-linked or otherwise invalid tokens receive the same invalid-or-expired response and cannot modify Staff credentials.
+
+`POST /api/auth/forgot-manager-password` returns the same generic confirmation for eligible active managers and ineligible or unknown accounts. It creates no public token or email. Admin review, dismissal, and verified approval use the existing protected password-request endpoints; responses distinguish `accountRole`.
 
 The public Forgot Password route has a dedicated fixed-window limit of 40 requests per 15 minutes for each socket IP. It does not consume the separate 20-request-per-15-minute bucket used by other `/api/auth/*` operations. The general API limit of 120 requests per minute remains active for every route. All Forgot Password submissions count regardless of eligibility or outcome, submitted email changes do not select a new bucket, and unverified `X-Forwarded-For` values are ignored. A limited response remains generic and includes `Retry-After` calculated from the current window's remaining whole seconds.
 
@@ -875,3 +879,40 @@ Authenticated `knowledge_manager` accounts now have protected source-management 
 
 Creation and edits produce non-public immutable draft versions. Submission changes only `draftStatus` to `pending_review` and records submitter/timing metadata; it does not approve, publish, chunk, embed, or activate content. Approval, rejection, reviewer assignment, and publication endpoints remain unimplemented.
 
+## P01B-LEGACY-ADMIN-KNOWLEDGE-SECURITY-01 current API boundary
+
+## P01B-OFFICE-MANAGEMENT-01 Admin Office contracts (2026-11-30)
+
+All Office routes below require the existing `requireAdmin()` guard and real active, unexpired, non-revoked Admin authentication. Responses retain `Cache-Control: no-store`; no new public Office directory or account permission is introduced.
+
+| Method | Path | Body/query | Successful response |
+|---|---|---|---|
+| GET | `/api/admin/offices` | Optional `query`: literal case-insensitive substring of name, at most 200 characters | 200 `{ items: Office[] }`, at most 100, including inactive Offices; ordered by collated name then UUID |
+| POST | `/api/admin/offices` | Required `name`; optional `description`, `location`, `contactInformation` | 201 `{ office: Office }`; server assigns UUID, timestamps and active=true |
+| PATCH | `/api/admin/offices/:id` | Nonempty subset of the editable fields above | 200 `{ office: Office }` |
+| PATCH | `/api/admin/offices/:id/status` | Exactly `{ active: boolean }` | 200 `{ office: Office }`; Office record only |
+
+Editable-field limits: name 200 characters, description 2000, location 300, public contact email/phone 254, website URL 2048. Fields must be strings without control characters; required name must remain nonempty after trimming. Contact keys are restricted to `email`, `phone`, `websiteUrl`; email requires valid syntax and website must be HTTP(S) without embedded credentials. Optional blanks are removed; `contactInformation` is replaced as an object, and `{}` removes it. `_id`, `id`, status on detail writes, timestamps, Office Code, role, and other unknown fields are rejected. Body limit is 12,000 bytes. Status writes accept only `active` with a strict Boolean.
+
+Office output allows `id`, `name`, optional details/contact information, `active`, `createdAt`, `updatedAt`. Dates serialize as ISO strings; MongoDB `_id` is omitted. Malformed UUID/input returns 400, absent Office 404, collated duplicate name 409, unavailable/unexpected storage failure 503 with sanitized text. Unauthorized requests follow existing 401/403 behavior. No DELETE or assignment endpoint exists; unknown routes/methods return the standard Admin 404. Mutations have no automatic retry; after an ambiguous request failure, inspect/refresh the list before resubmission.
+
+### P01B-OFFICE-OPTIONAL-WEBSITE-01 clarification (2026-11-30)
+
+Office `contactInformation.websiteUrl` is optional on POST and PATCH. Omitted contacts on PATCH preserve existing values. Submitted contact objects replace existing contacts; an empty/whitespace website is omitted, and an empty resulting contact object removes the field. Include email/phone values that should remain when clearing a website. Nonempty URLs must pass existing HTTP(S) and credential-free URL validation. The Office form explicitly labels this input optional. Other field validation, Admin authorization, and status/uniqueness rules are unchanged.
+
+### Preserved legacy knowledge restriction
+
+The legacy `/api/admin/sources` family returns the standard Admin-route 404 for every method and subpath after Admin authentication. This retires its former catalog read, create, metadata edit, versions read, verify, unverify, archive, and refresh operations; no old route invokes ingestion, embedding, indexing, or publication. Unauthenticated and non-Admin callers remain rejected by `requireAdmin()`. The separate protected `/api/knowledge-manager/sources` draft and submission contracts above remain available to the exact manager role. Student-facing `GET /api/knowledge`, `/api/offices`, `/api/calendar`, document reads, and chat retrieval retain their existing eligibility filters. No independent approval/publication endpoint was added.
+
+
+## P01B-OFFICE-ASSIGNMENT-01 endpoints (2026-11-30)
+
+All `/api/admin/office-assignments` operations require existing backend requireAdmin authentication. GET accepts optional UUID `userId` and returns `{items}` capped at 100, active first then newest/UUID. POST accepts exactly `{userId,officeId}` UUID strings, returning 201 `{assignment}`; it assigns or atomically reassigns, with same-Office idempotence. POST `/api/admin/office-assignments/:id/end` accepts an empty object and returns 200 `{assignment}`, preserving already-ended history on repetition. Actor/status/timestamps cannot be submitted. Malformed input returns 400, missing assignment 404, ineligible parents or concurrency conflicts 409, unavailable transactions/storage 503. Standard no-store and rate-limit protections remain.
+
+GET `/api/knowledge-manager/office` requires the exact Knowledge Manager guard and returns `{office: {id,name} | null}` for that account only; it exposes no other assignments. Office status deactivation and Manager account deactivation now end related active assignments in the same transaction. Existing role permissions, knowledge endpoints, and public Office-information retrieval remain unchanged. No request automatically grants office-scoped knowledge or concern access.
+
+## P01B-OFFICE-SCOPED-KNOWLEDGE-01 Manager API behavior (2026-11-30)
+
+Existing Manager source paths are retained: GET/POST `/api/knowledge-manager/sources`; GET/PATCH `/api/knowledge-manager/sources/:id`; GET `/:id/versions`; POST `/:id/submit`. Every path requires the exact backend Manager role and a current active account, active assignment and active Office. Source operations now run in a coordinated transaction through the Office-scoped service. Lists remain bounded at 100 after existing source-query filtering and return only the current Office's sources. Manager source DTOs include officeId. Create derives ownership server-side; body allowlists reject officeId on create/edit. Submit accepts only expectedRevision.
+
+Cross-Office, legacy-unassigned and missing source detail/version/edit/submit lookups use the same 404 Source not found response. Same-Office creator/status/revision checks retain their existing errors and behavior. Missing active assignment/Office returns 403 with Admin-assistance guidance. Unavailable transactions or unexpected storage failure returns sanitized 503; transaction conflicts may return the existing sanitized 409. No publication or approval API was added. Public Student knowledge/chat/document paths and retired Admin knowledge endpoints are unchanged. GET `/api/knowledge-manager/office` remains the read-only assigned-Office identity endpoint.

@@ -1,5 +1,14 @@
 # TRAIL AI Desk — Application Flows and Navigation
 
+## P01B-UI-POLISH-ALL-ROLES-01 frontend flows (2026-12-01)
+
+- Student routes remain `/` → `/dashboard` (or mandatory password change), with `/ai-desk` sharing the chat workspace, `/information` resources and `/ticket` explicitly remaining a local concern preview. `/explore` is a protected compatibility redirect to `/dashboard`.
+- Staff Login role matching, Admin recovery hiding, Manager recovery and role destinations are unchanged. Both the recovery form shell and footer return Manager requests to `/staff-login` and Student requests to `/`. Mandatory password change still signs in again through the role-appropriate existing flow.
+- Admin navigation still opens Student Management, Staff Management, Password Requests, Office Management and Office Assignments. Shared controls call existing handlers. Current-list searches do not fetch new records or expand authorization. View Student still carries an internal UUID and the selected record remains visible under filtering. Email reset link is a separate provider-dependent action; Admin assistance still requires the existing request/identity-verification workflow.
+- Manager navigation opens the existing Office-scoped source workspace. Source selection, local filters, version history and saved-revision submission remain behind the existing Manager guards. With unsaved edits, source/new-draft/refresh/back actions first prompt Save/Discard/Cancel. Save continues only after confirmed save and scope checks; invalid/failed/conflicted saves stay in the editor. Discard performs the requested transition; Cancel retains the current edits. An Office change or lost access blocks stale saves and instructs the user to verify access. Browser/native route removal has best-effort warnings, not guaranteed recovery or local persistence.
+
+Enabled destinations and API operations were checked in source and synthetic frontend tests. No live request, rendered navigation acceptance, Student concern submission, knowledge review/publication or new API flow was exercised or added. The existing session restoration gate and protected route conditions remain unchanged.
+
 **Project:** TRAIL AI Desk  
 **Institution:** University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro Campus  
 **Document status:** Active behavioral-flow reference; current modernization pending owner acceptance  
@@ -122,6 +131,8 @@ No role should be inferred from an untrusted frontend preference or silently def
 **Status:** ADMIN AND KNOWLEDGE-BASE MANAGER AUTHENTICATION INTEGRATED AND LOCALLY TESTED
 
 The public `/` Student Login and `/staff-login` Staff Login provide two-way in-app navigation. Staff Login offers exactly Admin and Knowledge-Base Manager selections. The selected expected role is validated by the backend before session creation: Admin enters `/admin-dashboard`, Knowledge-Base Manager enters `/kb-manager-dashboard`, and mismatched or Student accounts receive a generic authentication failure without a staff session.
+
+Staff Login hides Forgot Password when Admin is selected. Selecting Knowledge-Base Manager reveals a link to the manager recovery request form. The form returns a generic confirmation; eligible active manager requests enter the Admin review queue without a public reset token. Switching back to Admin immediately removes the link. Student Login and its Admin-managed Student recovery flow are unchanged.
 
 Newly provisioned Knowledge-Base Managers must replace the temporary password before their dashboard route becomes available. Frontend protected routes complement exact-role backend guards and do not grant API permission by themselves.
 
@@ -306,7 +317,7 @@ Proposed Admin-facing workflows include:
 - Manual institutional entry submission.
 - Viewing permitted source status and operational information.
 
-The Admin Dashboard now links to `/student-management` for the approved Student-account subset. Other account-management permissions and operational modules remain open.
+The Admin Dashboard links to `/student-management`, `/staff-management`, and `/password-requests` through its responsive navigation and management actions. Its overview uses the corresponding protected APIs for returned Student and Knowledge-Base Manager list sizes (up to 100 each) and the backend's pending-request count; failed metrics remain unavailable instead of appearing as zero. A search and role selector filter only the returned account preview, and opening a management route provides the full existing workflow. Knowledge-source controls are not presented in the Admin workspace. University Office Management, KB Manager Office Assignment, and Settings are visible only as disabled Planned content.
 
 ### 10.1 Implemented Student provisioning sequence
 
@@ -339,11 +350,23 @@ Any previous Admin-oriented interface that allows direct approval must be reconc
 
 ## 11. Knowledge-Base Manager application flow
 
+### P01B-WEB-SESSION-PERSISTENCE-01 reload behavior (2026-11-30)
+
+On web startup, the root layout waits for session restoration before mounting login or protected screens. A stored token/expiry pair is checked through `/api/auth/me`; successful verification supplies the actual account role and mandatory-password-change state. Existing role guards and login redirects then determine the authorized destination. Invalid/expired/revoked/inactive-account sessions return to normal login navigation. Temporary verification failures show a blocking retry screen and a Clear session and sign in action rather than granting offline access or silently discarding the credential. Tab refresh is supported; browser/tab closure may remove sessionStorage and require login. Demo sessions remain memory-only. Explicit logout removes the persisted credential.
+
+### P01B-OFFICE-MANAGEMENT-01 Admin directory flow (2026-11-30)
+
+A real Admin selects University offices or Manage Offices on `/admin-dashboard` to enter `/office-management`, registered in the existing Admin-only protected stack. The Admin searches a bounded directory including inactive records, creates an Office or selects Edit, and saves through protected Office APIs. Deactivate first shows an inline confirmation with the Office name; Activate restores only the Office's active flag. Refresh/retry reloads actual records. Dashboard navigation and sign-out remain available. Office assignments are Planned; no staff assignment or knowledge ownership changes occur in this flow.
+
+### P01B-CUSTOM-KB-MANAGER-UI-01 dashboard navigation (2026-11-25)
+
+An authenticated Knowledge-Base Manager opens `/kb-manager-dashboard`, sees counts and a searchable preview from the protected source list, and uses Knowledge sources or Create a draft to open `/knowledge-source-management`. The existing source-management screen handles draft creation, creator-eligible edits, version history, and review submission. Returning to the dashboard refreshes the source preview. Sign out returns to Staff Login. Independent review, publication, assigned office, student concerns, and settings remain disabled Planned navigation; the dashboard does not invoke them.
+
 **Relevant requirements:** FR-003, FR-024, FR-030–FR-035; D-002–D-006, D-010.
 
 The Knowledge-Base Manager must authenticate using a separately enforced role.
 
-The implemented foundation provides a protected dashboard with real source-status totals and a manager-only source-list operation. Submission, independent approval, rejection, archival, refresh, and other source mutations remain unavailable through this manager route until the governed workflow below is implemented.
+The implemented foundation provides a protected dashboard with real total, draft, pending-review, and approved source-status counts and a manager-only source-list operation. It links to the implemented draft creation, eligible editing, version-history, and review-submission workspace. Independent approval, rejection, publication, indexing, office assignment, and office-specific concern routing remain unavailable until their governed workflows are separately implemented.
 
 ### Independent review sequence
 
@@ -577,3 +600,13 @@ Preparation or acceptance of this document authorizes no work by itself. Phase 0
 5. **Submit for review** requires confirmation and changes the draft to `pending_review`.
 6. Submission locks that draft but does not approve, publish, index, or expose it to Student retrieval. Independent review remains a separate future checkpoint.
 
+
+## P01B-OFFICE-ASSIGNMENT-01 / P01B-SESSION-REFRESH-UI-01 flow (2026-11-30)
+
+Admin Dashboard and Staff Management open `/office-assignments` inside the Admin-only protected stack. The Admin selects a Manager, reviews its current Office/history, selects an eligible Office, and confirms assignment/reassignment or ends a current relationship. Refresh reloads real lists after success or conflict. Office/Manager deactivation ends current relationships; reactivation requires a new explicit assignment. The Manager dashboard reads only its own assigned Office. Assignment is not authorization for knowledge review/publication or concern routing.
+
+On browser refresh, the root still blocks routing until sessionStorage credentials pass `/api/auth/me`. Normal verification has an accessible spinner with no visible Verifying session text; failures retain retry and clear-session controls.
+
+## P01B-OFFICE-SCOPED-KNOWLEDGE-01 flow (2026-11-30)
+
+After Manager login, the dashboard loads its assigned Office and protected Office source list. An unassigned Manager sees Admin-assignment guidance and cannot create drafts. The source workspace loads the active Office, lists only its sources, and allows existing creator-eligible draft edits, versions and submission. Backend ownership is assigned automatically. Reassignment/termination/deactivation changes scope on the next API operation; Refresh Office and sources clears stale selections on scope change. Another Office's private drafts and unassigned legacy sources cannot be opened through Manager APIs. Student published retrieval is preserved. Independent review/approval, ownership transfer and legacy ownership claiming remain future checkpoints.

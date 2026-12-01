@@ -5,7 +5,9 @@ export type PasswordResetRequestStatus = 'pending' | 'handled' | 'dismissed';
 
 export type PasswordResetRequest = {
   id: string;
-  studentId: string;
+  studentId?: string;
+  managerId?: string;
+  accountRole: 'student' | 'knowledge_manager';
   studentName: string;
   studentEmail: string;
   requestedAt: string;
@@ -22,6 +24,7 @@ export type ApprovedPasswordReset = {
   request: PasswordResetRequest;
   credential: {
     studentName: string;
+    accountRole: 'student' | 'knowledge_manager';
     studentIdNumber: string | null;
     registeredEmail: string;
     temporaryPassword: string;

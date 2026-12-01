@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { apiRequest, apiUrl } from './api';
+import { createWebSessionStorage, verifyStoredSession } from './web-session';
 
 export type SessionUser = {
   id: string;
@@ -10,21 +11,60 @@ export type SessionUser = {
 };
 export type Session = { user: SessionUser; token?: string; expiresAt?: string; demo: boolean };
 let session: Session | null = null;
+const webStorage = createWebSessionStorage();
+type RestorationStatus = 'loading' | 'ready' | 'error';
+let restorationStatus: RestorationStatus = 'loading';
+let restoration: Promise<void> | null = null;
+let sessionGeneration = 0;
 const listeners = new Set<() => void>();
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const snapshot = () => session;
 const serverSnapshot = () => null;
 
 function setSession(value: Session | null) {
+  sessionGeneration += 1;
+  restorationStatus = 'ready';
+  webStorage.write(value);
   session = value;
   listeners.forEach((listener) => listener());
 }
 
-// Tokens stay in memory. Reloading or closing the app requires a fresh sign-in.
+// Exposes only authenticated memory state after login or backend-verified restoration.
 export function useSession() { return useSyncExternalStore(subscribe, snapshot, serverSnapshot); }
+// Keeps the router closed until restoration succeeds or definitively rejects the token.
+export function useSessionRestoration() {
+  return useSyncExternalStore(subscribe, () => restorationStatus, () => 'loading' as RestorationStatus);
+}
+
+// Restores this tab once; transient failures retain the credential but grant no access.
+export function restoreSession(): Promise<void> {
+  if (restoration) return restoration;
+  if (session || restorationStatus === 'ready') return Promise.resolve();
+  restorationStatus = 'loading';
+  listeners.forEach((listener) => listener());
+  const generation = sessionGeneration;
+  restoration = (async () => {
+    const credential = webStorage.read();
+    if (!credential) { setSession(null); return; }
+    try {
+      const verified = await verifyStoredSession(credential,
+        (token) => apiRequest<{ user: SessionUser }>('/api/auth/me', { token }));
+      if (generation === sessionGeneration) setSession(verified);
+    } catch (error) {
+      if (generation !== sessionGeneration) return;
+      const status = (error as { status?: number })?.status;
+      if (status === 401 || status === 403) setSession(null);
+      else {
+        restorationStatus = 'error';
+        listeners.forEach((listener) => listener());
+      }
+    }
+  })().finally(() => { restoration = null; });
+  return restoration;
+}
 export function getSession() { return session; }
 export function signOut() {
-  const token = session?.token;
+  const token = session?.token ?? webStorage.read()?.token;
   setSession(null);
   if (token) void apiRequest('/api/auth/logout', { method: 'POST', token }).catch(() => {});
 }
@@ -95,6 +135,11 @@ export async function authenticateDemo(email: string, password: string) {
 
 export async function forgotPassword(email: string) {
   return apiRequest<{ message: string }>('/api/auth/forgot-password', { method: 'POST', body: { email: email.trim().toLowerCase() } });
+}
+
+// Requests Admin-assisted recovery for a Knowledge-Base Manager without issuing a public token.
+export async function forgotManagerPassword(email: string) {
+  return apiRequest<{ message: string }>('/api/auth/forgot-manager-password', { method: 'POST', body: { email: email.trim().toLowerCase() } });
 }
 
 export async function resetPassword(token: string, password: string, confirmPassword: string) {

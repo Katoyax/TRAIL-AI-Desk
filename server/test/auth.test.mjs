@@ -8,6 +8,7 @@ import { createMongoAuthStore, ensureAuthIndexes } from '../src/auth/store.mjs';
 import { createMemoryAuthStore } from './helpers/memory-auth.mjs';
 import { createApiServer } from '../src/app.mjs';
 import { createRateLimiter } from '../src/security/rate-limit.mjs';
+import { createMemoryKnowledgeConnection, seedManagerOffice } from './helpers/memory-knowledge.mjs';
 
 // Fictional test users and runtime-generated test secrets never provision a real account.
 const password = randomBytes(24).toString('base64url');
@@ -235,12 +236,16 @@ test('auth: logout revokes the bearer session', async () => {
 
 test('auth: forgot-password records one eligible Student request without issuing credentials', async () => {
   const subject = fixture();
+  const manager = { ...student, id: 'forgot-manager', email: 'forgot-manager@example.test', role: 'knowledge_manager' };
+  await subject.store.insertUser(manager);
   const existing = await subject.service.forgotPassword({ email: student.email });
   const unknown = await subject.service.forgotPassword({ email: 'unknown@example.test' });
   const staff = await subject.service.forgotPassword({ email: admin.email });
+  const managerResponse = await subject.service.forgotPassword({ email: manager.email });
   const repeated = await subject.service.forgotPassword({ email: student.email });
   assert.deepEqual(existing, unknown);
   assert.deepEqual(existing, staff);
+  assert.deepEqual(existing, managerResponse);
   assert.deepEqual(existing, repeated);
   assert.match(existing.message, /Admin review/);
   await subject.service.waitForEmailJobs();
@@ -255,6 +260,60 @@ test('auth: forgot-password records one eligible Student request without issuing
   await inactive.service.forgotPassword({ email: student.email });
   await inactive.service.waitForEmailJobs();
   assert.equal(inactive.store.snapshot().passwordResetRequests.length, 0);
+});
+
+test('auth HTTP: manager recovery is generic, deduplicated, and Admin approval revokes sessions', async () => {
+  const subject = fixture();
+  const manager = { ...student, id: 'manager-recovery', email: 'manager-recovery@example.test', role: 'knowledge_manager' };
+  await subject.store.insertUser(manager);
+  const base = await startApi(subject.service);
+  const managerLogin = await post(base, '/api/auth/login', { email: manager.email, password, role: 'knowledge_manager' });
+  const first = await post(base, '/api/auth/forgot-manager-password', { email: manager.email });
+  for (const email of [manager.email, admin.email, student.email, 'missing@example.test']) {
+    assert.deepEqual((await post(base, '/api/auth/forgot-manager-password', { email })).body, first.body);
+  }
+  await subject.service.waitForEmailJobs();
+  assert.equal(subject.store.snapshot().passwordResetRequests.length, 1);
+  const request = subject.store.snapshot().passwordResetRequests[0];
+  assert.equal(request.managerId, manager.id);
+  assert.equal(request.studentId, undefined);
+  const adminLogin = await post(base, '/api/auth/login', { email: admin.email, password, role: 'admin' });
+  const approved = await adminRequest(base, `/api/admin/password-requests/${request.id}/approve-reset`, {
+    method: 'POST', token: adminLogin.body.token, body: { identityVerified: true },
+  });
+  assert.equal(approved.status, 200);
+  assert.equal(approved.body.request.accountRole, 'knowledge_manager');
+  assert.equal(await verifyPassword(approved.body.credential.temporaryPassword,
+    subject.store.snapshot().users.find((user) => user.id === manager.id).passwordHash), true);
+  assert.equal((await fetch(`${base}/api/auth/me`, { headers: { authorization: `Bearer ${managerLogin.body.token}` } })).status, 401);
+  assert.equal((await adminRequest(base, `/api/admin/password-requests/${request.id}/approve-reset`, {
+    method: 'POST', token: adminLogin.body.token, body: { identityVerified: true },
+  })).status, 409);
+});
+
+test('auth: public reset-token completion cannot change Admin or Knowledge Manager credentials', async () => {
+  const subject = fixture();
+  const manager = { ...student, id: 'reset-manager', email: 'reset-manager@example.test', role: 'knowledge_manager' };
+  await subject.store.insertUser(manager);
+
+  for (const account of [admin, manager]) {
+    const token = randomBytes(32).toString('base64url');
+    await subject.store.setPasswordReset(account.id, {
+      tokenHash: hashToken(token),
+      requestedAt: new Date('2026-10-04T00:00:00.000Z'),
+      expiresAt: new Date('2026-10-04T00:15:00.000Z'),
+      cooldownMS: 60_000,
+    });
+    await rejectsStatus(() => subject.service.resetPassword({
+      token,
+      password: newPassword,
+      confirmPassword: newPassword,
+    }), 400);
+  }
+
+  const snapshot = subject.store.snapshot();
+  assert.equal(snapshot.users.find((user) => user.id === admin.id).passwordHash, passwordHash);
+  assert.equal(snapshot.users.find((user) => user.id === manager.id).passwordHash, passwordHash);
 });
 
 test('auth: forgot-password response does not wait for request persistence', async () => {
@@ -708,6 +767,38 @@ test('auth HTTP: Admin provisions a Knowledge-Base Manager with a hashed one-tim
   })).status, 400);
 });
 
+// Student and Staff portals pass an expected role so a mismatch fails before session creation.
+test('auth HTTP: Student portal accepts only Students and Staff portal keeps exact role matching', async () => {
+  const subject = fixture();
+  const manager = { ...student, id: 'test-manager-login', email: 'manager@example.test', role: 'knowledge_manager' };
+  await subject.store.insertUser(manager);
+  const base = await startApi(subject.service);
+
+  const studentLogin = await post(base, '/api/auth/login', { email: student.email, password, role: 'student' });
+  assert.equal(studentLogin.status, 200);
+  assert.equal(studentLogin.body.user.role, 'student');
+  const sessionsBeforeMismatch = subject.store.snapshot().sessions.length;
+  for (const account of [admin, manager]) {
+    const mismatch = await post(base, '/api/auth/login', { email: account.email, password, role: 'student' });
+    assert.equal(mismatch.status, 401);
+    assert.equal(mismatch.body.error, 'The email or password is incorrect.');
+  }
+  assert.equal(subject.store.snapshot().sessions.length, sessionsBeforeMismatch);
+
+  for (const account of [admin, manager]) {
+    const login = await post(base, '/api/auth/login', { email: account.email, password, role: account.role });
+    assert.equal(login.status, 200);
+    assert.equal(login.body.user.role, account.role);
+  }
+  const beforeWrongStaffRole = subject.store.snapshot().sessions.length;
+  assert.equal((await post(base, '/api/auth/login', { email: manager.email, password, role: 'admin' })).status, 401);
+  assert.equal((await post(base, '/api/auth/login', { email: student.email, password, role: 'knowledge_manager' })).status, 401);
+  assert.equal(subject.store.snapshot().sessions.length, beforeWrongStaffRole);
+  assert.equal((await post(base, '/api/auth/login', { email: student.email, password: 'incorrect', role: 'student' })).status, 401);
+  await subject.store.updateStudentActive({ userId: student.id, active: false });
+  assert.equal((await post(base, '/api/auth/login', { email: student.email, password, role: 'student' })).status, 401);
+});
+
 test('auth HTTP: staff role matching and exact backend guards isolate Admin and Knowledge Manager access', async () => {
   const subject = fixture();
   let managerWrites = 0;
@@ -719,7 +810,8 @@ test('auth HTTP: staff role matching and exact backend guards isolate Admin and 
       return { id: 'draft-one', ...input, createdBy: actor.id, draftStatus: 'draft' };
     },
   };
-  const base = await startApi(subject.service, knowledgeStore);
+  const officeConnection = createMemoryKnowledgeConnection();
+  const base = await startApi(subject.service, knowledgeStore, { connection: officeConnection });
   const adminLogin = await post(base, '/api/auth/login', { email: admin.email, password, role: 'admin' });
   const created = await adminRequest(base, '/api/admin/kb-managers', {
     method: 'POST',
@@ -770,16 +862,18 @@ test('auth HTTP: staff role matching and exact backend guards isolate Admin and 
   });
   assert.equal(finalLogin.status, 200);
   assert.equal(finalLogin.body.user.mustChangePassword, false);
+  const officeId = seedManagerOffice(officeConnection, finalLogin.body.user);
   const sources = await adminRequest(base, '/api/knowledge-manager/sources', { token: finalLogin.body.token });
   assert.equal(sources.status, 200);
-  assert.deepEqual(sources.body.items, await knowledgeStore.listManagerSources());
+  assert.deepEqual(sources.body.items, []);
   const managerDraft = await adminRequest(base, '/api/knowledge-manager/sources', {
     method: 'POST', token: finalLogin.body.token,
-    body: { sourceType: 'office_verified_information', title: 'Manager draft' },
+    body: { sourceType: 'office_verified_information', title: 'Manager draft', issuingOffice: 'TEST Office', supportingReferenceUrl: 'https://www.ustp.edu.ph/', content: 'TEST ONLY: An institutional source draft with complete content.' },
   });
   assert.equal(managerDraft.status, 201);
   assert.equal(managerDraft.body.source.createdBy, created.body.user.id);
-  assert.equal(managerWrites, 1);
+  assert.equal(managerDraft.body.source.officeId, officeId);
+  assert.equal(managerWrites, 0);
   assert.equal((await adminRequest(base, '/api/admin/password-requests', { token: finalLogin.body.token })).status, 403);
 
   const statusPath = `/api/admin/kb-managers/${created.body.user.id}/status`;
@@ -877,11 +971,17 @@ test('auth HTTP: Student reset assistance rejects unauthorized callers, non-Stud
 
 test('auth HTTP: Student forgot-password creates one safe Admin request that can be dismissed', async () => {
   const subject = fixture();
+  const manager = { ...student, id: 'forgot-http-manager', email: 'forgot-http-manager@example.test', role: 'knowledge_manager' };
+  await subject.store.insertUser(manager);
   const base = await startApi(subject.service);
   const first = await post(base, '/api/auth/forgot-password', { email: student.email });
   const unknown = await post(base, '/api/auth/forgot-password', { email: 'unknown@example.test' });
+  const adminResponse = await post(base, '/api/auth/forgot-password', { email: admin.email });
+  const managerResponse = await post(base, '/api/auth/forgot-password', { email: manager.email });
   const repeated = await post(base, '/api/auth/forgot-password', { email: student.email });
   assert.deepEqual(first.body, unknown.body);
+  assert.deepEqual(first.body, adminResponse.body);
+  assert.deepEqual(first.body, managerResponse.body);
   assert.deepEqual(first.body, repeated.body);
   await subject.service.waitForEmailJobs();
 
@@ -891,7 +991,7 @@ test('auth HTTP: Student forgot-password creates one safe Admin request that can
   assert.equal(listed.body.pendingCount, 1);
   assert.equal(listed.body.items.length, 1);
   assert.deepEqual(Object.keys(listed.body.items[0]).sort(), [
-    'id', 'requestedAt', 'resolutionAt', 'status', 'studentEmail', 'studentId', 'studentName',
+    'accountRole', 'id', 'requestedAt', 'resolutionAt', 'status', 'studentEmail', 'studentId', 'studentName',
   ]);
   assert.equal(listed.body.items[0].studentId, student.id);
   assert.equal(listed.body.items[0].status, 'pending');
@@ -915,6 +1015,27 @@ test('auth HTTP: Student forgot-password creates one safe Admin request that can
   assert.equal((await adminRequest(base, `/api/admin/password-requests/${requestId}`, {
     method: 'PATCH', token: adminLogin.body.token, body: { status: 'dismissed' },
   })).status, 404);
+});
+
+test('auth HTTP: public reset-password rejects a reset token attached to an Admin account', async () => {
+  const subject = fixture();
+  const token = randomBytes(32).toString('base64url');
+  await subject.store.setPasswordReset(admin.id, {
+    tokenHash: hashToken(token),
+    requestedAt: new Date('2026-10-04T00:00:00.000Z'),
+    expiresAt: new Date('2026-10-04T00:15:00.000Z'),
+    cooldownMS: 60_000,
+  });
+  const base = await startApi(subject.service);
+  const response = await post(base, '/api/auth/reset-password', {
+    token,
+    password: newPassword,
+    confirmPassword: newPassword,
+  });
+
+  assert.equal(response.status, 400);
+  assert.equal(response.body.error, 'The password reset link is invalid or expired. Request a new link.');
+  assert.equal(subject.store.snapshot().users.find((user) => user.id === admin.id).passwordHash, passwordHash);
 });
 
 test('auth HTTP: Password request administration rejects anonymous, Student, and expired Admin sessions', async () => {
@@ -1134,6 +1255,7 @@ test('auth: MongoDB password approval uses one transaction for credential replac
       collection(name) {
         if (name === 'users') return users;
         if (name === 'passwordResetRequests') return passwordRequests;
+        if (name === 'managerPasswordResetRequests') return { findOne: async () => null };
         return {};
       },
     },
@@ -1226,6 +1348,7 @@ test('auth: MongoDB indexes and atomic reset use real expiry checks with no user
   assert.equal(await store.consumePasswordReset({ tokenHash: 'test-hash', passwordHash, now }), true);
   assert.equal(resetOperation.filter.resetExpiresAt.$gt, now);
   assert.equal(resetOperation.filter.active, true);
+  assert.equal(resetOperation.filter.role, 'student');
   assert.equal(resetOperation.update.$inc.credentialVersion, 1);
   assert.equal(resetOperation.update.$unset.resetTokenHash, '');
   assert.equal(resetOperation.options.includeResultMetadata, false);
@@ -1253,7 +1376,7 @@ test('auth HTTP: login, me, forgot-password, reset-password, and session revocat
   assert.equal((await post(base, '/api/auth/login', { email: student.email, password: newPassword })).status, 200);
 });
 
-test('auth HTTP: anonymous and student requests are rejected before administrative reads or mutations', async () => {
+test('auth HTTP: retired Admin knowledge routes cannot read, ingest, or publish sources', async () => {
   const subject = fixture();
   let adminReads = 0;
   let adminWrites = 0;
@@ -1261,6 +1384,12 @@ test('auth HTTP: anonymous and student requests are rejected before administrati
     databaseStatus: 'connected',
     list: async () => { adminReads += 1; return []; },
     createSource: async () => { adminWrites += 1; return {}; },
+    updateSourceMetadata: async () => { adminWrites += 1; return {}; },
+    verifySource: async () => { adminWrites += 1; return {}; },
+    unverifySource: async () => { adminWrites += 1; return {}; },
+    archiveSource: async () => { adminWrites += 1; return {}; },
+    refreshSource: async () => { adminWrites += 1; return {}; },
+    versions: async () => { adminReads += 1; return []; },
   };
   const base = await startApi(subject.service, store);
   assert.equal((await fetch(`${base}/api/admin/sources`)).status, 401);
@@ -1277,8 +1406,21 @@ test('auth HTTP: anonymous and student requests are rejected before administrati
   assert.equal(adminReads, 0);
   assert.equal(adminWrites, 0);
   const privileged = await post(base, '/api/auth/login', { email: admin.email, password });
-  assert.equal((await fetch(`${base}/api/admin/sources`, { headers: { authorization: `Bearer ${privileged.body.token}` } })).status, 200);
-  assert.equal(adminReads, 1);
+  for (const [path, method] of [
+    ['/api/admin/sources', 'GET'], ['/api/admin/sources', 'POST'],
+    ['/api/admin/sources/test-source', 'PATCH'], ['/api/admin/sources/test-source/versions', 'GET'],
+    ['/api/admin/sources/test-source/verify', 'POST'], ['/api/admin/sources/test-source/unverify', 'POST'],
+    ['/api/admin/sources/test-source/archive', 'POST'], ['/api/admin/sources/test-source/refresh', 'POST'],
+    ['/api/admin/sources/test-source/verify', 'PATCH'], ['/api/admin/sources/test-source', 'DELETE'],
+  ]) {
+    const response = await fetch(`${base}${path}`, {
+      method, headers: { authorization: `Bearer ${privileged.body.token}` },
+      ...(method === 'POST' || method === 'PATCH' ? { body: '{}' } : {}),
+    });
+    assert.equal(response.status, 404, `${method} ${path}`);
+  }
+  assert.equal(adminReads, 0);
+  assert.equal(adminWrites, 0);
 });
 
 test('auth HTTP: demo remains available without being issued an administrator session', async () => {

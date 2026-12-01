@@ -21,4 +21,16 @@ export const Brand = {
 } as const;
 
 export const DeskSpace = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
-export const DeskRadius = { input: 12, card: 18, pill: 999 } as const;
+export const DeskRadius = { input: 12, button: 12, panel: 16, card: 18, pill: 999 } as const;
+
+// Shares existing feedback colors without introducing a second brand palette.
+export const DeskStatus = {
+  success: { text: Brand.success, surface: '#E6F6EE' },
+  warning: { text: Brand.warning, surface: Brand.goldPale },
+  error: { text: Brand.error, surface: '#FFF0F1' },
+  neutral: { text: Brand.muted, surface: Brand.pale },
+} as const;
+
+export const DeskControl = { minimum: 44, comfortable: 52, borderWidth: 1, pressedOpacity: 0.85, disabledOpacity: 0.6 } as const;
+// Shared cards stay flat; raised elevation is opt-in on platforms supporting native elevation.
+export const DeskElevation = { flat: 0, raised: 2 } as const;

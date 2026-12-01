@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
+import { ActionButton, FormField } from '../components/ui-controls';
 import { LoginLayout } from '../components/login-layout';
-import { Brand } from '../constants/brand';
 import { changeInitialPassword, signOut, useSession } from '../services/auth';
 
 // Requires a newly provisioned Student or manager to replace the temporary password before protected use.
@@ -50,7 +50,7 @@ export default function ChangeInitialPasswordScreen() {
     <LoginLayout
       portalLabel={session.user.role === 'knowledge_manager' ? 'STAFF ACCOUNT SECURITY' : 'STUDENT ACCOUNT SECURITY'}
       title="Change your temporary password"
-      description="Create a private password before opening the Student workspace. Completing this step invalidates every session created with the temporary credential."
+      description="Create a private password before opening your workspace. Completing this step invalidates every session created with the temporary credential."
       email={session.user.email}
       password={currentPassword}
       emailEditable={false}
@@ -72,9 +72,8 @@ export default function ChangeInitialPasswordScreen() {
       footerText="Your new password is stored only as a secure hash."
       formFields={(
         <View>
-          <Text style={styles.label}>New password</Text>
-          <TextInput
-            ref={newPasswordInput}
+          <FormField label="New password"
+            inputRef={newPasswordInput}
             accessibilityLabel="New password"
             value={password}
             onChangeText={(value) => { setPassword(value); setError(''); }}
@@ -86,12 +85,11 @@ export default function ChangeInitialPasswordScreen() {
             maxLength={128}
             returnKeyType="next"
             onSubmitEditing={() => confirmPasswordInput.current?.focus()}
-            style={styles.input}
-          />
+           
+           />
 
-          <Text style={styles.label}>Confirm new password</Text>
-          <TextInput
-            ref={confirmPasswordInput}
+          <FormField label="Confirm new password"
+            inputRef={confirmPasswordInput}
             accessibilityLabel="Confirm new password"
             value={confirmPassword}
             onChangeText={(value) => { setConfirmPassword(value); setError(''); }}
@@ -103,28 +101,12 @@ export default function ChangeInitialPasswordScreen() {
             maxLength={128}
             returnKeyType="go"
             onSubmitEditing={() => { void handleChangePassword(); }}
-            style={styles.input}
-          />
+           
+           />
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={showNewPasswords ? 'Hide new passwords' : 'Reveal new passwords'}
-            accessibilityState={{ disabled: loading }}
-            disabled={loading}
-            onPress={() => setShowNewPasswords((visible) => !visible)}
-            style={styles.revealButton}
-          >
-            <Text style={styles.revealText}>{showNewPasswords ? 'Hide new passwords' : 'Reveal new passwords'}</Text>
-          </Pressable>
+          <ActionButton label={showNewPasswords ? 'Hide new passwords' : 'Reveal new passwords'} accessibilityLabel={showNewPasswords ? 'Hide new passwords' : 'Reveal new passwords'} disabled={loading} onPress={() => setShowNewPasswords((visible) => !visible)} variant="secondary" />
         </View>
       )}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  label: { color: Brand.ink, fontSize: 15, lineHeight: 22, fontWeight: '600', marginBottom: 9 },
-  input: { minHeight: 54, borderWidth: 1, borderColor: Brand.inputBorder, borderRadius: 10, paddingHorizontal: 15, paddingVertical: 12, color: Brand.ink, backgroundColor: Brand.surface, fontSize: 16, marginBottom: 12 },
-  revealButton: { minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center', marginBottom: 4 },
-  revealText: { color: Brand.blue, fontSize: 14, fontWeight: '700', textDecorationLine: 'underline' },
-});

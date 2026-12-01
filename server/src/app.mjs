@@ -4,6 +4,9 @@ import { createEmbedder } from './ai/embeddings.mjs';
 import { generateAnswer } from './ai/generate.mjs';
 import { createAuthService } from './auth/service.mjs';
 import { createKnowledgeStore } from './db/knowledge-store.mjs';
+import { createOfficeStore } from './db/office-store.mjs';
+import { createAssignmentStore } from './db/assignment-store.mjs';
+import { createOfficeKnowledgeStore } from './db/office-knowledge-store.mjs';
 import { demoKnowledge, isUsableKnowledgeRecord, toPublicKnowledge } from './knowledge.mjs';
 import { hasCurrentEventEvidence, isTimeSensitive, noAnnouncementAnswer } from './rag/freshness.mjs';
 import { buildRetrievedContext, isOutOfScope, normalizeQuestion, rankKnowledge, selectContext } from './rag/retrieval.mjs';
@@ -72,7 +75,7 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
       const url = new URL(request.url || '/', 'http://localhost');
       const ip = request.socket.remoteAddress || 'unknown'; // Do not trust arbitrary forwarded headers.
       rateLimit(`general:${ip}`, { limit: 120 });
-      const isForgotPassword = request.method === 'POST' && url.pathname === '/api/auth/forgot-password';
+      const isForgotPassword = request.method === 'POST' && ['/api/auth/forgot-password', '/api/auth/forgot-manager-password'].includes(url.pathname);
       if (isForgotPassword) rateLimit(`forgot-password:${ip}`, { limit: 40, windowMs: 15 * 60000 });
       else if (url.pathname.startsWith('/api/auth/')) rateLimit(`auth:${ip}`, { limit: 20, windowMs: 15 * 60000 });
       if (url.pathname === '/api/chat') rateLimit(`chat:${ip}`, { limit: 30 });
@@ -86,7 +89,7 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
         if (body.email.trim().toLowerCase() !== 'student@ustp.edu.ph' || body.password !== 'student123') return send(401, { error: 'The demo email or password is incorrect.' });
         return send(200, { user: { id: 'demo-student', name: 'Demo Student', email: 'student@ustp.edu.ph', role: 'student' }, demo: true });
       }
-      const authActions = { '/api/auth/login': 'login', '/api/auth/forgot-password': 'forgotPassword', '/api/auth/reset-password': 'resetPassword' };
+      const authActions = { '/api/auth/login': 'login', '/api/auth/forgot-password': 'forgotPassword', '/api/auth/forgot-manager-password': 'forgotManagerPassword', '/api/auth/reset-password': 'resetPassword' };
       if (request.method === 'POST' && authActions[url.pathname]) return send(200, await auth[authActions[url.pathname]](await readBody(request)));
       if (request.method === 'POST' && url.pathname === '/api/auth/change-initial-password') {
         return send(200, await auth.changeInitialPassword(request.headers.authorization, await readBody(request)));
@@ -96,6 +99,26 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
 
       if (url.pathname.startsWith('/api/admin/')) {
         const actor = await auth.requireAdmin(request.headers.authorization);
+        const offices = createOfficeStore(connection);
+        const assignments = createAssignmentStore(connection);
+        if (url.pathname === '/api/admin/office-assignments' && request.method === 'GET') return send(200, { items: await assignments.list(url.searchParams.get('userId') || undefined) });
+        if (url.pathname === '/api/admin/office-assignments' && request.method === 'POST') return send(201, { assignment: await assignments.assign(await readBody(request), actor) });
+        const assignmentEnd = url.pathname.match(/^\/api\/admin\/office-assignments\/([^/]+)\/end$/);
+        if (assignmentEnd && request.method === 'POST') {
+          const body = await readBody(request);
+          if (Object.keys(body).length) return send(400, { error: 'No termination fields may be supplied.' });
+          return send(200, { assignment: await assignments.end(assignmentEnd[1], actor) });
+        }
+        if (url.pathname === '/api/admin/offices' && request.method === 'GET') {
+          return send(200, { items: await offices.list(url.searchParams.get('query') || '') });
+        }
+        if (url.pathname === '/api/admin/offices' && request.method === 'POST') {
+          return send(201, { office: await offices.create(await readBody(request, 12000)) });
+        }
+        const officeMatch = url.pathname.match(/^\/api\/admin\/offices\/([^/]+)(\/status)?$/);
+        if (officeMatch && request.method === 'PATCH') {
+          return send(200, { office: await offices.update(officeMatch[1], await readBody(request, 12000), Boolean(officeMatch[2]), actor) });
+        }
         const studentResetMatch = url.pathname.match(/^\/api\/admin\/students\/([A-Za-z0-9_-]{1,100})\/reset-password$/);
         if (studentResetMatch && request.method === 'POST') {
           rateLimit(`admin-password-reset:${actor.id}`, { limit: 20, windowMs: 15 * 60_000 });
@@ -111,7 +134,7 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
         }
         const managerStatusMatch = url.pathname.match(/^\/api\/admin\/kb-managers\/([A-Za-z0-9_-]{1,100})\/status$/);
         if (managerStatusMatch && request.method === 'PATCH') {
-          return send(200, { user: await auth.updateKnowledgeManagerStatus(managerStatusMatch[1], await readBody(request)) });
+          return send(200, { user: await auth.updateKnowledgeManagerStatus(managerStatusMatch[1], await readBody(request), actor) });
         }
         const studentStatusMatch = url.pathname.match(/^\/api\/admin\/students\/([A-Za-z0-9_-]{1,100})\/status$/);
         if (studentStatusMatch && request.method === 'PATCH') {
@@ -127,56 +150,42 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
         if (passwordRequestMatch && request.method === 'PATCH') {
           return send(200, { request: await auth.updatePasswordResetRequest(passwordRequestMatch[1], await readBody(request), actor) });
         }
-        if (url.pathname === '/api/admin/sources' && request.method === 'GET') return send(200, { items: await store.list({ query: url.searchParams.get('query') || url.searchParams.get('q') || '', admin: true }), database: store.databaseStatus });
-        if (url.pathname === '/api/admin/sources' && request.method === 'POST') return send(201, { source: await store.createSource(await readBody(request, 7500000), { actor }) });
-        const match = url.pathname.match(/^\/api\/admin\/sources\/([a-zA-Z0-9_-]{1,100})(?:\/(verify|unverify|archive|refresh|versions))?$/);
-        if (match) {
-          const [, id, action] = match;
-          if (!action && request.method === 'PATCH') return send(200, { source: await store.updateSourceMetadata(id, await readBody(request), { actor }) });
-          if (action === 'versions' && request.method === 'GET') return send(200, { items: await store.versions(id) });
-          const methods = { verify: 'verifySource', unverify: 'unverifySource', archive: 'archiveSource', refresh: 'refreshSource' };
-          if (methods[action] && request.method === 'POST') {
-            const options = { actor };
-            if (action === 'verify') {
-              const body = await readBody(request);
-              if (!Number.isInteger(body.expectedVersion) || body.expectedVersion < 1 || !Number.isInteger(body.expectedRevision) || body.expectedRevision < 0) return send(400, { error: 'Review the current source version and metadata before verifying it.' });
-              options.expectedVersion = body.expectedVersion;
-              options.expectedRevision = body.expectedRevision;
-            }
-            const result = await store[methods[action]](id, options);
-            return send(200, action === 'refresh' ? { ...result, message: result.status === 'failed' ? 'The source check failed; the previous version is retained. Review the error below.' : result.status === 'unchanged' ? 'Source checked; content is unchanged.' : 'Source checked and a new version indexed.' } : { source: result });
-          }
+        // Legacy Admin knowledge routes are retired pending independent manager review.
+        if (url.pathname === '/api/admin/sources' || url.pathname.startsWith('/api/admin/sources/')) {
+          return send(404, { error: 'Administrative route not found.' });
         }
         return send(404, { error: 'Administrative route not found.' });
       }
 
       if (url.pathname.startsWith('/api/knowledge-manager/')) {
         const actor = await auth.requireKnowledgeManager(request.headers.authorization);
+        const managerKnowledge = createOfficeKnowledgeStore(connection, { logger, config });
+        if (url.pathname === '/api/knowledge-manager/office' && request.method === 'GET') return send(200, { office: await createAssignmentStore(connection).currentOffice(actor.id) });
         if (url.pathname === '/api/knowledge-manager/sources' && request.method === 'GET') {
           return send(200, {
-            items: await store.listManagerSources({ query: url.searchParams.get('query') || '' }),
+            items: await managerKnowledge.list(actor, url.searchParams.get('query') || ''),
             database: store.databaseStatus,
             actor: { id: actor.id, role: actor.role },
           });
         }
         if (url.pathname === '/api/knowledge-manager/sources' && request.method === 'POST') {
-          return send(201, { source: await store.createManagerDraft(await readBody(request, 1_000_000), { actor }) });
+          return send(201, { source: await managerKnowledge.create(actor, await readBody(request, 1_000_000)) });
         }
         const managerSourceMatch = url.pathname.match(
           /^\/api\/knowledge-manager\/sources\/([a-zA-Z0-9_-]{1,100})(?:\/(versions|submit))?$/,
         );
         if (managerSourceMatch) {
           const [, id, action] = managerSourceMatch;
-          if (!action && request.method === 'GET') return send(200, { source: await store.getManagerSource(id) });
+          if (!action && request.method === 'GET') return send(200, { source: await managerKnowledge.get(actor, id) });
           if (!action && request.method === 'PATCH') {
-            return send(200, { source: await store.updateManagerDraft(id, await readBody(request, 1_000_000), { actor }) });
+            return send(200, { source: await managerKnowledge.update(actor, id, await readBody(request, 1_000_000)) });
           }
           if (action === 'versions' && request.method === 'GET') {
-            return send(200, { items: await store.managerVersions(id) });
+            return send(200, { items: await managerKnowledge.versions(actor, id) });
           }
           if (action === 'submit' && request.method === 'POST') {
             const body = await readBody(request);
-            return send(200, { source: await store.submitManagerDraft(id, { actor, expectedRevision: body.expectedRevision }) });
+            return send(200, { source: await managerKnowledge.submit(actor, id, body) });
           }
         }
         return send(404, { error: 'Knowledge-Base Manager route not found.' });

@@ -7,7 +7,6 @@ const resetMessage = 'If the account is eligible, the password reset request has
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const identifierPattern = /^[A-Za-z0-9_-]{1,100}$/;
 const accountRoles = ['student', 'admin', 'knowledge_manager'];
-const staffRoles = ['admin', 'knowledge_manager'];
 const fail = (status, message) => Object.assign(new Error(message), { status });
 export const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 const newToken = () => randomBytes(32).toString('base64url');
@@ -45,7 +44,8 @@ const publicProvisionedUser = (user) => ({
 });
 const publicPasswordRequest = (request, student) => ({
   id: request.id,
-  studentId: request.studentId,
+  ...(request.managerId ? { managerId: request.managerId } : { studentId: request.studentId }),
+  accountRole: request.managerId ? 'knowledge_manager' : 'student',
   studentName: student.name,
   studentEmail: student.email,
   requestedAt: request.requestedAt instanceof Date ? request.requestedAt.toISOString() : request.requestedAt,
@@ -177,7 +177,7 @@ export function createAuthService({ connection = null, store = createMongoAuthSt
     try {
       await databaseCall(() => store.createPasswordResetRequest({
         id: randomUUID(),
-        studentId: user.id,
+        ...(user.role === 'knowledge_manager' ? { managerId: user.id } : { studentId: user.id }),
         requestedAt,
         status: 'pending',
         retentionExpiresAt: new Date(requestedAt.getTime() + requestRetentionDays * 24 * 60 * 60 * 1000),
@@ -194,8 +194,8 @@ export function createAuthService({ connection = null, store = createMongoAuthSt
     get passwordResetConfigured() { return Boolean(store && emailSender && resetUrl); },
     async login({ email, password, role } = {}) {
       requireStore();
-      if (role !== undefined && !staffRoles.includes(role)) {
-        throw fail(400, 'Choose a valid staff login role.');
+      if (role !== undefined && !accountRoles.includes(role)) {
+        throw fail(400, 'Choose a valid login role.');
       }
       const normalizedEmail = normalizeEmail(email);
       if (typeof password !== 'string' || !password || password.length > 128) throw fail(400, 'Enter your password (up to 128 characters).');
@@ -298,7 +298,7 @@ export function createAuthService({ connection = null, store = createMongoAuthSt
       });
       return { user: publicKnowledgeManager(user), initialPassword };
     },
-    async updateKnowledgeManagerStatus(managerId, input = {}) {
+    async updateKnowledgeManagerStatus(managerId, input = {}, actor) {
       requireStore();
       if (typeof managerId !== 'string' || !identifierPattern.test(managerId)) {
         throw fail(400, 'Choose a valid Knowledge-Base Manager account.');
@@ -315,6 +315,7 @@ export function createAuthService({ connection = null, store = createMongoAuthSt
       const updated = await databaseCall(() => store.updateKnowledgeManagerActive({
         userId: managerId,
         active: input.active,
+        actor,
       }));
       if (updated) return publicKnowledgeManager(updated);
       const latest = await databaseCall(() => store.findUserById(managerId));
@@ -388,8 +389,9 @@ export function createAuthService({ connection = null, store = createMongoAuthSt
       requireStore();
       const result = await databaseCall(() => store.listPasswordResetRequests({ limit: 100 }));
       const items = await Promise.all(result.items.map(async (request) => {
-        const student = await databaseCall(() => store.findUserById(request.studentId));
-        return student?.role === 'student' ? publicPasswordRequest(request, student) : null;
+        const expectedRole = request.managerId ? 'knowledge_manager' : 'student';
+        const student = await databaseCall(() => store.findUserById(request.managerId || request.studentId));
+        return student?.role === expectedRole ? publicPasswordRequest(request, student) : null;
       }));
       return {
         items: items.filter(Boolean),
@@ -411,8 +413,8 @@ export function createAuthService({ connection = null, store = createMongoAuthSt
         resolvedBy: actor.id,
       }));
       if (!request) throw fail(404, 'Pending password reset request not found.');
-      const student = await databaseCall(() => store.findUserById(request.studentId));
-      if (!student || student.role !== 'student') throw fail(404, 'Student account not found.');
+      const student = await databaseCall(() => store.findUserById(request.managerId || request.studentId));
+      if (!student || student.role !== (request.managerId ? 'knowledge_manager' : 'student')) throw fail(404, 'Account not found.');
       return publicPasswordRequest(request, student);
     },
     // Atomically replaces an eligible Student password after documented Admin identity verification.
@@ -442,6 +444,7 @@ export function createAuthService({ connection = null, store = createMongoAuthSt
         request: publicPasswordRequest(result.request, result.user),
         credential: {
           studentName: result.user.name,
+          accountRole: result.user.role,
           studentIdNumber: result.user.studentProfile?.studentIdNumber || null,
           registeredEmail: result.user.email,
           temporaryPassword,
@@ -465,6 +468,20 @@ export function createAuthService({ connection = null, store = createMongoAuthSt
       const job = Promise.resolve().then(async () => {
         const user = await databaseCall(() => store.findUserByEmail(normalizedEmail));
         if (!user || user.role !== 'student' || user.active !== true) return;
+        await recordStudentRecoveryRequest(user, now());
+      }).catch(() => { logger.error('Password reset request could not be processed.'); });
+      pendingEmails.add(job);
+      void job.finally(() => pendingEmails.delete(job));
+      return { message: resetMessage };
+    },
+    // Records an eligible manager request while keeping the public response generic.
+    async forgotManagerPassword({ email } = {}) {
+      requireStore();
+      const normalizedEmail = normalizeEmail(email);
+      if (pendingEmails.size >= 100) throw fail(503, 'Password reset requests are temporarily busy. Please try again.');
+      const job = Promise.resolve().then(async () => {
+        const user = await databaseCall(() => store.findUserByEmail(normalizedEmail));
+        if (!user || user.role !== 'knowledge_manager' || user.active !== true) return;
         await recordStudentRecoveryRequest(user, now());
       }).catch(() => { logger.error('Password reset request could not be processed.'); });
       pendingEmails.add(job);
