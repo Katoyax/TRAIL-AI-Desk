@@ -153,3 +153,10 @@ test('Student citation controls open real safe URLs and omit unsafe links', asyn
   const invalid = sources.SourceCard({ source: { title: 'Invalid source', demo: true, sourceUrl: 'javascript:alert(1)' } });
   assert.equal(nodes(invalid).some((node) => node.props.accessibilityRole === 'link'), false);
 });
+
+test('Office publications show their actual publication date without fabricating independent verification', () => {
+  const { sources } = components();
+  const tree = sources.SourceCard({ source: { title: 'Synthetic Office source', verificationStatus: 'verified', isActive: true, dataStatus: 'verified',
+    metadata: { publicationMethod: 'office_manager_publication', publishedBy: 'synthetic-manager', publishedAt: '2026-12-02T00:00:00Z' } } });
+  assert.match(text(tree), /Published by Office/); assert.match(text(tree), /Published on/); assert.doesNotMatch(text(tree), /Verified on/);
+});

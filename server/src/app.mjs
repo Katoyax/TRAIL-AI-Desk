@@ -43,7 +43,8 @@ function sourceFor(record) {
   const publicRecord = toPublicKnowledge(record);
   const { content, keywords, metadata, embedding, score, lexicalScore, vectorScore, ...source } = publicRecord;
   return { ...source, metadata: { verifiedAt: metadata?.verifiedAt, verifiedBy: metadata?.verifiedBy,
-    verificationMethod: metadata?.verificationMethod, contentVerifiedAt: metadata?.contentVerifiedAt } };
+    verificationMethod: metadata?.verificationMethod, contentVerifiedAt: metadata?.contentVerifiedAt,
+    publicationMethod: metadata?.publicationMethod, publishedAt: metadata?.publishedAt, publishedBy: metadata?.publishedBy } };
 }
 
 // Creates the native HTTP API with authentication, knowledge, and abuse controls.
@@ -101,6 +102,7 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
         const actor = await auth.requireAdmin(request.headers.authorization);
         const offices = createOfficeStore(connection);
         const assignments = createAssignmentStore(connection);
+        if (url.pathname === '/api/admin/office-assignments/occupancy' && request.method === 'GET') return send(200, { items: await assignments.occupancy((url.searchParams.get('officeIds') || '').split(',').filter(Boolean)) });
         if (url.pathname === '/api/admin/office-assignments' && request.method === 'GET') return send(200, { items: await assignments.list(url.searchParams.get('userId') || undefined) });
         if (url.pathname === '/api/admin/office-assignments' && request.method === 'POST') return send(201, { assignment: await assignments.assign(await readBody(request), actor) });
         const assignmentEnd = url.pathname.match(/^\/api\/admin\/office-assignments\/([^/]+)\/end$/);
@@ -160,6 +162,14 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
       if (url.pathname.startsWith('/api/knowledge-manager/')) {
         const actor = await auth.requireKnowledgeManager(request.headers.authorization);
         const managerKnowledge = createOfficeKnowledgeStore(connection, { logger, config });
+        const draftDeleteMatch = url.pathname.match(/^\/api\/knowledge-manager\/sources\/([a-zA-Z0-9_-]{1,100})\/trash\/permanent-delete$/);
+        if (draftDeleteMatch && request.method === 'POST') return send(200, { removal: await managerKnowledge.deleteTrashDraft(actor, draftDeleteMatch[1], await readBody(request)) });
+        const versionDeleteMatch = url.pathname.match(/^\/api\/knowledge-manager\/sources\/([a-zA-Z0-9_-]{1,100})\/versions\/([a-zA-Z0-9_-]{1,100})\/permanent-delete$/);
+        if (versionDeleteMatch && request.method === 'POST') return send(200, { deletion: await managerKnowledge.deleteDraftVersion(actor, versionDeleteMatch[1], versionDeleteMatch[2], await readBody(request)) });
+        const permanentDeleteMatch = url.pathname.match(/^\/api\/knowledge-manager\/sources\/([a-zA-Z0-9_-]{1,100})\/permanent-delete$/);
+        if (permanentDeleteMatch && request.method === 'POST') return send(200, { removal: await managerKnowledge.permanentDelete(actor, permanentDeleteMatch[1], await readBody(request)) });
+        const publicationMatch = url.pathname.match(/^\/api\/knowledge-manager\/sources\/([a-zA-Z0-9_-]{1,100})\/(publish|unpublish|revise)$/);
+        if (publicationMatch && request.method === 'POST') return send(200, { source: await managerKnowledge.publication(actor, publicationMatch[1], publicationMatch[2], await readBody(request)) });
         if (url.pathname === '/api/knowledge-manager/office' && request.method === 'GET') return send(200, { office: await createAssignmentStore(connection).currentOffice(actor.id) });
         if (url.pathname === '/api/knowledge-manager/sources' && request.method === 'GET') {
           return send(200, {
@@ -170,6 +180,17 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
         }
         if (url.pathname === '/api/knowledge-manager/sources' && request.method === 'POST') {
           return send(201, { source: await managerKnowledge.create(actor, await readBody(request, 1_000_000)) });
+        }
+        if (url.pathname === '/api/knowledge-manager/sources/trash' && request.method === 'GET') return send(200, { items: await managerKnowledge.trashList(actor) });
+        const trashDetail = url.pathname.match(/^\/api\/knowledge-manager\/sources\/trash\/([a-zA-Z0-9_-]{1,100})$/);
+        if (trashDetail && request.method === 'GET') return send(200, { source: await managerKnowledge.trashGet(actor, trashDetail[1]) });
+        const trashAction = url.pathname.match(/^\/api\/knowledge-manager\/sources\/([a-zA-Z0-9_-]{1,100})\/(trash|restore-from-trash)$/);
+        if (trashAction && request.method === 'POST') return send(200, { source: await managerKnowledge[trashAction[2] === 'trash' ? 'trash' : 'untrash'](actor, trashAction[1], await readBody(request)) });
+        const versionMatch = url.pathname.match(/^\/api\/knowledge-manager\/sources\/([a-zA-Z0-9_-]{1,100})\/versions\/([a-zA-Z0-9_-]{1,100})(\/restore)?$/);
+        if (versionMatch) {
+          const [, id, versionId, restore] = versionMatch;
+          if (!restore && request.method === 'GET') return send(200, { version: await managerKnowledge.version(actor, id, versionId) });
+          if (restore && request.method === 'POST') return send(200, { source: await managerKnowledge.restore(actor, id, versionId, await readBody(request)) });
         }
         const managerSourceMatch = url.pathname.match(
           /^\/api\/knowledge-manager\/sources\/([a-zA-Z0-9_-]{1,100})(?:\/(versions|submit))?$/,
@@ -184,8 +205,7 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
             return send(200, { items: await managerKnowledge.versions(actor, id) });
           }
           if (action === 'submit' && request.method === 'POST') {
-            const body = await readBody(request);
-            return send(200, { source: await managerKnowledge.submit(actor, id, body) });
+            return send(410, { error: 'Review submission is retired. Inspect the saved version and explicitly publish it or return an existing pending source to draft.' });
           }
         }
         return send(404, { error: 'Knowledge-Base Manager route not found.' });
@@ -208,6 +228,8 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
       }
 
       if (request.method === 'POST' && url.pathname === '/api/chat') {
+        // Authenticate before reading chat input or invoking retrieval, embeddings or generation.
+        await auth.requireRole(request.headers.authorization, 'student');
         const body = await readBody(request);
         if (typeof body.question !== 'string') return send(400, { error: 'Question must be a string.' });
         const normalized = normalizeQuestion(body.question);
@@ -235,6 +257,7 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
           mode = store.databaseStatus === 'connected' ? 'lexical' : 'demo';
         }
         if (isTimeSensitive(retrievalQuestion)) selected = selected.filter((record) => hasCurrentEventEvidence(record, retrievalQuestion, { now: now(), intervalMs: Number(config.SOURCE_REFRESH_INTERVAL_HOURS || 24) * 3600000 }));
+        if (store.revalidatePublications) selected = await store.revalidatePublications(selected);
         if (!selected.length) {
           const fresh = isTimeSensitive(retrievalQuestion) ? noAnnouncementAnswer(await store.freshnessSummary?.() || {}) : { answer: noAnswer };
           return send(200, { ...fresh, sources: [], retrieval: { normalized: normalized.normalized, count: 0, mode } });
@@ -242,7 +265,9 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
         let answer;
         const context = buildRetrievedContext(selected);
         try { answer = await answerGenerator({ question: normalized.original, context, conversation, config: aiConfig, now: now() }); }
-        catch { logger.error('AI generation failed.'); return send(503, { error: 'The AI service is temporarily unavailable. Please try again or check the retrieved source directly.', sources: selected.map(sourceFor) }); }
+        catch { logger.error('AI generation failed.'); const current = store.revalidatePublications ? await store.revalidatePublications(selected) : selected; return send(503, { error: 'The AI service is temporarily unavailable. Please try again or check the retrieved source directly.', sources: current.map(sourceFor) }); }
+        // Discard an in-flight answer if publication was revoked while the provider was working.
+        if (store.revalidatePublications && (await store.revalidatePublications(selected)).length !== selected.length) return send(409, { error: 'Knowledge availability changed while answering. Please ask again.', sources: [] });
         const warnings = selected.filter((record) => record.lastCheckError || record.freshnessStatus === 'stale').map((record) => `${record.title}: ${record.lastCheckError ? 'the latest source check failed' : 'the source is due for another check'}.`);
         const extractive = selected.map((record, index) => `[${index + 1}] ${record.content}`).join('\n\n');
         return send(200, { answer: (answer || extractive) + (warnings.length ? `\n\nFreshness note: ${warnings.join(' ')}` : ''),

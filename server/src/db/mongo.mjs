@@ -3,19 +3,22 @@ import dns from 'node:dns';
 import { ensureAuthIndexes } from '../auth/store.mjs';
 import { ensureOfficeIndexes } from './office-store.mjs';
 import { ensureAssignmentIndexes } from './assignment-store.mjs';
-import { validateMongoConfig } from '../config.mjs';
+import { LOCAL_ACCEPTANCE_TARGET, validateMongoConfig } from '../config.mjs';
 import { demoKnowledge } from '../knowledge.mjs';
 
+// Validates the selected configuration before connecting and initializing the existing indexes.
 export async function connectMongo({
-  uri = process.env.MONGODB_URI,
-  databaseName = process.env.MONGODB_DATABASE,
-  mongoTarget = process.env.MONGODB_TARGET,
-  nodeEnv = process.env.NODE_ENV,
+  config = process.env,
+  uri = config.MONGODB_URI,
+  databaseName = config.MONGODB_DATABASE,
+  mongoTarget = config.MONGODB_TARGET,
+  nodeEnv = config.NODE_ENV,
   timeoutMS = 5000,
   logger = console,
   clientFactory = (clientUri, options) => new MongoClient(clientUri, options),
 } = {}) {
   const target = validateMongoConfig({
+    ...config,
     MONGODB_URI: uri,
     MONGODB_DATABASE: databaseName,
     MONGODB_TARGET: mongoTarget,
@@ -31,16 +34,16 @@ export async function connectMongo({
 
   try {
     // Optional DNS configuration for MongoDB Atlas
-    const dnsServer = process.env.MONGODB_DNS_SERVER?.trim();
+    const dnsServer = config.MONGODB_DNS_SERVER?.trim();
 
-    if (mongoTarget !== 'local' && dnsServer) {
+    if (!['local', LOCAL_ACCEPTANCE_TARGET.name].includes(mongoTarget) && dnsServer) {
       dns.setServers([dnsServer]);
     }
 
     // MongoDB connection settings
     client = clientFactory(target.uri, {
       serverSelectionTimeoutMS: timeoutMS,
-      ...(process.env.MONGODB_IPV4_ONLY === 'true'
+      ...(config.MONGODB_IPV4_ONLY === 'true'
         ? { family: 4 }
         : {}),
     });
@@ -106,7 +109,7 @@ export async function connectMongo({
 
     // Only seed demo records when explicitly enabled
     if (
-      process.env.MONGODB_SEED_DEMO === 'true' &&
+      mongoTarget !== LOCAL_ACCEPTANCE_TARGET.name && config.MONGODB_SEED_DEMO === 'true' &&
       (await knowledge.estimatedDocumentCount()) === 0
     ) {
       await knowledge.insertMany(
@@ -122,7 +125,12 @@ export async function connectMongo({
 
     return { client, database };
 
-  } catch {
+  } catch (error) {
+    if (['ASSIGNMENT_INTEGRITY_CONFLICT', 'ASSIGNMENT_INDEX_SETUP_FAILED'].includes(error.code)) {
+      logger.error(error.message);
+      await client?.close().catch(() => {});
+      throw error;
+    }
     logger.error('MongoDB live connection failed; configured live mode was not replaced with demo mode.');
 
     await client?.close().catch(() => {});

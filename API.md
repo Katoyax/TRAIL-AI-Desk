@@ -1,5 +1,125 @@
 # TRAIL AI Desk — Backend API and Interface Contracts
 
+## P01B-LIVE-MONGODB-CONFIG-01 (2026-12-03)
+
+No endpoint, request body, authentication rule, publication contract or deletion rule changed. The new local-acceptance process profile requires development mode, the exact MongoDB target documented in DATABASE.md, PORT=3001 and explicit false seeding/fallback/refresh settings. Only this profile binds the API to 127.0.0.1:3001. Other profiles retain 0.0.0.0 and their existing configured/default port. Startup validates before client construction or API binding; the acceptance runtime takes a frozen configuration snapshot.
+
+Two new server package commands are available only after separate execution authorization: `npm --prefix server run start:acceptance` and `npm --prefix server run provision:acceptance -- --email <synthetic email> --name <synthetic name> --role admin`. They require MONGODB_TARGET=local-acceptance and all safe settings, then dispatch bare Node entry points without environment-file flags. Provisioning continues using the existing hidden password prompt and role/identity rules. No default accounts are created by startup. A future frontend may use EXPO_PUBLIC_TRAIL_API_URL=http://127.0.0.1:3001 with CORS_ORIGINS=http://localhost:8082,http://127.0.0.1:8082; these browser settings are recommendations, not new API authorization rules.
+
+Legacy server start/dev/provision scripts still include --env-file-if-exists=.env and must not be used for acceptance. Generic direct entry points also remain available for existing workflows; acceptance operators must deliberately select the acceptance launcher and clean configuration. A health response is liveness/configuration information, not proof of correct data-directory identity, real transactions or completed live acceptance. Startup/index creation, provisioning and browser use remain unauthorized in this checkpoint.
+
+## P01B-PUBLIC-DOCUMENT-ELIGIBILITY-01 (2026-12-03)
+
+GET `/api/documents/:id` remains an anonymous browser-openable attachment endpoint. No bearer credential, new URL format, version selector or new endpoint is required. The route continues to resolve a source ID to its current public saved version; query parameters cannot select a private version or enable administrative access. Existing no-store, attachment, sandbox and nosniff response headers remain in place.
+
+`knowledge-store.mjs#getDocumentFile()` now reuses the same `publicationEligible()` source predicate as verified RAG: active/verified eligibility, no Trash/permanent-removal marker, and, for Office publications, the complete published-state/version/generation/index-generation/actor/timestamp/chunk-count gate. Download-specific consistency checks reject malformed publication markers (including null instead of an absent legacy marker), invalid pointer/metadata types, explicit stale/unavailable freshness and failed source checks. There is no new age-based expiration for legacy reviewed uploads. A private draft or pending source with no eligible public version is unavailable; a newer private revision does not replace an earlier still-eligible published file.
+
+Only the version linked by `knowledge_sources.activeVersion` and its matching `knowledge_versions.sourceId` may supply bytes; `draftVersion` is never a fallback. Office file downloads also require the complete committed chunk index for that exact source/version/indexGeneration. Stale/cross-source/index-generation mismatches and incomplete index sets fail closed. Checks are bounded to the existing 1500-row retrieval convention; oversized or malformed publication counts are denied rather than driving unbounded reads. Release generation and indexGeneration may legitimately differ after same-version republication.
+
+After loading the file/index, the store rereads authoritative source state and checks eligibility plus the exact captured version, release generation, index generation and indexed chunk count again. The existing HTTP route writes the attachment immediately after this final store read. Ineligible/missing files use content-free 404 errors; malformed paths remain 404 and persistence failures retain sanitized 503 errors. No private title, filename, content, deletion reason or lifecycle detail is returned in rejection messages. No changes to Student Chat authentication, public catalog/category routes, publication writes or source editing/deletion contracts.
+
+This resolves the earlier synthetic inconsistent-state download finding recorded under P01B-STUDENT-CHAT-AUTH-01. Historical descriptions below retain their checkpoint-specific evidence. Final eligibility reads and network delivery cannot be globally atomic: revocation after the final read cannot retract bytes already sent, previously downloaded/cached files or external copies. Live MongoDB and rendered browser acceptance remain NOT TESTED; see TESTING.md for isolated evidence and the proposed manual procedure.
+
+## P01B-STUDENT-CHAT-AUTH-01 (2026-12-03)
+
+Implemented the Student chat guard/transport proposal recorded in the preceding hardening checkpoint. Its audit and proposal below are historical observations, superseded for POST `/api/chat` by this section; they do not describe current chat access.
+
+POST `/api/chat` now requires `Authorization: Bearer <session credential>` for an active `student` account with a completed mandatory password change. The existing `auth.requireRole()` validates the hashed session, expiry, active account and credentialVersion before parsing chat input, retrieval, query embedding or generation. Missing/malformed/unknown/expired/revoked/inactive credentials return 401; authenticated Staff and mandatory-change Students return 403. Storage failures retain the established sanitized 503 convention. Errors use `{ error: string }`; no token is returned in chat responses or logged. Existing general/chat IP limits and Retry-After still run before the handler.
+
+The authenticated request body remains `{ question, conversation }`, and existing answers, sources, citations, refusal, retrieval, freshness and publication-generation contracts are unchanged. `requestChat(apiUrl, question, conversation, fetcher, token)` sends the current existing session token only in the authorization header, retains its timeout/history bounds and preserves HTTP error status. `askTrail()` awaits restoration; 401 clears the current session, 403 revalidates `/api/auth/me` before protected routing, and transient chat errors retain credentials without automatically retrying chat. Explicit frontend demo sessions remain offline and cannot authenticate to this endpoint.
+
+### Public information compatibility and separate security finding
+
+GET `/api/knowledge`, `/api/offices`, `/api/calendar` and `/api/documents/:id` remain anonymous; ordinary browser-opened citation/download links retain their existing behavior. Information is consumed through the Student-protected `/information` UI, while SourceCard opens real external/viewUrl links without bearer headers. The category aliases do not expose the Admin Office/assignment directory.
+
+**Security finding, not corrected in this checkpoint:** `knowledge-store.mjs#getDocumentFile()` checks the source's active flag and legacy verified classification, then reads its active version file. It does not apply the canonical publication/deletion/generation eligibility predicate or a final revocation recheck. A synthetic in-memory uploaded-document fixture with an unpublished publication marker but stale active/verified flags remained downloadable while the public catalog excluded it. Normal supported unpublishing also clears isActive, so this does not prove that ordinary unpublishing leaves documents readable or that any live record is inconsistent. Private unverified drafts are rejected by the existing checks. A separate public-document eligibility checkpoint should unify those gates and assess in-flight downloads; no public route policy or knowledge lifecycle rule was changed here.
+
+Live MongoDB, rendered navigation and external provider operation remain NOT TESTED. This checkpoint does not authorize Gemini enablement, anonymous-information policy changes or a new session mechanism.
+
+## P01B-READINESS-HARDENING-01 (2026-12-03)
+
+Implemented read-failure policy: knowledge storage returns a sanitized HTTP503 when persistence is absent or a runtime read fails, unless KNOWLEDGE_DEMO_ENABLED=true and NODE_ENV is development or test. Production never substitutes sample institutional records, even if the store is constructed without startup validation. Startup validation rejects production demo opt-in and invalid flag values. Existing response conventions remain {error:string}; health reports database=unavailable when demo is disabled. Publication/deletion/eligibility and route authorization were not changed.
+
+### Student endpoint audit - historical before P01B-STUDENT-CHAT-AUTH-01, 2026-12-03
+
+| Endpoint | Current access | Inspected frontend consumer | Recommended policy (NOT IMPLEMENTED) |
+|---|---|---|---|
+| POST /api/chat | Public, IP limited; no session/Student role guard | /dashboard and /ai-desk export StudentDesk; StudentDesk -> askTrail -> requestChat. Transport sends no bearer credential. | Require a real authenticated Student for the entire chat operation, before query embedding or generation. |
+| GET /api/knowledge?category=... | Public eligible knowledge catalog | /information -> listKnowledge; this frontend screen is already inside the Student protected route group. | Keep public only as an explicitly approved, published/eligible university-information catalog. Never expose drafts, private metadata or failed-storage demo replacement. |
+| GET /api/offices | Public knowledge category alias (Offices), not the Admin offices collection | No direct consumer found in the inspected frontend; Information uses /api/knowledge with category instead. | Same explicit public-information policy; no administrative Office roster or assignment data. |
+| GET /api/calendar | Public knowledge category alias (Academic calendar) | No direct consumer found; Information uses /api/knowledge with category. | Same explicit public-information policy. |
+| GET /api/documents/:id | Public eligible uploaded-document download | SourceCard uses viewUrl and Linking.openURL; information and chat citations share this component. | Keep eligible published/legacy-verified documents public if approved, preserving browser citation links. |
+
+No standalone anonymous information page consuming these knowledge endpoints was found in the bounded frontend review. Login/recovery pages do not call the institutional catalog. Information is Student-protected; demo Information uses bundled frontend records instead of the API. Public external/download links do depend on normal link opening without bearer headers. Anonymous endpoints currently remain callable directly regardless of frontend navigation.
+
+### Exact Student chat authorization proposal - requires separate execution approval
+
+1. At the beginning of the POST /api/chat handler, invoke existing auth.requireRole(authorization,'student') before body-driven retrieval, query embeddings, provider calls or generation. Reuse hashed-session expiry, active-account, credentialVersion and mustChangePassword checks. Missing/invalid/expired/revoked/inactive sessions return401; Staff or mandatory-change sessions return403. Reject requests before any provider work; never infer authority from a client role, user ID or demo flag. Preserve existing request validation, IP limits, Retry-After, publication freshness/citation checks and protected Admin/Manager routes.
+2. In src/services/chat.ts, resolve the existing real Student session and pass its token to requestChat. Preserve the existing offline path for explicit demo sessions. Extend src/services/chat-api.mjs with an optional fifth token parameter, preserving the fourth injected-fetcher argument used by tests; send Authorization: Bearer <credential> only in the header, never the body or URL. Preserve the 20-second timeout and conversation bounds. Carry HTTP status on transport errors so401 clears the session and returns to Student Login;403 for mandatory change must refresh verified identity and follow the existing password-change route. Do not retry AI requests automatically.
+3. Keep the explicitly approved public GET catalog/category/download routes unchanged initially, retaining published/legacy eligibility and revocation checks. Requiring bearer auth for downloads would break ordinary Linking.openURL requests; signed links or authenticated byte downloads would require a separate contract. Auth, recovery, health and provider-free public information remain separate from AI authorization. Demo login does not create a real database bearer session and must never authorize server-side AI.
+4. Test real Student success; anonymous/invalid/expired/revoked/inactive/must-change/Staff/demo denial with embedding/generation counters remaining zero; role-specific login/refresh/logout; request header without token logging;401/403 UI routing; existing public information/citation links; rate limiting; Office publication revocation and503 storage failure. Use mocks first, then separately approved replica-set/browser fixtures.
+5. Before enabling Gemini credentials, approve the anonymous-information allowlist, execute and accept the Student guard/transport checkpoint, verify deployment HTTPS/server-only credentials and retain retrieval eligibility/failure controls. Per-Student quotas/budgets may be evaluated separately; this proposal does not change current IP limits or implement provider functionality.
+
+Proposal only: no route guards, bearer transport, Gemini generation/embeddings or publication/deletion policy were implemented by this checkpoint. Inspected anchors: server/src/app.mjs, server/src/auth/service.mjs (requireRole/authenticate), src/app/_layout.tsx, src/components/student-desk.tsx, src/app/information.tsx, src/components/source-card.tsx, src/services/chat.ts, src/services/chat-api.mjs and src/services/knowledge.ts.
+
+## P01B-KNOWLEDGE-DRAFT-AND-VERSION-DELETION-01 (2026-12-02)
+
+Two new authenticated Manager-only POST endpoints use the existing Office transaction authorization. Both reject client Office IDs, actors, statuses, replacement content and unsupported fields.
+
+| Endpoint | Exact request | Success response |
+|---|---|---|
+| /api/knowledge-manager/sources/:id/versions/:versionId/permanent-delete | {expectedRevision,confirmed:true} | 200 {deletion:{sourceId,versionId,revision}} |
+| /api/knowledge-manager/sources/:id/trash/permanent-delete | {expectedRevision,confirmed:true,reason} | 200 {removal:{sourceId,officeId,state:complete,kind:private_draft,removedBy,removedAt,reason,versionDeletions?}} |
+
+expectedRevision is a nonnegative integer matching the persisted source. Trash reason is exactly invalid_information, unauthorized_information or officially_withdrawn; the shared published-removal validator rejects free text. Explicit irreversible confirmation must be Boolean true. Current active knowledge_manager, active assignment/Office and stored Office ownership are checked on every operation, including inherited content; former Managers cannot continue. No publication generation is required because these endpoints categorically exclude sources with publication history.
+
+Individual deletion requires an eligible active private draft and an unreferenced historical private version. Current saved, indexed, previously submitted/published, uncertain legacy and Trash versions are protected. Whole-draft deletion requires a never-published, never-submitted eligible source in Trash with only provably draft-linked chunks. See DATABASE.md for conservative evidence rules and bounds. The existing published-source permanent-delete route retains its separate publication-generation/revocation contract.
+
+Manager version listings now include deletable:boolean, computed from backend references. Manager source/Trash detail includes canPermanentlyDeleteDraft and minimal versionDeletionHistory. These are snapshot UI capabilities, not authorization grants; writes always revalidate. Deleted version viewing/restoration returns404. Completed draft tombstones are hidden from lists/detail/Trash and cannot be restored or published.
+
+400: unsupported fields, reason or missing/false confirmation. 401: unauthenticated. 403: wrong role or inactive/lost Office authority. 404: missing, cross-Office, completed-removal source or missing version. 409: stale revision, current/protected/indexed version, incompatible lifecycle or unproven/oversized history. 503: transaction/cleanup failure. Writes and audit commit together or roll back. No automatic retry of stale requests; unknown commit outcomes require refresh. Duplicate requests cannot erase twice.
+
+## P01B-OFFICE-KNOWLEDGE-PERMANENT-REMOVAL-01 (2026-12-02)
+
+Authenticated Manager-only POST /api/knowledge-manager/sources/:id/permanent-delete accepts exactly:
+
+```json
+{
+  "expectedRevision": 4,
+  "expectedPublicationGeneration": "<generation from the authorized source response>",
+  "reason": "invalid_information",
+  "confirmed": true
+}
+```
+
+expectedRevision is a nonnegative integer; generation is the exact stored nonempty publication generation. reason must be invalid_information, unauthorized_information or officially_withdrawn. Client Office IDs, actors, statuses, content and additional fields are rejected. This is explicit irreversible confirmation, separate from Unpublish and private Draft Trash. Only the current active knowledge_manager in the source's active Office may act, including on inherited sources. It requires an eligible published/unpublished Office manual source with its exact active publication version; private, pending-only, Trash and legacy-unassigned sources are excluded.
+
+200 returns {removal:{sourceId,officeId,state:complete,removedBy,removedAt,reason,generation,requestedBy?}} only after content cleanup commits. Invalid fields/reason/confirmation:400; unauthenticated:401; wrong role/lost Office authority/inactive parents:403; missing or cross-Office source:404; stale revision/generation/incompatible lifecycle:409; already completed removal:410; incomplete transaction/cleanup:503. If phase 2 fails, the error explicitly says retrieval was revoked but cleanup is not confirmed. No automatic retry. Refresh the authorized source: pending cleanup returns a content-free stub with permanentRemoval and the new revision. An explicit retry uses that current revision, unchanged generation/reason and confirmation through the same endpoint. Completed detail/history reads return404. No restoration endpoint can undo completed removal.
+
+## P01B-OFFICE-KNOWLEDGE-PUBLICATION-01 (2026-12-02)
+
+Manager-only POST /api/knowledge-manager/sources/:id/publish accepts exactly { expectedRevision, versionId, confirmed:true }; only the current saved draftVersion may be published. POST .../:id/unpublish accepts { expectedRevision, reason, confirmed:true }; reason must contain 1-1000 trimmed/normalized characters. POST .../:id/revise accepts { expectedRevision, confirmed:true } to explicitly return an existing pending_review or published saved source to private draft. Each returns 200 { source }, including current publication and publicationHistory in detail responses. Office scope and active role/account/assignment/Office are checked inside the coordinated transaction. Cross-Office/deleted/legacy-unassigned source: 404; lost scope/role: 403 (unauthenticated: 401); stale version/revision/lifecycle or incomplete saved provenance: 409; invalid confirmation, fields, reason, content/provenance validation: 400; incomplete indexing/transaction failure: sanitized 503.
+
+POST .../:id/submit is retired with 410 after Manager authentication. Existing pending_review records are not migrated: inspect the exact submitted version, then explicitly publish it or return it to draft, correct metadata and save a new version. Unsupported source formats and archived/outdated/unavailable states cannot use these publication transitions. No publication content, Office, creator, status or actor may be supplied by clients. Historical/Trash contracts remain intact. Public knowledge and chat responses carry actual Office publication provenance instead of invented independent-review dates.
+
+## P01B-OFFICE-KNOWLEDGE-AUTHORITY-01 (2026-12-02)
+
+Existing Manager source paths retain their request/response contracts, including expectedRevision. Draft edits, historical restore, review submission, Trash listing/viewing, trash and undelete now follow current verified Office authority rather than source creator identity. Cross-Office and legacy-unassigned lookups remain 404; unassigned/inactive parents remain denied; ambiguous legacy assignments return 409. Non-draft, pending-review, deleted and protected lifecycle restrictions remain in force. No publication or permanent-delete endpoint was added.
+
+New Admin-only GET /api/admin/office-assignments/occupancy?officeIds=<comma-separated UUIDs> returns { items: [{ officeId, occupied }] } for exactly the requested distinct IDs, max 100. Empty catalog returns []. Invalid UUID/oversize list: 400. It does not infer vacancy from bounded history or return account credentials. Occupancy is a UI snapshot; POST /api/admin/office-assignments remains authoritative, uses transactions and returns 409 if the target Office is occupied. Same-Manager/same-Office requests remain idempotent; replacement requires ending the incumbent relationship first.
+
+## P01B-KNOWLEDGE-CONTENT-VALIDATION-01 (2026-12-02)
+
+Knowledge Source private draft creation/editing and historical restoration now accept at least 5 characters after existing text normalization/trimming (maximum 750,000 unchanged). Title, issuing office and official supporting reference retain existing validation. Submission separately requires at least 20 characters in the persisted draft version, checked inside the existing Office transaction before any submission write; shorter content returns 400. Frontend save and submit feedback distinguish these thresholds. Version viewing and Trash retention/undelete remain unchanged. No schema, authorization or Student retrieval changes.
+
+## P01B-KNOWLEDGE-DRAFT-TRASH-01 (2026-12-02)
+
+Manager-only POST /api/knowledge-manager/sources/:id/trash and POST /api/knowledge-manager/sources/:id/restore-from-trash accept only { expectedRevision } and return { source } (200). GET /api/knowledge-manager/sources/trash returns { items }; GET /api/knowledge-manager/sources/trash/:id returns the creator's retained source read-only. Static Trash routes precede generic source-ID routing. All use existing active Manager/Office/assignment transactions. Normal lists/detail/edit/submit/historical-restore exclude or reject deleted sources. Existing GET version history/detail endpoints permit read-only deleted-version access only to its creator in the current Office; mutation stays blocked until undeleted. Bad payloads: 400; absent/cross-Office source: 404; non-creator mutation/lost scope: 403; stale/repeated/protected-state transitions: 409. No arbitrary actor, status or Office input accepted.
+
+## P01B-KNOWLEDGE-VERSION-RESTORE-01 (2026-12-02)
+
+Implemented Manager-only GET /api/knowledge-manager/sources/:id/versions/:versionId returns { version } with saved content, allowlisted metadata, dates/creator/status, current-draft/active flags and restorable. POST on the same path plus /restore accepts only { expectedRevision } and returns { source } (200). Invalid injected fields: 400; missing/cross-Office source/version: 404; lost Office/Manager access or non-creator mutation: 403; stale revision, non-draft or incomplete historical provenance: 409. Existing Manager authentication and coordinated Office transaction remain authoritative. No client replacement content or ownership is accepted.
+
 **Project:** TRAIL AI Desk  
 **Institution:** University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro Campus  
 **Document status:** Active API-contract reference; current modernization pending owner acceptance  

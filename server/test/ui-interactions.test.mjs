@@ -8,7 +8,7 @@ const ts = require('typescript');
 const root = new URL('../../', import.meta.url);
 const uuid = '00000000-0000-4000-8000-000000000001';
 const student = { id: uuid, name: 'Synthetic Student', email: 'student@example.test', studentIdNumber: '00123', active: true };
-const source = (id, officeId = 'office-a') => ({ id, officeId, title: id, content: 'Synthetic institutional content for testing.', issuingOffice: 'Synthetic Office', supportingReferenceUrl: 'https://example.test/reference', documentNumber: '', category: 'Test', draftStatus: 'draft', createdBy: 'manager', revision: 1 });
+const source = (id, officeId = 'office-a') => ({ id, officeId, sourceType: 'office_verified_information', verificationStatus: 'pending_verification', title: id, content: 'Synthetic institutional content for testing.', issuingOffice: 'Synthetic Office', supportingReferenceUrl: 'https://example.test/reference', documentNumber: '', category: 'Test', draftStatus: 'draft', draftVersion: id + '-version', createdBy: 'manager', revision: 1 });
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 const settle = async () => { await new Promise((resolve) => setTimeout(resolve, 5)); };
 
@@ -74,7 +74,7 @@ async function screen(file, role, overrides = {}) {
       forgotPassword: async (email) => { env.recoveryCalls.push({ role: 'student', email }); return { message: 'Generic assistance confirmation.' }; },
       forgotManagerPassword: async (email) => { env.recoveryCalls.push({ role: 'knowledge_manager', email }); return { message: 'Generic assistance confirmation.' }; },
     },
-    '../services/assignments': { getAssignedOffice: async () => env.office, listAssignments: async (id) => env.assignments.filter((item) => item.userId === id), assignOffice: async () => {}, endAssignment: async () => {} },
+    '../services/assignments': { listOfficeOccupancy: async (ids) => ids.map((officeId) => ({ officeId, occupied: env.occupiedOffices?.includes(officeId) || false })), getAssignedOffice: async () => env.office, listAssignments: async (id) => env.assignments.filter((item) => item.userId === id), assignOffice: async () => {}, endAssignment: async () => {} },
     '../services/staff': { listKnowledgeManagers: async () => env.managers },
     '../services/knowledge': {
       listKnowledgeManagerSources: async () => env.sources,
@@ -82,7 +82,7 @@ async function screen(file, role, overrides = {}) {
       listKnowledgeManagerSourceVersions: async (id) => [{ id: id + '-version', version: 1, verificationStatus: 'unverified' }],
       createKnowledgeManagerSource: async () => source('created'),
       updateKnowledgeManagerSource: async (id) => ({ ...source(id), revision: 2 }),
-      submitKnowledgeManagerSource: async (id) => ({ ...source(id), draftStatus: 'pending_review' }),
+      changeKnowledgePublication: async (id) => ({ ...source(id), draftStatus: '', isActive: true, publication: { state: 'published', versionId: id + '-version', generation: 'synthetic-generation' } }),
     },
     '../services/students': { listStudents: async () => [student] },
     '../services/chat': { askTrail: async () => ({ answer: 'Synthetic answer', sources: [] }) },
@@ -136,6 +136,38 @@ function button(tree, label) {
 }
 const workspace = (overrides) => screen('src/app/knowledge-source-management.tsx', 'knowledge_manager', overrides);
 async function ready(view) { view.render(); await settle(); return view.render(); }
+
+test('Student chat handlers preserve answer/citations only for the session that asked the question', async () => {
+  const pending = deferred(), appended = [], finished = [];
+  const answer = { answer: 'Synthetic verified answer', sources: [{ title: 'Synthetic citation' }] };
+  const view = await screen('src/components/student-desk.tsx', 'student', { params: { question: 'Document requirements' }, modules: {
+    '../services/chat': { askTrail: () => pending.promise },
+    '../services/conversations': { useConversations: () => ({ active: null, activeId: null, conversations: [], pendingId: null,
+      start: () => 'conversation', begin: () => true, append: (_id, message) => appended.push(message), finish: (id) => finished.push(id) }) },
+  } });
+  const sending = button(view.render(), 'Send question').onPress();
+  pending.resolve(answer); await sending;
+  assert.equal(appended[0].sender, 'user');
+  assert.equal(appended[1].text, answer.answer); assert.deepEqual(appended[1].sources, answer.sources);
+  assert.deepEqual(finished, ['conversation']); view.unmount();
+});
+
+test('Student chat handlers discard delayed answers and errors after logout or session replacement', async () => {
+  for (const rejected of [false, true]) {
+    const pending = deferred(), appended = [], finished = [];
+    const view = await screen('src/components/student-desk.tsx', 'student', { params: { question: 'Document requirements' }, modules: {
+      '../services/chat': { askTrail: () => pending.promise },
+      '../services/conversations': { useConversations: () => ({ active: null, activeId: null, conversations: [], pendingId: null,
+        start: () => 'conversation', begin: () => true, append: (_id, message) => appended.push(message), finish: (id) => finished.push(id) }) },
+    } });
+    const sending = button(view.render(), 'Send question').onPress();
+    view.env.session = rejected ? null : { user: { id: 'another-student', role: 'student' } };
+    if (rejected) pending.reject(new Error('Rejected session')); else pending.resolve({ answer: 'Delayed answer', sources: [] });
+    await sending;
+    assert.equal(appended.length, 1); assert.equal(appended[0].sender, 'user');
+    assert.deepEqual(finished, ['conversation']); view.unmount();
+  }
+});
 
 test('View Student passes UUID and the target displays the actual authorized account', async () => {
   const requests = await screen('src/app/password-requests.tsx', 'admin');
@@ -273,12 +305,12 @@ test('Create, edit, versions and saved-revision submission remain connected and 
   assert.match(text(tree), /source was saved as a private draft/);
   await button(tree, 'Save new version').onPress(); await settle(); tree = view.render();
   assert.match(text(tree), /new draft version was saved/);
-  button(tree, 'Submit for review').onPress(); tree = view.render();
-  const submit = button(tree, 'Confirm submission').onPress(); tree = view.render();
+  button(tree, 'Publish Knowledge').onPress(); tree = view.render();
+  const submit = button(tree, 'Confirm publication').onPress(); tree = view.render();
   assert.equal(nodes(tree).filter((node) => node.type === 'Input').every((node) => !node.props.editable), true);
   assert.equal(button(tree, 'Refresh Office and sources').disabled, true);
   await submit; await settle(); tree = view.render();
-  assert.match(text(tree), /pending independent review/);
+  assert.match(text(tree), /published and indexed/);
   assert.equal(nodes(tree).filter((node) => node.type === 'Input').every((node) => !node.props.editable), true);
   view.unmount();
 });
@@ -534,7 +566,7 @@ test('Unsaved source switches support Cancel and Discard without writing credent
   const view = await workspace();
   let tree = await editSource(view);
   assert.match(text(tree), /Unsaved changes/);
-  assert.equal(button(tree, 'Submit for review').disabled, true);
+  assert.equal(button(tree, 'Publish Knowledge').disabled, true);
   button(tree, 'Open knowledge source: B').onPress(); tree = view.render();
   assert.match(text(tree), /Unsaved draft changes/);
   button(tree, 'Cancel switching').onPress(); tree = view.render();
@@ -568,7 +600,7 @@ test('Failed or invalid saves keep edits and do not continue to another source',
   assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.value, 'Edited A');
   nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.onChangeText(''); tree = view.render();
   button(tree, 'Save and continue').onPress(); await settle(); tree = view.render();
-  assert.match(text(tree), /at least 20 characters/); assert.match(text(tree), /Unsaved draft changes/);
+  assert.match(text(tree), /at least 5 characters/); assert.match(text(tree), /Unsaved draft changes/);
   view.unmount();
 });
 
@@ -621,12 +653,57 @@ test('Assignment alternatives exclude the current Office, clear on Manager chang
   let tree = await ready(view);
   nodes(tree).find((node) => node.type === 'Pressable' && text(node).includes('Manager One')).props.onPress(); view.render(); await settle(); tree = view.render();
   assert.equal(nodes(tree).some((node) => node.type === 'Pressable' && text(node).trim() === 'Office A'), false);
-  nodes(tree).find((node) => node.type === 'Pressable' && text(node).trim() === 'Office B').props.onPress(); tree = view.render();
+  nodes(tree).find((node) => node.type === 'Pressable' && text(node).includes('Office B')).props.onPress(); tree = view.render();
   assert.equal(button(tree, 'Reassign Office').disabled, false); button(tree, 'Reassign Office').onPress(); tree = view.render();
   assert.match(text(tree), /previous active assignment will end/); button(tree, 'Cancel').onPress();
   tree = view.render(); nodes(tree).find((node) => node.type === 'Pressable' && text(node).includes('Manager Two')).props.onPress(); view.render(); await settle(); tree = view.render();
   assert.equal(button(tree, 'Assign Office').disabled, true);
   view.unmount();
+});
+
+test('assignment occupancy disables occupied Offices and synchronous confirmation prevents duplicate requests', async () => {
+  let calls = 0; const pending = deferred();
+  const view = await screen('src/app/office-assignments.tsx', 'admin', {
+    managers: [{ id: uuid, name: 'Manager', active: true }],
+    offices: [{ id: 'occupied', name: 'Occupied Office', active: true }, { id: 'free', name: 'Free Office', active: true }], occupiedOffices: ['occupied'],
+    modules: { '../services/assignments': { assignOffice: async () => { calls++; return pending.promise; } } },
+  });
+  let tree = await ready(view);
+  nodes(tree).find((node) => node.type === 'Pressable' && text(node).includes('Manager ·')).props.onPress(); view.render(); await settle(); tree = view.render();
+  const occupied = nodes(tree).find((node) => node.type === 'Pressable' && text(node).includes('Occupied Office'));
+  assert.equal(occupied.props.disabled, true);
+  occupied.props.onPress(); tree = view.render(); assert.equal(button(tree, 'Assign Office').disabled, true);
+  nodes(tree).find((node) => node.type === 'Pressable' && text(node).includes('Free Office')).props.onPress(); tree = view.render();
+  button(tree, 'Assign Office').onPress(); tree = view.render();
+  const confirm = button(tree, 'Confirm').onPress; confirm(); confirm(); assert.equal(calls, 1);
+  pending.resolve({}); await settle(); view.unmount();
+});
+
+test('missing occupancy fails closed rather than showing Offices as vacant', async () => {
+  const view = await screen('src/app/office-assignments.tsx', 'admin', { offices: [{ id: 'a', name: 'Office A', active: true }],
+    modules: { '../services/assignments': { listOfficeOccupancy: async () => [] } },
+  });
+  const tree = await ready(view); assert.match(text(tree), /could not be loaded/);
+  assert.equal(nodes(tree).some((node) => node.type === 'Pressable' && text(node).includes('Office A')), false); view.unmount();
+});
+
+test('inherited Office draft exposes editing, submission, versions and Trash without impersonating the creator', async () => {
+  let saves = 0;
+  const inherited = { ...source('A'), createdBy: 'previous-manager', version: 0, isActive: false };
+  const view = await workspace({ modules: { '../services/knowledge': {
+    getKnowledgeManagerSource: async () => inherited,
+    updateKnowledgeManagerSource: async () => { saves++; return { ...inherited, revision: 2 }; },
+    getKnowledgeManagerVersion: async () => ({ id: 'v', version: 1, metadata: { title: 'A' }, content: inherited.content, createdBy: 'previous-manager', verificationStatus: 'draft', restorable: true }),
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Original creator ID: previous-manager/);
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.editable, true);
+  assert.equal(button(tree, 'Save new version').disabled, false);
+  assert.equal(button(tree, 'Move to Trash').disabled, false);
+  button(tree, 'Publish Knowledge').onPress(); tree = view.render(); assert.equal(button(tree, 'Confirm publication').disabled, false);
+  button(tree, 'Cancel').onPress(); tree = view.render();
+  button(tree, 'View version 1').onPress(); await settle(); tree = view.render(); assert.equal(button(tree, 'Restore as New Version').disabled, false);
+  button(tree, 'Save new version').onPress(); await settle(); assert.equal(saves, 1); view.unmount();
 });
 
 test('Manager lifecycle confirmation stays inside the selected row and disables repeat actions while updating', async () => {
@@ -651,5 +728,281 @@ test('Student resources, settings and logout retain the chat-focused navigation'
   button(tree, 'My Concerns').onPress(); assert.equal(view.env.pushes.at(-1), '/ticket');
   button(tree, 'Settings').onPress(); tree = view.render(); assert.match(text(tree), /sign-in is restored only after/);
   button(tree, 'Logout').onPress(); assert.equal(view.env.session, null); assert.equal(view.env.pushes.at(-1), '/');
+  view.unmount();
+});
+
+// Historical viewing leaves edits intact; confirmation saves or discards only through explicit actions.
+test('version viewer preserves edits and restoration supports Cancel, failed restore, Save and confirmed restore', async () => {
+  let calls = 0; let failRestore = true; let revision;
+  const view = await workspace({ modules: { '../services/knowledge': {
+    getKnowledgeManagerVersion: async () => ({ id: 'A-version', version: 1, metadata: { title: 'Historical' }, content: 'Historical saved content', verificationStatus: 'draft', restorable: true }),
+    restoreKnowledgeManagerVersion: async (id, versionId, expected) => { calls++; revision = expected; if (failRestore) throw new Error('Storage unavailable'); return { ...source(id), title: 'Historical', revision: 3 }; },
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  nodes(tree).find((n) => n.props.accessibilityLabel === 'Document title').props.onChangeText('Local edits'); tree = view.render();
+  button(tree, 'View version 1').onPress(); await settle(); tree = view.render();
+  assert.equal(nodes(tree).find((n) => n.props.accessibilityLabel === 'Document title').props.value, 'Local edits');
+  assert.match(text(tree), /Historical saved content/);
+  assert.equal(nodes(tree).some((n) => n.type === 'Input' && n.props.value === 'Historical saved content'), false);
+  button(tree, 'Restore as New Version').onPress(); tree = view.render();
+  button(tree, 'Cancel restoration').onPress(); tree = view.render(); assert.equal(calls, 0);
+  button(tree, 'Restore as New Version').onPress(); tree = view.render();
+  button(tree, 'Discard edits and restore').onPress(); await settle(); tree = view.render();
+  assert.equal(nodes(tree).find((n) => n.props.accessibilityLabel === 'Document title').props.value, 'Local edits');
+  button(tree, 'Save edits first').onPress(); await settle(); tree = view.render();
+  failRestore = false;
+  const confirm = button(tree, 'Confirm restoration').onPress; confirm(); confirm(); await settle(); tree = view.render();
+  assert.equal(calls, 2); assert.equal(revision, 2);
+  assert.equal(nodes(tree).find((n) => n.props.accessibilityLabel === 'Document title').props.value, 'Historical');
+  view.unmount();
+});
+
+// Runs Trash confirmation and unsaved-edit decisions through actual screen handlers.
+test('Trash confirms, preserves edits on failure, prevents duplicate clicks and restores read-only drafts', async () => {
+  let record = { ...source('A'), version: 0, isActive: false }; let calls = 0; let fail = true;
+  const view = await workspace({ modules: { '../services/knowledge': {
+    listKnowledgeManagerSources: async () => record.deletedAt ? [] : [record],
+    getKnowledgeManagerSource: async () => record,
+    listKnowledgeTrash: async () => record.deletedAt ? [record] : [],
+    getKnowledgeTrash: async () => record,
+    changeKnowledgeTrash: async (id, revision, restore) => { calls++; if (fail) throw new Error('Synthetic failure'); record = { ...record, revision: revision + 1, deletedAt: restore ? null : '2026-12-02T00:00:00Z', deletedBy: restore ? null : 'manager' }; return record; },
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  nodes(tree).find((n) => n.props.accessibilityLabel === 'Document title').props.onChangeText('Local edit'); tree = view.render();
+  button(tree, 'Open Trash').onPress(); tree = view.render(); button(tree, 'Cancel switching').onPress(); tree = view.render();
+  button(tree, 'Move to Trash').onPress(); tree = view.render(); button(tree, 'Cancel Trash action').onPress(); tree = view.render(); assert.equal(calls, 0);
+  button(tree, 'Move to Trash').onPress(); tree = view.render(); button(tree, 'Discard edits and move to Trash').onPress(); await settle(); tree = view.render();
+  assert.equal(nodes(tree).find((n) => n.props.accessibilityLabel === 'Document title').props.value, 'Local edit');
+  fail = false; const confirm = button(tree, 'Discard edits and move to Trash').onPress; confirm(); confirm(); await settle(); tree = view.render(); assert.equal(calls, 2);
+  button(tree, 'Open Trash').onPress(); await settle(); tree = view.render(); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  assert.equal(nodes(tree).find((n) => n.props.accessibilityLabel === 'Document title').props.editable, false);
+  assert.equal(button(tree, 'Save new version').disabled, true);
+  button(tree, 'Restore from Trash').onPress(); tree = view.render(); button(tree, 'Confirm restore from Trash').onPress(); await settle(); tree = view.render();
+  assert.equal(record.deletedAt, null); assert.match(text(tree), /No deleted drafts/); view.unmount();
+});
+
+test('Save before Trash stops after an invalid or failed save and uses the latest saved revision', async () => {
+  let revision; let failed = true;
+  const view = await workspace({ modules: { '../services/knowledge': {
+    getKnowledgeManagerSource: async () => ({ ...source('A'), version: 0, isActive: false }),
+    updateKnowledgeManagerSource: async () => { if (failed) throw new Error('Synthetic failed save'); return { ...source('A'), version: 0, isActive: false, revision: 2 }; },
+    changeKnowledgeTrash: async (id, expectedRevision) => { revision = expectedRevision; return { ...source(id), deletedAt: 'test' }; },
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  nodes(tree).find((n) => n.props.accessibilityLabel === 'Document title').props.onChangeText(''); tree = view.render();
+  button(tree, 'Move to Trash').onPress(); tree = view.render(); button(tree, 'Save before Trash').onPress(); await settle(); tree = view.render(); assert.equal(revision, undefined);
+  nodes(tree).find((n) => n.props.accessibilityLabel === 'Document title').props.onChangeText('Edited'); tree = view.render(); button(tree, 'Save before Trash').onPress(); await settle(); tree = view.render();
+  assert.equal(revision, undefined); assert.equal(nodes(tree).find((n) => n.props.accessibilityLabel === 'Document title').props.value, 'Edited');
+  failed = false; button(tree, 'Save before Trash').onPress(); await settle(); tree = view.render();
+  button(tree, 'Confirm move to Trash').onPress(); await settle(); assert.equal(revision, 2); view.unmount();
+});
+
+test('short draft saves but submission explains the separate twenty-character requirement', async () => {
+  let saves = 0; let submissions = 0;
+  const view = await workspace({ modules: { '../services/knowledge': {
+    getKnowledgeManagerSource: async () => ({ ...source('A'), content: 'abcde' }),
+    updateKnowledgeManagerSource: async (id, form) => { saves++; return { ...source(id), content: form.content, revision: 2 }; },
+    changeKnowledgePublication: async () => { submissions++; },
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  button(tree, 'Publish Knowledge').onPress(); tree = view.render(); assert.match(text(tree), /at least 20 characters/); assert.equal(submissions, 0);
+  nodes(tree).find((n) => n.props.accessibilityLabel === 'Institutional content').props.onChangeText('abcd'); tree = view.render();
+  button(tree, 'Save new version').onPress(); await settle(); tree = view.render(); assert.equal(saves, 0);
+  nodes(tree).find((n) => n.props.accessibilityLabel === 'Institutional content').props.onChangeText('abcde'); tree = view.render();
+  button(tree, 'Save new version').onPress(); await settle(); assert.equal(saves, 1); view.unmount();
+});
+
+test('pending-review publication and return-to-draft require explicit saved-version confirmation', async () => {
+  const calls = [];
+  const pending = { ...source('A'), draftStatus: 'pending_review' };
+  const view = await workspace({ modules: { '../services/knowledge': {
+    getKnowledgeManagerSource: async () => pending,
+    changeKnowledgePublication: async (...args) => { calls.push(args); return { ...pending, draftStatus: 'draft', revision: 2 }; },
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.editable, false);
+  button(tree, 'Publish Knowledge').onPress(); tree = view.render(); assert.match(text(tree), /supporting reference is official/);
+  assert.equal(calls.length, 0); button(tree, 'Cancel').onPress(); tree = view.render();
+  button(tree, 'Return to draft').onPress(); tree = view.render(); button(tree, 'Confirm return to draft').onPress(); await settle(); tree = view.render();
+  assert.deepEqual(calls[0], ['A', 'revise', 1, {}]);
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.editable, true);
+  view.unmount();
+});
+
+test('unpublication requires a reason and publication confirmation rejects dirty or duplicate operations', async () => {
+  let calls = 0; const wait = deferred();
+  const published = { ...source('A'), draftStatus: '', activeVersion: 'A-version', isActive: true, verificationStatus: 'verified', publication: { state: 'published', versionId: 'A-version', generation: 'g' } };
+  const view = await workspace({ modules: { '../services/knowledge': {
+    getKnowledgeManagerSource: async () => published,
+    changeKnowledgePublication: async (id, action, revision, details) => { calls++; assert.equal(action, 'unpublish'); assert.equal(details.reason, 'Correct the guidance'); return wait.promise; },
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  button(tree, 'Unpublish Knowledge').onPress(); tree = view.render(); assert.equal(button(tree, 'Confirm unpublication').disabled, true);
+  nodes(tree).find((node) => node.props.label === 'Unpublication reason (required)').props.onChangeText('Correct the guidance'); tree = view.render();
+  const confirm = button(tree, 'Confirm unpublication').onPress; confirm(); confirm(); assert.equal(calls, 1);
+  wait.resolve({ ...published, isActive: false, draftStatus: 'draft', publication: { ...published.publication, state: 'unpublished' } }); await settle(); tree = view.render();
+  assert.match(text(tree), /New retrieval is blocked/);
+  nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.onChangeText('Unsaved private edit'); tree = view.render();
+  assert.equal(button(tree, 'Publish Knowledge').disabled, true); view.unmount();
+});
+
+test('failed publication reports no success and preserves unsaved-navigation protection', async () => {
+  const view = await workspace({ modules: { '../services/knowledge': { changeKnowledgePublication: async () => { throw new Error('Indexing unavailable'); } } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  button(tree, 'Publish Knowledge').onPress(); tree = view.render(); button(tree, 'Confirm publication').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Indexing unavailable/); assert.doesNotMatch(text(tree), /published and indexed/);
+  nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.onChangeText('Unsaved correction'); tree = view.render();
+  button(tree, 'Open Trash').onPress(); tree = view.render(); assert.match(text(tree), /Unsaved draft changes/); view.unmount();
+});
+
+test('permanent removal requires categorical reason and irreversible confirmation, cancels safely and blocks duplicate clicks', async () => {
+  const calls = []; const wait = deferred(); let records;
+  const published = { ...source('A'), draftStatus: '', activeVersion: 'A-version', isActive: true, verificationStatus: 'verified', publication: { state: 'published', versionId: 'A-version', generation: 'g' } };
+  records = [published];
+  const view = await workspace({ modules: { '../services/knowledge': {
+    listKnowledgeManagerSources: async () => records,
+    getKnowledgeManagerSource: async () => published,
+    permanentlyDeleteKnowledgeSource: async (...args) => { calls.push(args); await wait.promise; records = []; return { sourceId: 'A', state: 'complete' }; },
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  button(tree, 'Permanently Delete Knowledge').onPress(); tree = view.render();
+  assert.match(text(tree), /cannot be undone through Trash or Version History/);
+  assert.equal(button(tree, 'Confirm irreversible permanent deletion').disabled, true);
+  button(tree, 'Cancel permanent deletion').onPress(); tree = view.render(); assert.equal(calls.length, 0);
+  button(tree, 'Permanently Delete Knowledge').onPress(); tree = view.render();
+  button(tree, 'invalid information').onPress(); tree = view.render();
+  const confirm = button(tree, 'Confirm irreversible permanent deletion').onPress;
+  confirm(); confirm(); assert.deepEqual(calls, [['A', 1, 'g', 'invalid_information']]);
+  wait.resolve(); await settle(); tree = view.render();
+  assert.match(text(tree), /Knowledge permanently removed/);
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.value, '');
+  assert.equal(nodes(tree).some((node) => node.props.label === 'Permanently Delete Knowledge'), false);
+  view.unmount();
+});
+
+test('removal blocks unsaved edits and failed cleanup requires refresh before an explicit content-free retry', async () => {
+  let calls = 0; let fail = true;
+  const published = { ...source('A'), activeVersion: 'A-version', isActive: true, verificationStatus: 'verified', publication: { state: 'published', versionId: 'A-version', generation: 'g' } };
+  const stub = { ...source('A'), title: 'Permanent removal pending', content: '', supportingReferenceUrl: '', issuingOffice: '', draftStatus: '', draftVersion: null, revision: 2, permanentRemoval: { state: 'pending', reason: 'invalid_information', generation: 'g' } };
+  let record = published;
+  const view = await workspace({ modules: { '../services/knowledge': {
+    listKnowledgeManagerSources: async () => [record], getKnowledgeManagerSource: async () => record,
+    listKnowledgeManagerSourceVersions: async () => [],
+    permanentlyDeleteKnowledgeSource: async () => { calls++; if (fail) { record = stub; throw new Error('Retrieval was revoked; cleanup failed.'); } return { sourceId: 'A', state: 'complete' }; },
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.onChangeText('Unsaved private edit'); tree = view.render();
+  assert.equal(button(tree, 'Permanently Delete Knowledge').disabled, true);
+  button(tree, 'Permanently Delete Knowledge').onPress(); tree = view.render(); assert.equal(calls, 0);
+  button(tree, 'Refresh Office and sources').onPress(); tree = view.render(); button(tree, 'Cancel switching').onPress(); tree = view.render();
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.value, 'Unsaved private edit');
+  button(tree, 'Refresh Office and sources').onPress(); tree = view.render(); button(tree, 'Discard and continue').onPress(); await settle(); tree = view.render();
+  button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  button(tree, 'Permanently Delete Knowledge').onPress(); tree = view.render(); button(tree, 'invalid information').onPress(); tree = view.render();
+  button(tree, 'Confirm irreversible permanent deletion').onPress(); await settle(); tree = view.render();
+  assert.equal(calls, 1); assert.match(text(tree), /cleanup failed/); assert.doesNotMatch(text(tree), /Knowledge permanently removed/);
+  assert.equal(button(tree, 'Permanently Delete Knowledge').disabled, true);
+  button(tree, 'Refresh Office and sources').onPress(); await settle(); tree = view.render();
+  button(tree, 'Open knowledge source: Permanent removal pending').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Content and versions are hidden/);
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.editable, false);
+  button(tree, 'Retry permanent cleanup').onPress(); tree = view.render();
+  assert.equal(button(tree, 'Selected: invalid information').disabled, true);
+  fail = false; button(tree, 'Confirm irreversible permanent deletion').onPress(); await settle(); assert.equal(calls, 2);
+  view.unmount();
+});
+
+test('historical draft deletion confirms irreversibility, preserves unsaved edits and advances the saved revision once', async () => {
+  const calls = []; const wait = deferred(); let deleted = false;
+  const history = [{ id: 'older', version: 1, verificationStatus: 'archived_draft', deletable: true }, { id: 'A-version', version: 2, verificationStatus: 'draft', isDraft: true, deletable: false }];
+  const view = await workspace({ modules: { '../services/knowledge': {
+    listKnowledgeManagerSourceVersions: async () => deleted ? history.slice(1) : history,
+    deleteKnowledgeDraftVersion: async (...args) => { calls.push(args); await wait.promise; deleted = true; return { sourceId: 'A', versionId: 'older', revision: 2 }; },
+    updateKnowledgeManagerSource: async (id, form, revision) => { calls.push(['save', revision, form.title]); return { ...source(id), title: form.title, revision: revision + 1 }; },
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  assert.equal(nodes(tree).some((node) => node.props.label === 'Delete version 2'), false);
+  nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.onChangeText('Unsaved title'); tree = view.render();
+  assert.match(text(tree), /save a version before publishing/);
+  assert.doesNotMatch(text(tree), /before submitting for review/);
+  button(tree, 'Delete version 1').onPress(); tree = view.render(); assert.match(text(tree), /does not save or discard/);
+  button(tree, 'Cancel draft deletion').onPress(); tree = view.render(); assert.equal(calls.length, 0);
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.value, 'Unsaved title');
+  button(tree, 'Delete version 1').onPress(); tree = view.render();
+  const confirm = button(tree, 'Confirm permanent version deletion').onPress; confirm(); confirm(); assert.deepEqual(calls, [['A', 'older', 1]]);
+  wait.resolve(); await settle(); tree = view.render();
+  assert.match(text(tree), /Remaining version numbers and local edits are unchanged/);
+  assert.match(text(tree), /Unsaved changes/);
+  assert.equal(nodes(tree).some((node) => node.props.label === 'View version 1'), false);
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.value, 'Unsaved title');
+  button(tree, 'Save new version').onPress(); await settle(); assert.deepEqual(calls[1], ['save', 2, 'Unsaved title']);
+  view.unmount();
+});
+
+test('failed or stale version deletion preserves local editor and version viewer without blind retry', async () => {
+  let calls = 0;
+  const view = await workspace({ modules: { '../services/knowledge': {
+    listKnowledgeManagerSourceVersions: async () => [{ id: 'older', version: 1, verificationStatus: 'archived_draft', deletable: true }],
+    getKnowledgeManagerVersion: async () => ({ id: 'older', version: 1, verificationStatus: 'archived_draft', content: 'Saved historical content', metadata: {}, restorable: false }),
+    deleteKnowledgeDraftVersion: async () => { calls++; throw new Error('Synthetic stale revision or transaction failure'); },
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  button(tree, 'View version 1').onPress(); await settle(); tree = view.render();
+  nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.onChangeText('Unsaved after viewing'); tree = view.render();
+  button(tree, 'Delete version 1').onPress(); tree = view.render(); button(tree, 'Confirm permanent version deletion').onPress(); await settle(); tree = view.render();
+  assert.equal(calls, 1); assert.match(text(tree), /Synthetic stale revision/); assert.match(text(tree), /Saved historical content/);
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.value, 'Unsaved after viewing');
+  assert.equal(button(tree, 'Delete version 1').disabled, true);
+  button(tree, 'Refresh Office and sources').onPress(); tree = view.render(); button(tree, 'Cancel switching').onPress(); tree = view.render();
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.value, 'Unsaved after viewing');
+  assert.equal(calls, 1); view.unmount();
+});
+
+test('successful version deletion reports history-refresh failure accurately and keeps local edits', async () => {
+  let reads = 0;
+  const view = await workspace({ modules: { '../services/knowledge': {
+    listKnowledgeManagerSourceVersions: async () => { if (++reads > 1) throw new Error('Synthetic history unavailable'); return [{ id: 'older', version: 1, verificationStatus: 'archived_draft', deletable: true }]; },
+    deleteKnowledgeDraftVersion: async () => ({ sourceId: 'A', versionId: 'older', revision: 2 }),
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.onChangeText('Local retained edit'); tree = view.render();
+  button(tree, 'Delete version 1').onPress(); tree = view.render(); button(tree, 'Confirm permanent version deletion').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Version was deleted, but history could not refresh/);
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.value, 'Local retained edit');
+  assert.equal(button(tree, 'Save new version').disabled, true); view.unmount();
+});
+
+test('Trash draft permanent deletion requires a category, keeps Restore and clears all local source content only on success', async () => {
+  let calls = 0; let fail = true; let erased = false; const wait = deferred();
+  const trash = { ...source('A'), version: 0, isActive: false, deletedAt: '2026-12-02T00:00:00Z', canPermanentlyDeleteDraft: true };
+  const view = await workspace({ modules: { '../services/knowledge': {
+    listKnowledgeTrash: async () => erased ? [] : [trash], getKnowledgeTrash: async () => trash,
+    listKnowledgeManagerSourceVersions: async () => [{ id: 'older', version: 1, verificationStatus: 'draft', deletable: false }],
+    permanentlyDeleteTrashDraft: async (id, revision, reason) => { calls++; assert.deepEqual([id, revision, reason], ['A', 1, 'unauthorized_information']); if (fail) throw new Error('Synthetic draft cleanup failure'); await wait.promise; erased = true; return { sourceId: 'A', state: 'complete' }; },
+  } } });
+  let tree = await ready(view); button(tree, 'Open Trash').onPress(); await settle(); tree = view.render(); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  assert.equal(button(tree, 'Restore from Trash').disabled, false);
+  assert.equal(nodes(tree).some((node) => node.props.label === 'Delete version 1'), false);
+  button(tree, 'Permanently Delete Draft').onPress(); tree = view.render(); assert.match(text(tree), /every saved version/);
+  assert.equal(button(tree, 'Confirm permanent draft deletion').disabled, true);
+  button(tree, 'Cancel draft deletion').onPress(); tree = view.render(); assert.equal(calls, 0);
+  button(tree, 'Permanently Delete Draft').onPress(); tree = view.render(); button(tree, 'unauthorized information').onPress(); tree = view.render();
+  button(tree, 'Confirm permanent draft deletion').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Synthetic draft cleanup failure/); assert.doesNotMatch(text(tree), /Draft permanently deleted with/);
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.value, 'A');
+  button(tree, 'Refresh Office and sources').onPress(); await settle(); tree = view.render(); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  fail = false; button(tree, 'Permanently Delete Draft').onPress(); tree = view.render(); button(tree, 'unauthorized information').onPress(); tree = view.render();
+  const confirm = button(tree, 'Confirm permanent draft deletion').onPress; confirm(); confirm(); assert.equal(calls, 2);
+  wait.resolve(); await settle(); tree = view.render(); assert.match(text(tree), /Draft permanently deleted with all saved versions/);
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Document title').props.value, '');
+  assert.equal(nodes(tree).some((node) => node.props.label === 'Permanently Delete Draft'), false);
+  view.unmount();
+});
+
+test('draft deletion controls remain hidden without explicit backend eligibility', async () => {
+  const view = await workspace();
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  assert.equal(nodes(tree).some((node) => /^Delete version/.test(node.props.label || '')), false);
+  assert.equal(nodes(tree).some((node) => node.props.label === 'Permanently Delete Draft'), false);
   view.unmount();
 });

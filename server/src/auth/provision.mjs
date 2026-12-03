@@ -2,7 +2,7 @@ import { MongoClient } from 'mongodb';
 import dns from 'node:dns';
 import { createInterface } from 'node:readline/promises';
 import { Writable } from 'node:stream';
-import { validateMongoConfig } from '../config.mjs';
+import { LOCAL_ACCEPTANCE_TARGET, validateMongoConfig } from '../config.mjs';
 import { provisionUser } from './service.mjs';
 import { createMongoAuthStore, ensureAuthIndexes } from './store.mjs';
 
@@ -38,10 +38,10 @@ try {
 
 const password = await readPassword();
 
-// Match the backend's optional Atlas DNS configuration.
+// Keep acceptance on literal loopback; normal provisioning retains its optional Atlas DNS override.
 const dnsServer = process.env.MONGODB_DNS_SERVER?.trim();
 
-if (dnsServer) {
+if (process.env.MONGODB_TARGET !== LOCAL_ACCEPTANCE_TARGET.name && dnsServer) {
   dns.setServers([dnsServer]);
 }
 

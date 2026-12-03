@@ -60,6 +60,40 @@ test('all three roles restore only after backend verification and retain mandato
   }
 });
 
+test('forced session verification suspends protected access and applies backend password-change or role updates', async () => {
+  for (const mode of ['initial-password', 'role']) {
+    const f = await setup(); const token = randomBytes(32).toString('base64url');
+    f.storage.set('trail.web-session.v1', JSON.stringify({ token, expiresAt: new Date(Date.now() + 60000).toISOString() }));
+    f.state.request = async () => ({ user: userFor('student') });
+    const auth = await f.reload(); await auth.restoreSession();
+    let release;
+    f.state.request = () => new Promise((resolve) => { release = resolve; });
+    const pending = auth.restoreSession(true);
+    assert.equal(auth.getSession(), null); assert.equal(auth.useSessionRestoration(), 'loading'); assert.equal(f.storage.size, 1);
+    release({ user: userFor(mode === 'role' ? 'knowledge_manager' : 'student', mode === 'initial-password') });
+    await pending;
+    assert.equal(auth.getSession().token, token);
+    assert.equal(auth.getSession().user.role, mode === 'role' ? 'knowledge_manager' : 'student');
+    assert.equal(auth.getSession().user.mustChangePassword, mode === 'initial-password');
+    assert.equal(auth.useSessionRestoration(), 'ready');
+  }
+});
+
+test('failed forced validation retains storage without access and logout defeats delayed forced restoration', async () => {
+  const f = await setup(); const token = randomBytes(32).toString('base64url');
+  f.storage.set('trail.web-session.v1', JSON.stringify({ token, expiresAt: new Date(Date.now() + 60000).toISOString() }));
+  f.state.request = async () => ({ user: userFor('student') });
+  const auth = await f.reload(); await auth.restoreSession();
+  f.state.request = async () => { throw Object.assign(new Error('Synthetic network failure'), { status: 503 }); };
+  await auth.restoreSession(true);
+  assert.equal(auth.getSession(), null); assert.equal(auth.useSessionRestoration(), 'error'); assert.equal(f.storage.size, 1);
+  f.state.request = async () => ({ user: userFor('student') }); await auth.restoreSession();
+  let release;
+  f.state.request = (path) => path === '/api/auth/me' ? new Promise((resolve) => { release = resolve; }) : Promise.resolve({});
+  const pending = auth.restoreSession(true); auth.signOut(); release({ user: userFor('student') }); await pending;
+  assert.equal(auth.getSession(), null); assert.equal(f.storage.size, 0);
+});
+
 test('invalid backend sessions clear credentials while transient errors block access and permit retry', async () => {
   for (const status of [401, 403, 503, undefined]) {
     const f = await setup();

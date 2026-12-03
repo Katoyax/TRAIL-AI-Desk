@@ -36,15 +36,18 @@ export function useSessionRestoration() {
   return useSyncExternalStore(subscribe, () => restorationStatus, () => 'loading' as RestorationStatus);
 }
 
-// Restores this tab once; transient failures retain the credential but grant no access.
-export function restoreSession(): Promise<void> {
+// Restores this tab or explicitly revalidates rejected access; transient errors grant no access.
+export function restoreSession(force = false): Promise<void> {
   if (restoration) return restoration;
-  if (session || restorationStatus === 'ready') return Promise.resolve();
+  if (!force && (session || restorationStatus === 'ready')) return Promise.resolve();
+  const currentCredential = force && session?.token && session.expiresAt && !session.demo
+    ? { token: session.token, expiresAt: session.expiresAt } : null;
+  if (force) session = null;
   restorationStatus = 'loading';
   listeners.forEach((listener) => listener());
   const generation = sessionGeneration;
   restoration = (async () => {
-    const credential = webStorage.read();
+    const credential = currentCredential || webStorage.read();
     if (!credential) { setSession(null); return; }
     try {
       const verified = await verifyStoredSession(credential,

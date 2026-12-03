@@ -10,6 +10,7 @@ import { createEmbedder } from '../src/ai/embeddings.mjs';
 import { createRateLimiter } from '../src/security/rate-limit.mjs';
 import { createMemoryKnowledgeConnection, seedManagerOffice } from './helpers/memory-knowledge.mjs';
 import { extractText } from '../src/ingestion/extract.mjs';
+import { createStudentChatAuth } from './helpers/student-chat-auth.mjs';
 
 // Synthetic test evidence only; these records never seed a running database.
 const fixture = { id: 'test-office', title: 'TEST document request', category: 'Procedures', content: 'TEST ONLY: Document requests require the approved request form.',
@@ -17,25 +18,29 @@ const fixture = { id: 'test-office', title: 'TEST document request', category: '
   keywords: ['document', 'request', 'requirements', 'form'], dataStatus: 'verified', verificationStatus: 'verified', isActive: true,
   metadata: { verifiedAt: '2026-10-04T01:00:00Z', verifiedBy: 'test-reviewer' }, lastChecked: '2026-10-04T01:00:00Z' };
 const servers = [];
+const authorizations = new Map();
 const silent = { info() {}, warn() {}, error() {} };
 async function api(records = [fixture], options = {}) {
+  const student = await createStudentChatAuth();
   const knowledgeStore = {
     databaseStatus: 'connected',
     list: async () => records,
     searchChunks: async (question) => ({ records: rankKnowledge(question, records).map(({ record, score }) => ({ ...record, score })), mode: 'lexical' }),
     freshnessSummary: async () => options.summary || { sourcesChecked: [] },
   };
-  const server = createApiServer({ knowledgeStore, aiConfig: {}, logger: silent, now: () => new Date('2026-10-04T04:00:00Z'), ...options });
+  const server = createApiServer({ knowledgeStore, aiConfig: {}, logger: silent, now: () => new Date('2026-10-04T04:00:00Z'), ...options, authService: { ...student.authService, ...options.authService } });
   server.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   servers.push(server);
-  return `http://127.0.0.1:${server.address().port}`;
+  const base = `http://127.0.0.1:${server.address().port}`;
+  authorizations.set(base, student.authorization);
+  return base;
 }
 async function ask(base, question, conversation = []) {
-  const response = await fetch(`${base}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, conversation }) });
+  const response = await fetch(`${base}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: authorizations.get(base) }, body: JSON.stringify({ question, conversation }) });
   return { status: response.status, body: await response.json() };
 }
-afterEach(async () => { await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve)))); });
+afterEach(async () => { await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve)))); authorizations.clear(); });
 
 test('verified questions cite reviewed retrieved evidence and extract without AI credentials', async () => {
   const { body } = await ask(await api(), 'What form is required for document requests?');
@@ -173,8 +178,7 @@ test('manager draft submission stays private while existing published documents 
   assert.equal((await (await fetch(`${base}/api/knowledge`)).json()).items.length, 1);
   assert.equal((await fetch(`${base}/api/documents/${id}`)).status, 404);
   const submitted = await post(`/api/knowledge-manager/sources/${id}/submit`, { expectedRevision: added.body.source.revision });
-  assert.equal(submitted.status, 200);
-  assert.equal(submitted.body.source.draftStatus, 'pending_review');
+  assert.equal(submitted.status, 410);
   assert.equal((await (await fetch(`${base}/api/knowledge`)).json()).items.length, 1);
   assert.equal((await fetch(`${base}/api/documents/${id}`)).status, 404);
   const download = await fetch(`${base}/api/documents/${published.id}`);

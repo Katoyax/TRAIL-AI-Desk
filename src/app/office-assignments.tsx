@@ -8,15 +8,16 @@ import { Typography } from '../constants/typography';
 import { getSession, signOut, useSession } from '../services/auth';
 import { listKnowledgeManagers, type KnowledgeManagerAccount } from '../services/staff';
 import { listOffices, type Office } from '../services/offices';
-import { assignOffice, endAssignment, listAssignments, type OfficeAssignment } from '../services/assignments';
+import { assignOffice, endAssignment, listAssignments, listOfficeOccupancy, type OfficeAssignment } from '../services/assignments';
 
 // Coordinates Admin assignment selection, confirmation and retained history.
 export default function OfficeAssignmentsScreen() {
   const session = useSession();
   const token = session?.token;
   const mounted = useRef(false);
+  const submitting = useRef(false);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const [catalog, setCatalog] = useState<{ managers: KnowledgeManagerAccount[]; offices: Office[] } | null>(null);
+  const [catalog, setCatalog] = useState<{ managers: KnowledgeManagerAccount[]; offices: Office[]; occupancy: { officeId: string; occupied: boolean }[] } | null>(null);
   const [managerId, setManagerId] = useState('');
   const [officeId, setOfficeId] = useState('');
   const [history, setHistory] = useState<{ userId: string; items: OfficeAssignment[] } | null>(null);
@@ -28,7 +29,11 @@ export default function OfficeAssignmentsScreen() {
   useEffect(() => {
     const controller = new AbortController();
     void Promise.all([listKnowledgeManagers(controller.signal), listOffices('', controller.signal)])
-      .then(([managers, offices]) => { if (!controller.signal.aborted) setCatalog({ managers, offices }); })
+      .then(async ([managers, offices]) => {
+        const occupancy = await listOfficeOccupancy(offices.map((office) => office.id), controller.signal);
+        if (!offices.every((office) => occupancy.some((item) => item.officeId === office.id && typeof item.occupied === 'boolean'))) throw new Error('Office occupancy is unavailable.');
+        if (!controller.signal.aborted) setCatalog({ managers, offices, occupancy });
+      })
       .catch(() => { if (!controller.signal.aborted) setError('Manager or Office lists could not be loaded.'); });
     return () => controller.abort();
   }, [token, refresh]);
@@ -43,28 +48,31 @@ export default function OfficeAssignmentsScreen() {
   if (!session || session.demo || session.user.role !== 'admin') return null;
   const items = history?.userId === managerId ? history.items : null;
   const current = items?.find((item) => item.status === 'active');
-  const eligibleOffices = catalog?.offices.filter((item) => item.active && item.id !== current?.officeId) ?? [];
+  const availableOffices = catalog?.offices.filter((item) => item.active && item.id !== current?.officeId) ?? [];
+  const occupied = (id: string) => catalog?.occupancy.find((item) => item.officeId === id)?.occupied !== false;
+  const eligibleOffices = availableOffices.filter((item) => !occupied(item.id));
   const canAssign = Boolean(items && managerId && catalog?.managers.find((item) => item.id === managerId)?.active && eligibleOffices.some((item) => item.id === officeId));
   const manager = catalog?.managers.find((item) => item.id === managerId);
   const officeName = (id: string) => catalog?.offices.find((office) => office.id === id)?.name || id;
   // Performs one confirmed operation and ignores results after leaving the session.
   const submit = async () => {
-    if (busy || !confirm) return;
+    if (submitting.current || busy || !confirm) return;
     if (confirm === 'assign' && !canAssign) {
       setConfirm(null); setOfficeId('');
       setError(officeId === current?.officeId ? 'This Manager is already assigned to that Office.' : 'Choose a different active Office after refreshing the Manager assignment.');
       return;
     }
+    submitting.current = true;
     setBusy(true); setError(''); setMessage('');
     const operation = confirm;
     try {
       if (operation === 'end' && current) await endAssignment(current.id);
       else if (operation === 'assign') await assignOffice(managerId, officeId);
       if (!mounted.current || getSession()?.token !== token) return;
-      setHistory(null); setOfficeId(''); setConfirm(null); setRefresh((value) => value + 1); setMessage('Assignment updated.');
+      setCatalog(null); setHistory(null); setOfficeId(''); setConfirm(null); setRefresh((value) => value + 1); setMessage('Assignment updated.');
     } catch (cause) {
       if (mounted.current && getSession()?.token === token) setError((cause instanceof Error ? cause.message : 'Assignment could not be updated.') + ' Refresh before submitting again.');
-    } finally { if (mounted.current && getSession()?.token === token) setBusy(false); }
+    } finally { submitting.current = false; if (mounted.current && getSession()?.token === token) setBusy(false); }
   };
   return <View style={styles.screen}>
     <View style={styles.rail}>
@@ -76,10 +84,10 @@ export default function OfficeAssignmentsScreen() {
     </View>
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.title}>Office Assignments</Text>
-      <Text style={styles.body}>Assign one active Office per Manager. Reassignment retains the previous relationship in history.</Text>
+      <Text style={styles.body}>One active KB Manager per University Office, and one active Office per Manager. End the occupied Office assignment before assigning its successor. Reassignment retains history.</Text>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       {message ? <Text accessibilityLiveRegion="polite" style={styles.body}>{message}</Text> : null}
-      <ActionButton label="Refresh / Retry" disabled={busy} onPress={() => { setError(''); setHistory(null); setRefresh((value) => value + 1); }} variant="secondary" />
+      <ActionButton label="Refresh / Retry" disabled={busy} onPress={() => { setError(''); setCatalog(null); setHistory(null); setOfficeId(''); setConfirm(null); setRefresh((value) => value + 1); }} variant="secondary" />
       {!catalog ? <ActivityIndicator accessibilityLabel="Loading Managers and Offices" /> : <>
         <View style={styles.card}><Text style={styles.heading}>1. Select a Manager</Text>
           {!catalog.managers.length ? <Text>No KB Managers are available.</Text> : null}
@@ -92,8 +100,8 @@ export default function OfficeAssignmentsScreen() {
           <Text style={styles.heading}>2. Select an active Office</Text>
           {current ? <Text style={styles.caption}>Already assigned to {officeName(current.officeId)}. Select a different active Office to reassign.</Text> : null}
           {items && !eligibleOffices.length ? <Text>{current ? 'No other active Offices are available in the returned list.' : 'No active Offices are available in the returned list.'}</Text> : null}
-          {items ? eligibleOffices.map((item) => <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: item.id === officeId }} disabled={busy} style={styles.choice} onPress={() => { setOfficeId(item.id); setConfirm(null); }}>
-            <Text style={styles.body}>{item.id === officeId ? '✓ ' : ''}{item.name}</Text>
+          {items ? availableOffices.map((item) => <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: item.id === officeId, disabled: busy || occupied(item.id) }} disabled={busy || occupied(item.id)} style={styles.choice} onPress={() => { if (!occupied(item.id)) { setOfficeId(item.id); setConfirm(null); } }}>
+            <Text style={styles.body}>{item.id === officeId ? '✓ ' : ''}{item.name}{occupied(item.id) ? ' · Occupied — end its current assignment first' : ' · Available'}</Text>
           </Pressable>) : null}
           <View style={styles.actions}>
             <ActionButton label={current ? 'Reassign Office' : 'Assign Office'} disabled={busy || !canAssign} onPress={() => setConfirm('assign')} variant="secondary" />

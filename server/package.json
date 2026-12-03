@@ -6,6 +6,9 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.mjs",
     "dev": "node --watch --env-file-if-exists=.env src/server.mjs",
+    "start:acceptance": "node src/acceptance.mjs start",
+    "provision:acceptance": "node src/acceptance.mjs provision",
+    "test:acceptance": "node acceptance/cli.mjs",
     "test": "node test/run.mjs",
     "provision": "node --env-file-if-exists=.env src/auth/provision.mjs"
   },

@@ -1,5 +1,61 @@
 # TRAIL AI Desk — Interface Design and User Experience Guide
 
+## P01B-PUBLIC-DOCUMENT-ELIGIBILITY-01 (2026-12-03)
+
+Existing SourceCard/citation download links and their ordinary browser opening are preserved; no frontend controls, typography, layouts or authentication flow changed. The backend now resolves such links only to an eligible exact public saved file. An unavailable, stale, withdrawn, private, trashed or removed document returns a content-free 404 instead of private file bytes; storage outages use the existing sanitized 503 convention. A new private draft cannot replace a still-valid earlier published attachment, and no bearer header is needed to open an eligible public link.
+
+The endpoint retains no-store and safe attachment headers. Previously downloaded or cached files cannot be withdrawn from a client. Isolated HTTP and existing frontend source-link tests are evidence of contracts/handlers only; Chrome download behavior, mobile link opening, cache behavior, keyboard and screen-reader rendering remain NOT TESTED in this checkpoint. Manual acceptance is recorded in TESTING.md.
+
+## P01B-STUDENT-CHAT-AUTH-01 (2026-12-03)
+
+The existing Student Dashboard and AI Desk share StudentDesk and retain their chat, message, citation and navigation design. Real chat waits for existing session restoration before sending the current bearer credential. A rejected/expired session returns through the existing sign-out/protected navigation flow. A backend 403 rechecks `/api/auth/me` with the existing neutral verification indicator; backend-confirmed role or mandatory password change then determines access. A temporary verification outage shows the existing blocked-access error/retry screen rather than protected content. Ordinary chat outages retain the current session and existing retry UI; requests are not silently repeated.
+
+Late chat answers and errors are discarded if the asking session has been signed out or replaced. Explicit demo mode remains labeled, offline and separate from authenticated backend chat; absent API configuration alone no longer substitutes demo knowledge for a real session. No layout, typography, public citation link, Staff Login, recovery or Office workflow redesign was made. Source-level service/handler tests are automated evidence only: rendered Chrome, mobile, keyboard and screen-reader acceptance remain NOT TESTED.
+
+## P01B-READINESS-HARDENING-01 (2026-12-03)
+
+The Knowledge Source Management dirty-state instruction now says Save a version before publishing. Trash and historical restoration confirmations describe private saving/publication without implying a new review submission or separate approval action. Existing pending_review notices intentionally retain historical wording explaining previously submitted records and their explicit Publish/Return to draft choices. Controls, layout, status values and publication behavior are unchanged. A frontend handler regression checks the direct-publication wording and absence of the retired instruction.
+
+Backend persistence failures now surface through existing error/retry UI as503 outside explicit development demo mode. This checkpoint does not change Student session guards or chat bearer transport; the proposed access change is documented in API.md. Rendered browser/mobile/keyboard/screen-reader acceptance remains NOT TESTED.
+
+## P01B-KNOWLEDGE-DRAFT-AND-VERSION-DELETION-01 (2026-12-02)
+
+Knowledge Source Management retains its panels, typography and existing workflows. Version History shows Delete version N only when the backend marks that saved version deletable. Current, indexed, submitted/published, uncertain and Trash versions have no deletion control. The inline irreversible confirmation names source/revision/version and explains that viewing/restoring that snapshot will no longer be possible. Cancel preserves state. Dirty local edits are explicitly retained; deletion never invokes Save. Success advances the known saved source revision, refreshes history and removes a deleted historical viewer while leaving the editor/baseline and unrelated viewer unchanged.
+
+Trash retains Restore from Trash and read-only version inspection, adding Permanently Delete Draft only with backend eligibility. A separate inline confirmation explains that every saved version is erased and cannot be recovered from Trash, requires an existing fixed reason category and provides Cancel. Shared ActionButton, FormField, StatusBadge, AppText and responsive panels are reused; no Alert.alert dependency or new UI package. Successful deletion clears the selected source/editor/history and refreshes Trash. Failures preserve local edits and require refresh rather than silent save/discard or automatic retries. Lost Office authorization still follows the existing access-clearing guard.
+
+Synchronous busy guards prevent duplicate clicks. Source/revision-bound confirmations and session/Office/request-generation checks prevent stale responses from replacing another selection. If deletion commits but history refresh fails, success is reported accurately together with a refresh error and further mutations are blocked. Source-level handler tests pass; rendered Chrome/mobile, keyboard focus and screen-reader acceptance are NOT TESTED.
+
+## P01B-OFFICE-KNOWLEDGE-PERMANENT-REMOVAL-01 (2026-12-02)
+
+Knowledge Source Management adds Permanently Delete Knowledge only for compatible published/unpublished Office sources, distinct from Unpublish Knowledge, Create Private Revision and Move to Trash. Shared ActionButton, FormField, StatusBadge and AppText provide inline irreversible warning, exact source/revision/generation, required reason categories, Cancel, explicit final confirmation and busy/duplicate protection. No Alert.alert dependency. The warning identifies that retained content/versions/chunks cannot be recovered through normal UI and external copies are outside this action.
+
+Unsaved edits disable deletion and explain Save first or use the existing Refresh Save/Discard/Cancel decision. Cancel preserves edits; no implicit discard occurs. Errors require refresh, never blind retry. Pending cleanup appears as a content-free read-only source with a Cleanup pending badge and Retry permanent cleanup; its recorded reason is immutable. Completion clears selection, editor/history state and the removed catalog entry, then refreshes. Other source/version/Trash/publication controls and responsive layout remain unchanged. Rendered Chrome/mobile, keyboard focus and screen-reader acceptance are NOT TESTED.
+
+## P01B-OFFICE-KNOWLEDGE-PUBLICATION-01 (2026-12-02)
+
+Knowledge Source Management replaces Submit for Review with Publish Knowledge / Republish saved version and an inline confirmation naming the saved version UUID and source revision. Confirmation explicitly covers content correctness, official reference, authorized Student access and exact-version release. Unsaved edits disable publication; Save/Discard/Cancel navigation protection remains. Published sources expose Create Private Revision; existing pending_review sources expose Publish Knowledge and Return to draft. Incompatible formats/statuses and Trash do not expose publication controls.
+
+Unpublish Knowledge uses an inline required reason and explicit confirmation. Publication state, exact released version/generation and retained action history are displayed separately from draft/history status. Mutation busy guards prevent duplicate clicks; stale/conflicted results require refresh. The Manager dashboard uses Published wording and removes obsolete independent-review navigation/planned-publication claims. Student SourceCard says Published by Office / Published on using actual release metadata, while legacy verification display remains unchanged. No independent verifier or URL-check timestamp is invented. Shared typography, controls, responsive panels and source/version/Trash/dirty-state guards remain. Rendered browser/device acceptance NOT TESTED.
+
+## P01B-OFFICE-KNOWLEDGE-AUTHORITY-01 (2026-12-02)
+
+Office Assignments states one active KB Manager per University Office and one active Office per Manager. The existing catalog displays Occupied (disabled) or Available using the protected occupancy API. Current Office remains excluded from reassignment. Unknown/failed occupancy does not become vacancy. Refresh clears stale selection/confirmation; synchronous request guards prevent double confirmation. A concurrent assignment may still cause an actionable backend conflict.
+
+Knowledge Source Management removes creator-only editing/submission/Trash controls. Eligible drafts in the assigned Office are available to its current Manager, including inherited drafts. When present, original creator ID is shown as provenance without inventing a name. Source/version/Trash history, inline confirmations and unsaved-edit decisions remain. Non-draft states stay read-only. Dark branding/layout and all existing navigation remain; no Publish/Unpublish/Delete controls were added. Rendered acceptance remains pending.
+
+## P01B-KNOWLEDGE-CONTENT-VALIDATION-01 (2026-12-02)
+
+Knowledge Source private draft creation/editing and historical restoration now accept at least 5 characters after existing text normalization/trimming (maximum 750,000 unchanged). Title, issuing office and official supporting reference retain existing validation. Submission separately requires at least 20 characters in the persisted draft version, checked inside the existing Office transaction before any submission write; shorter content returns 400. Frontend save and submit feedback distinguish these thresholds. Version viewing and Trash retention/undelete remain unchanged. No schema, authorization or Student retrieval changes.
+
+## P01B-KNOWLEDGE-DRAFT-TRASH-01 (2026-12-02)
+
+Knowledge Source Management adds Open Trash / View active sources using the existing unsaved navigation decision. Trash has its own empty state, deletion date/actor information and read-only editor/version viewing. Eligible creator-owned private drafts expose Move to Trash; deleted drafts expose Restore from Trash. Shared ActionButton, AppText and existing panels provide inline confirmations, busy guards and errors. Dirty deletion offers Save before Trash, Discard edits and move to Trash, or Cancel. Failed saves/transitions retain edits; successful deletion discards unsaved edits only after confirmation. No Alert.alert dependency or redesign.
+
+## P01B-KNOWLEDGE-VERSION-RESTORE-01 (2026-12-02)
+
+Version history now provides View controls and a separate selectable read-only snapshot below the editor. Shared ActionButton, StatusBadge and AppText styling is retained. The viewer does not replace unsaved form content. An inline Restore as New Version confirmation explains the new private revision. With edits, Save edits first uses the existing save path, Discard edits and restore replaces local edits only on confirmed restore success, and Cancel restoration preserves editing. No Alert dependency. Legacy snapshots without provenance explain why restoration is unavailable. Rendered acceptance remains NOT TESTED.
+
 ## P01B-UI-POLISH-ALL-ROLES-01 (2026-12-01)
 
 The Student experience remains chat-focused, with readable shared body typography for messages and larger citation metadata/links. Existing resource, source-link, profile/settings, concern-preview and logout handlers remain connected. Settings now accurately distinguishes transient chat history from restored sign-in. The legacy protected Explore screen redirects to the Student dashboard instead of showing developer tutorials. Student Login and Staff Login already use the shared branded layout and were retained; hero and monospace exceptions remain.

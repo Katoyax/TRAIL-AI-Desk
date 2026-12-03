@@ -1,5 +1,17 @@
 # TRAIL AI Desk — Requirements Traceability
 
+## P01B-OFFICE-KNOWLEDGE-PERMANENT-REMOVAL-01 (2026-12-02)
+
+The owner-authorized permanent-removal checkpoint adds isolated code/test evidence for FR-003 current Office/role restrictions, FR-031 exclusion of removed information, FR-035 minimal administrative accountability, NFR-004 failure feedback and NFR-007 protected operations. The original FR/NFR wording and IDs remain unchanged. This explicit owner direction permits erasing historical institutional versions/content during confirmed permanent removal; ordinary version/history retention under FR-035 remains for all other workflows. No claim of full SRS compliance, live MongoDB durability, backup erasure or rendered acceptance. Direct Office publication remains governed by the previously recorded owner override, not a new independent-review requirement. 168/168 relevant isolated backend/frontend tests pass; live and rendered acceptance remain outstanding.
+
+## P01B-OFFICE-KNOWLEDGE-PUBLICATION-01 (2026-12-02)
+
+P01B-OFFICE-KNOWLEDGE-PUBLICATION-01 adds implementation/isolated-test evidence for FR-003 Office authorization, FR-031 ineligible-content exclusion, FR-032 provenance and FR-035 version/activity history. Original FR-001-FR-036 wording/IDs are preserved. Owner-approved direct Office publication explicitly changes the original separate-review direction associated with D-003/D-005 and FR-030-FR-034 for this workflow: the Manager explicitly authorizes the exact saved version rather than inventing an independent reviewer. A changed saved version is never released automatically, and pending/Trash/unpublished or failed releases remain excluded. Existing pending_review history is retained and requires explicit transition. This is code/mock evidence, not live MongoDB durability, Atlas indexing, rendered acceptance or full-system SRS conformance.
+
+## P01B-OFFICE-KNOWLEDGE-AUTHORITY-01 (2026-12-02)
+
+Owner-approved Office cardinality and Office-owned knowledge authority implemented under this checkpoint. FR-003 gains scoped assignment-revocation and inherited-access test evidence; FR-035 attribution/version/history preservation remains covered. Original FR-001?FR-036 IDs and baseline wording are unchanged. Future direct publication without a separate self-approval step is owner-directed but not implemented or accepted here; its relationship to historical D-003/D-005 and FR-030?FR-034 must be explicitly reconciled in the next publication contract. Pending-review content remains excluded, with no automatic status conversion. Live index deployment, real transaction concurrency and rendered role journeys remain unverified.
+
 **Project:** TRAIL AI Desk — USTP Cagayan de Oro Campus  
 **Document status:** Living traceability baseline — recovered from the P00-E4 backup and modernized through an owner-authorized documentation batch  
 **Requirements baseline:** Original Software Requirements Specification, October 2026  

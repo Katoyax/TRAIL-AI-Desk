@@ -8,6 +8,10 @@ import {
   validateMongoConfig,
 } from '../src/config.mjs';
 import { connectMongo } from '../src/db/mongo.mjs';
+import { isolateTestEnvironment } from './helpers/test-environment.mjs';
+
+// Standalone configuration tests must not inherit developer database, provider or seeding settings.
+isolateTestEnvironment();
 
 const approvedUri =
   'mongodb+srv://trail_db:test-password@cluster1.9duxxbp.mongodb.net/';
@@ -59,6 +63,13 @@ test('MongoDB validation preserves explicit demo mode only when live settings ar
     () => validateMongoConfig({ MONGODB_DATABASE: 'trail_db' }),
     /MONGODB_URI is required/,
   );
+});
+
+test('demo knowledge configuration is explicit, Boolean-string validated and forbidden in production', () => {
+  for (const NODE_ENV of ['development', 'test']) assert.doesNotThrow(() => validateConfig({ NODE_ENV, KNOWLEDGE_DEMO_ENABLED: 'true' }));
+  for (const NODE_ENV of ['production', undefined, 'staging']) assert.throws(() => validateConfig({ NODE_ENV, KNOWLEDGE_DEMO_ENABLED: 'true' }), /Demo knowledge/);
+  for (const value of ['yes', true, '']) assert.throws(() => validateConfig({ KNOWLEDGE_DEMO_ENABLED: value }), /KNOWLEDGE_DEMO_ENABLED/);
+  assert.doesNotThrow(() => validateConfig({ NODE_ENV: 'production', KNOWLEDGE_DEMO_ENABLED: 'false' }));
 });
 
 test('MongoDB validation requires the approved explicit database name', () => {
@@ -114,6 +125,7 @@ test('MongoDB connection initialization selects only the validated trail_db targ
   let connected = false;
   const collection = {
     createIndex: async () => 'test-index',
+    aggregate: () => ({ toArray: async () => [] }),
     estimatedDocumentCount: async () => 1,
     insertMany: async () => {
       throw new Error('Demo seeding was not expected.');
@@ -144,6 +156,24 @@ test('MongoDB connection initialization selects only the validated trail_db targ
     assert.equal(connected, true);
     assert.equal(selectedDatabase, 'trail_db');
     assert.equal(connection.database, database);
+  }
+});
+
+test('assignment startup failures retain actionable sanitized diagnostics and close the client', async () => {
+  for (const duplicate of [true, false]) {
+    let closed = false; const messages = [];
+    const database = { collection: (name) => ({
+      createIndex: async () => { if (!duplicate && name === 'officeAssignments') throw new Error('sensitive test failure'); },
+      aggregate: () => ({ toArray: async () => duplicate ? [{ _id: 'private fixture', count: 2 }] : [] }),
+    }) };
+    await assert.rejects(connectMongo({ uri: approvedUri, databaseName: 'trail_db', mongoTarget: 'atlas', logger: { error: (message) => messages.push(message) },
+      clientFactory: () => ({ connect: async () => {}, db: () => database, close: async () => { closed = true; } }),
+    }), { code: duplicate ? 'ASSIGNMENT_INTEGRITY_CONFLICT' : 'ASSIGNMENT_INDEX_SETUP_FAILED' });
+    assert.equal(closed, true);
+    assert.equal(messages.length, 1);
+    assert.match(messages[0], /assignment/i);
+    assert.equal(messages[0].includes('private fixture'), false);
+    assert.equal(messages[0].includes('sensitive test failure'), false);
   }
 });
 

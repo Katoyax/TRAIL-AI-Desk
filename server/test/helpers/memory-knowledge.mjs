@@ -53,6 +53,14 @@ export function createMemoryKnowledgeConnection() {
       async findOne(filter) { checkRead(); return copy(documents.find((document) => matches(document, filter))) || null; },
       async insertOne(document) { checkWrite(); documents.push(copy(document)); return { insertedId: document._id }; },
       async insertMany(items) { checkWrite(); documents.push(...items.map(copy)); return { insertedCount: items.length }; },
+      // Models full audit-tombstone replacement without retaining fields omitted by the allowlist.
+      async replaceOne(filter, replacement) {
+        checkWrite();
+        const index = documents.findIndex((document) => matches(document, filter));
+        if (index < 0) return { matchedCount: 0, modifiedCount: 0 };
+        documents.splice(index, 1, copy(replacement));
+        return { matchedCount: 1, modifiedCount: 1 };
+      },
       async updateOne(filter, patch) {
         checkWrite();
         if (controls.failActivation && name === 'knowledge_sources' && patch.$set?.activeVersion) return { matchedCount: 0, modifiedCount: 0 };
@@ -63,6 +71,13 @@ export function createMemoryKnowledgeConnection() {
         for (const key of Object.keys(patch.$unset || {})) setField(document, key, undefined, true);
         if (controls.loseActivationAcknowledgement && name === 'knowledge_sources' && patch.$set?.activeVersion) throw new Error('Test network disconnected after committed activation');
         return { matchedCount: 1, modifiedCount: 1 };
+      },
+      // Models retained assignment termination in cross-store handoff tests.
+      async updateMany(filter, patch) {
+        checkWrite();
+        const selected = documents.filter((item) => matches(item, filter));
+        for (const document of selected) for (const [key, value] of Object.entries(patch.$set || {})) setField(document, key, value);
+        return { matchedCount: selected.length, modifiedCount: selected.length };
       },
       async deleteMany(filter) { checkWrite(); const selected = documents.filter((document) => !matches(document, filter)); const deletedCount = documents.length - selected.length; documents.splice(0, documents.length, ...selected); return { deletedCount }; },
       async deleteOne(filter) { checkWrite(); const index = documents.findIndex((document) => matches(document, filter)); if (index >= 0) documents.splice(index, 1); return { deletedCount: index >= 0 ? 1 : 0 }; },

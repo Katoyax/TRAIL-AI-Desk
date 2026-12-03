@@ -1,25 +1,37 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer as createHttpServer } from 'node:http';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { isolateTestEnvironment } from './helpers/test-environment.mjs';
+import { createStudentChatAuth } from './helpers/student-chat-auth.mjs';
 import { closeMongo, connectMongo } from '../src/db/mongo.mjs';
 import { createApiServer } from '../src/app.mjs';
 import { toPublicKnowledge, demoKnowledge } from '../src/knowledge.mjs';
 import { rankKnowledge } from '../src/rag/retrieval.mjs';
 
 const servers = [];
+const authorizations = new Map();
 const quietLogger = { info() {}, warn() {}, error() {} };
+const demoConfig = { NODE_ENV: 'test', KNOWLEDGE_DEMO_ENABLED: 'true' };
+
+// Standalone invocation must be as isolated as the full backend runner.
+isolateTestEnvironment();
 
 async function startApi(options = {}) {
-  const server = createApiServer({ logger: quietLogger, aiConfig: {}, ...options });
+  const student = await createStudentChatAuth();
+  const server = createApiServer({ logger: quietLogger, aiConfig: {}, config: demoConfig, authService: student.authService, ...options });
   server.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   servers.push(server);
-  return `http://127.0.0.1:${server.address().port}`;
+  const base = `http://127.0.0.1:${server.address().port}`;
+  authorizations.set(base, student.authorization);
+  return base;
 }
 
 async function chat(base, question, conversation) {
   const response = await fetch(`${base}/api/chat`, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: authorizations.get(base) },
     body: JSON.stringify({ question, ...(conversation ? { conversation } : {}) }),
   });
   return { status: response.status, body: await response.json() };
@@ -27,6 +39,7 @@ async function chat(base, question, conversation) {
 
 afterEach(async () => {
   await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve))));
+  authorizations.clear();
 });
 
 test('A. Registrar question retrieves a demo source and marks it unverified', async () => {
@@ -105,20 +118,44 @@ test('empty, malformed, and structurally invalid questions return useful client 
   assert.match(empty.body.error, /Enter a question/);
   const wrongType = await chat(base, 42);
   assert.equal(wrongType.status, 400);
-  const malformed = await fetch(`${base}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' });
+  const malformed = await fetch(`${base}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: authorizations.get(base) }, body: '{' });
   assert.equal(malformed.status, 400);
-  const nonObject = await fetch(`${base}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: 'null' });
+  const nonObject = await fetch(`${base}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: authorizations.get(base) }, body: 'null' });
   assert.equal(nonObject.status, 400);
 });
 
 test('an explicitly unconfigured MongoDB uses bundled demo records', async () => {
-  const connection = await connectMongo({ uri: undefined, databaseName: undefined, logger: quietLogger });
+  assert.equal(process.env.MONGODB_URI, '');
+  assert.equal(process.env.MONGODB_DATABASE, '');
+  assert.equal(process.env.MONGODB_TARGET, undefined);
+  assert.equal(process.env.KNOWLEDGE_DEMO_ENABLED, 'false');
+  let clientCalls = 0;
+  const connection = await connectMongo({ uri: '', databaseName: '', logger: quietLogger,
+    clientFactory: () => { clientCalls++; throw new Error('Unconfigured tests must not construct a MongoDB client.'); } });
   assert.equal(connection, null);
+  assert.equal(clientCalls, 0);
   const base = await startApi({ connection });
   const health = await (await fetch(`${base}/health`)).json();
   assert.equal(health.database, 'demo-fallback');
   assert.equal((await chat(base, 'Where is the Registrar Office?')).body.sources[0].dataStatus, 'demo_unverified');
   await closeMongo(connection);
+});
+
+test('unconfigured database test ignores inherited MongoDB and provider settings without constructing a client', () => {
+  const env = { NODE_ENV: 'production', MONGODB_URI: 'mongodb://synthetic.invalid:1/never-connect', MONGODB_DATABASE: 'not-approved', MONGODB_TARGET: 'local',
+    MONGODB_SEED_DEMO: 'true', GEMINI_API_KEY: 'synthetic-never-use', KNOWLEDGE_DEMO_ENABLED: 'true' };
+  for (const key of ['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP']) if (process.env[key]) env[key] = process.env[key];
+  const result = spawnSync(process.execPath, ['--test', '--test-name-pattern=^an explicitly unconfigured MongoDB uses bundled demo records$', 'server/test/rag.test.mjs'],
+    { cwd: fileURLToPath(new URL('../..', import.meta.url)), env, encoding: 'utf8', timeout: 15000 });
+  assert.equal(result.status, 0, result.error?.message || result.stderr);
+  assert.match(result.stdout, /unconfigured MongoDB uses bundled demo records/);
+});
+
+test('test environment isolation removes inherited service settings without changing unrelated OS settings', () => {
+  const environment = { MONGODB_URI: 'synthetic', MONGODB_TARGET: 'local', GEMINI_API_KEY: 'synthetic', OPENAI_API_KEY: 'synthetic', RESEND_API_KEY: 'synthetic',
+    SOURCE_REFRESH_ENABLED: 'true', AUTH_SESSION_HOURS: '1', CORS_ORIGINS: 'synthetic', EXPO_PUBLIC_TRAIL_API_URL: 'synthetic', PATH: 'preserved-path' };
+  isolateTestEnvironment(environment);
+  assert.deepEqual(environment, { PATH: 'preserved-path', NODE_ENV: 'test', MONGODB_URI: '', MONGODB_DATABASE: '', MONGODB_SEED_DEMO: 'false', KNOWLEDGE_DEMO_ENABLED: 'false' });
 });
 
 test('a configured MongoDB connection failure does not silently start demo mode', async () => {
@@ -147,7 +184,7 @@ test('a configured MongoDB connection failure does not silently start demo mode'
   assert.equal(messages.some((message) => message.includes('fictional-sensitive-driver-detail')), false);
 });
 
-test('a MongoDB query failure switches an active API to demo fallback', async () => {
+test('explicit development demo opt-in allows a labeled fallback after MongoDB query failure', async () => {
   const connection = {
     database: { collection: () => ({ find: () => ({ limit: () => ({ toArray: async () => { throw new Error('database disconnected'); } }) }) }) },
     client: { close: async () => {} },
@@ -158,6 +195,25 @@ test('a MongoDB query failure switches an active API to demo fallback', async ()
   const knowledge = await (await fetch(`${base}/api/knowledge`)).json();
   assert.equal(knowledge.database, 'demo-fallback');
   assert.ok(knowledge.items.some((item) => item.dataStatus === 'demo_unverified'));
+});
+
+test('production knowledge and chat API failures return sanitized 503 responses without invoking AI', async () => {
+  for (const KNOWLEDGE_DEMO_ENABLED of [undefined, 'true']) {
+    let generations = 0;
+    const connection = { database: { collection: () => ({
+      find: () => { throw new Error('Synthetic private connection detail'); },
+      findOne: async () => { throw new Error('Synthetic private connection detail'); },
+    }) } };
+    const base = await startApi({ connection, config: { NODE_ENV: 'production', KNOWLEDGE_DEMO_ENABLED }, answerGenerator: async () => { generations++; return 'Must not run'; } });
+    for (const path of ['/api/knowledge', '/api/offices', '/api/calendar', '/api/documents/missing']) {
+      const response = await fetch(base + path); assert.equal(response.status, 503);
+      const body = await response.json(); assert.deepEqual(Object.keys(body), ['error']);
+      assert.doesNotMatch(JSON.stringify(body), /demo_unverified|Synthetic private connection detail/);
+    }
+    const result = await chat(base, 'Where is the Registrar Office?');
+    assert.equal(result.status, 503); assert.deepEqual(Object.keys(result.body), ['error']); assert.equal(generations, 0);
+    assert.equal((await (await fetch(base + '/health')).json()).database, 'unavailable');
+  }
 });
 
 test('AI API failure returns 503 instead of leaving a request pending', async () => {

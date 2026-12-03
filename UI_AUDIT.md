@@ -1,5 +1,25 @@
 # TRAIL AI Desk — Frontend UI/UX Audit
 
+## P01B-OFFICE-KNOWLEDGE-PERMANENT-REMOVAL-01 (2026-12-02)
+
+Added Office-scoped permanent-removal controls without broad redesign. Inline category/irreversible confirmation, disabled dirty state, existing Save/Discard/Cancel refresh protection, duplicate guards, clear incomplete-cleanup feedback and content-free pending recovery are covered by actual screen-handler tests. Completed removal clears source/editor/history state and refreshes the authorized list. No new Admin, Student, Office or publication permissions were exposed. Shared controls/typography and existing responsive panels are reused. Source/handler evidence only: rendered desktop/mobile, keyboard focus and screen-reader acceptance remain NOT TESTED; this does not upgrade system-wide UI acceptance.
+
+## P01B-OFFICE-KNOWLEDGE-PUBLICATION-01 (2026-12-02)
+
+Direct publication follow-up: saved-version confirmation, legacy pending-review correction, published version/generation display, required-reason unpublication, explicit private revision/republish and retained lifecycle history are connected to implemented Manager endpoints. Old Submit for Review controls and independent-review dashboard navigation were replaced. Unsaved navigation/version restoration/Trash remain covered by isolated handler tests. Student citations now distinguish Office publication provenance from legacy verification. Actual Chrome/mobile/keyboard/screen-reader operation is NOT TESTED; this does not upgrade whole-system rendered acceptance.
+
+## P01B-OFFICE-KNOWLEDGE-AUTHORITY-01 (2026-12-02)
+
+Office authority follow-up replaces the former creator-only coordination notice with actual original creator provenance. Current Office Managers can use inherited eligible drafts, versions and Trash. Admin assignment choices use real per-Office occupancy, disabling occupied destinations and failing closed when occupancy is unavailable. Existing dirty-state and request-race protections remain. Rendered Chrome/mobile/keyboard/screen-reader acceptance for these changes is NOT TESTED; no system acceptance upgrade is claimed.
+
+## P01B-KNOWLEDGE-DRAFT-TRASH-01 (2026-12-02)
+
+Added Office-scoped draft Trash with explicit inline confirmations and retained read-only history. Unsaved source/catalog transitions retain existing Save/Discard/Cancel behavior; dirty trashing also supports save-first and confirmed discard. Actual handler tests cover cancellation, failed operations, duplicate clicks, read-only inspection and latest-revision save-first behavior. Rendered accessibility and responsive acceptance remain pending; this does not upgrade system-wide acceptance.
+
+## P01B-KNOWLEDGE-VERSION-RESTORE-01 (2026-12-02)
+
+Version history display-only limitation addressed with read-only View actions and explicit restore confirmation. Existing source switching and unsaved-edit safeguards remain. Isolated handler tests cover local-edit preservation, Cancel, failed restore, save-first revision use and duplicate-click protection. Rendered keyboard/mobile/browser testing remains pending; no global acceptance status upgrade.
+
 Checkpoint: **P01B-UI-AUDIT-01**  
 Inspection date: **2026-11-30 (Asia/Manila)**  
 Original audit status: **Static code audit; recommendations only.** Subsequent authorized fixes are recorded below; the original evidence remains historical.

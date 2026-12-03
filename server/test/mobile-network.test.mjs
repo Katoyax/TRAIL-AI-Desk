@@ -6,7 +6,7 @@ import { requestChat } from '../../src/services/chat-api.mjs';
 
 test('mobile API request rejects on network failure so the screen can render its retry state', async () => {
   await assert.rejects(
-    requestChat('http://127.0.0.1:1', 'Where is the Registrar?', []),
+    requestChat('http://127.0.0.1:1', 'Where is the Registrar?', [], fetch, 'synthetic-test-credential'),
     (error) => error instanceof TypeError || error.name === 'AbortError',
   );
 });

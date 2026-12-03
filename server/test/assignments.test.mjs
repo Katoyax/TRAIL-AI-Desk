@@ -23,6 +23,12 @@ function fixture() {
     data[name] ||= [];
     return {
       createIndex: async (keys, options) => indexes.push({ name, keys, options }),
+      aggregate(pipeline) {
+        const field = pipeline[1].$group._id.slice(1);
+        const counts = new Map();
+        for (const row of data[name].filter((item) => item.status === 'active')) counts.set(row[field], (counts.get(row[field]) || 0) + 1);
+        return { toArray: async () => [...counts].filter(([, count]) => count > 1).slice(0, 1).map(([id, count]) => ({ _id: id, count })) };
+      },
       async findOne(filter, options = {}) { return safe(data[name].find((record) => matches(record, filter)), options.projection); },
       find(filter, options = {}) {
         let rows = data[name].filter((record) => matches(record, filter));
@@ -48,7 +54,7 @@ function fixture() {
       async insertOne(record, options) {
         assert.ok(options.session);
         if (failInsert) throw new Error('synthetic transaction failure');
-        if (data[name].some((item) => item.userId === record.userId && item.status === 'active')) throw Object.assign(new Error('synthetic conflict'), { code: 11000 });
+        if (data[name].some((item) => (item.userId === record.userId || item.officeId === record.officeId) && item.status === 'active')) throw Object.assign(new Error('synthetic conflict'), { code: 11000 });
         data[name].push(structuredClone(record));
       },
     };
@@ -71,11 +77,12 @@ function fixture() {
 
 test('assignment indexes enforce one active Manager and support roster/history', async () => {
   const f = fixture(); await ensureAssignmentIndexes(f.connection.database);
-  assert.equal(f.indexes.length, 4);
+  assert.equal(f.indexes.length, 5);
+  assert.deepEqual(f.indexes[2], { name: 'officeAssignments', keys: { officeId: 1 }, options: { unique: true, partialFilterExpression: { status: 'active' } } });
   assert.deepEqual(f.indexes[1].options, { unique: true, partialFilterExpression: { status: 'active' } });
 });
 
-test('assignment and reassignment retain history, are idempotent, and allow shared Offices', async () => {
+test('assignment and reassignment retain history, are idempotent, and reject occupied Offices', async () => {
   const f = fixture(); const store = createAssignmentStore(f.connection);
   const first = await store.assign({ userId: f.manager.id, officeId: f.office.id }, f.actor);
   assert.equal(first.assignedBy, f.actor.id);
@@ -86,8 +93,8 @@ test('assignment and reassignment retain history, are idempotent, and allow shar
   assert.equal(f.data().officeAssignments[0].endReason, 'reassigned');
   assert.equal((await store.list(f.manager.id)).length, 2);
   const manager = { id: randomUUID(), role: 'knowledge_manager', active: true }; f.data().users.push(manager);
-  await store.assign({ userId: manager.id, officeId: office.id }, f.actor);
-  assert.equal(f.data().officeAssignments.filter((item) => item.status === 'active').length, 2);
+  await assert.rejects(store.assign({ userId: manager.id, officeId: office.id }, f.actor), { status: 409 });
+  assert.equal(f.data().officeAssignments.filter((item) => item.status === 'active').length, 1);
   const active = (await store.list(f.manager.id))[0];
   await store.end(active.id, f.actor); await store.end(active.id, f.actor);
   assert.equal((await store.list(f.manager.id))[1].endedBy, f.actor.id);
@@ -131,7 +138,8 @@ test('Office deactivation handles zero, one and multiple Managers without changi
     for (let index = 0; index < count; index++) {
       const manager = index === 0 ? f.manager : { id: randomUUID(), role: 'knowledge_manager', active: true, credentialVersion: 1 };
       if (index > 0) f.data().users.push(manager);
-      await assignments.assign({ userId: manager.id, officeId: f.office.id }, f.actor);
+      if (index === 0) await assignments.assign({ userId: manager.id, officeId: f.office.id }, f.actor);
+      else f.data().officeAssignments.push({ id: randomUUID(), userId: manager.id, officeId: f.office.id, assignedBy: f.actor.id, assignedAt: new Date(), status: 'active' }); // Legacy conflict fixture; new assignment API forbids this.
     }
     const usersBefore = structuredClone(f.data().users);
     const ids = f.data().officeAssignments.map((item) => item.id);
@@ -233,5 +241,41 @@ test('assignment HTTP mutations retain the existing Admin authorization boundary
     }
     assert.equal((await call('', 'POST', { userId: f.manager.id, officeId: f.office.id }, 'synthetic-admin')).status, 201);
     assert.equal((await call('', 'GET', null, 'synthetic-admin')).status, 200);
+    const occupancy = await (await call('/occupancy?officeIds=' + f.office.id, 'GET', null, 'synthetic-admin')).json();
+    assert.deepEqual(occupancy.items, [{ officeId: f.office.id, occupied: true }]);
+    assert.equal((await call('/occupancy?officeIds=invalid', 'GET', null, 'synthetic-admin')).status, 400);
+    assert.equal((await call('/occupancy?officeIds=' + f.office.id, 'GET', null, 'synthetic-manager')).status, 403);
   } finally { await new Promise((resolve) => server.close(resolve)); }
+});
+
+test('legacy duplicate active assignments stop index setup without altering records', async () => {
+  for (const field of ['officeId', 'userId']) {
+    const f = fixture();
+    const one = { id: randomUUID(), userId: f.manager.id, officeId: f.office.id, status: 'active' };
+    f.data().officeAssignments.push(one, { ...one, id: randomUUID(), [field === 'officeId' ? 'userId' : 'officeId']: randomUUID() });
+    const before = structuredClone(f.data());
+    await assert.rejects(ensureAssignmentIndexes(f.connection.database), { code: 'ASSIGNMENT_INTEGRITY_CONFLICT' });
+    assert.deepEqual(f.data(), before);
+    assert.equal(f.indexes.length, 0);
+  }
+  const database = { collection: () => ({ aggregate: () => ({ toArray: async () => [] }), createIndex: async () => { throw new Error('synthetic sensitive storage error'); } }) };
+  await assert.rejects(ensureAssignmentIndexes(database), (error) => error.code === 'ASSIGNMENT_INDEX_SETUP_FAILED' && !error.message.includes('sensitive'));
+});
+
+test('competing Managers cannot claim one Office and a rejected reassignment preserves the old assignment', async () => {
+  const f = fixture(); const store = createAssignmentStore(f.connection);
+  const other = { id: randomUUID(), role: 'knowledge_manager', active: true }; f.data().users.push(other);
+  const results = await Promise.allSettled([f.manager, other].map((manager) => store.assign({ userId: manager.id, officeId: f.office.id }, f.actor)));
+  assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
+  assert.equal(f.data().officeAssignments.filter((item) => item.status === 'active').length, 1);
+  const loser = f.data().officeAssignments[0].userId === other.id ? f.manager : other;
+  const secondOffice = { id: randomUUID(), active: true }; f.data().offices.push(secondOffice);
+  const retained = await store.assign({ userId: loser.id, officeId: secondOffice.id }, f.actor);
+  await assert.rejects(store.assign({ userId: loser.id, officeId: f.office.id }, f.actor), { status: 409 });
+  assert.equal((await store.list(loser.id))[0].id, retained.id);
+  assert.equal((await store.list(loser.id))[0].status, 'active');
+  await store.end(f.data().officeAssignments.find((item) => item.officeId === f.office.id).id, f.actor);
+  await store.assign({ userId: loser.id, officeId: f.office.id }, f.actor);
+  assert.equal(f.data().officeAssignments.filter((item) => item.status === 'active' && item.officeId === f.office.id).length, 1);
+  assert.equal(f.data().officeAssignments.find((item) => item.id === retained.id).status, 'inactive');
 });

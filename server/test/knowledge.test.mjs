@@ -132,7 +132,7 @@ test('Knowledge Manager draft validation and ownership reject unsafe source muta
   await assert.rejects(fixture.store.updateManagerDraft(draft.id, {
     sourceType: 'office_verified_information', title: 'Forged edit', issuingOffice: 'Test Office',
     supportingReferenceUrl: fixtureUrl, content: initialText, expectedRevision: draft.revision,
-  }, { actor: { id: 'another-manager' } }), { status: 403 });
+  }, { actor: null }), { status: 403 });
 });
 
 test('verified lexical retrieval rejects an unknown office matched only by generic directory words', async () => {
@@ -247,14 +247,45 @@ test('Atlas candidates are gated by activeVersion and verification after vector 
   assert.equal(result.mode, 'hybrid-atlas'); assert.ok(result.records.every((item) => item.version === 2));
 });
 
-test('MongoDB read failures visibly fall back to demo; writes never pretend to persist', async () => {
-  const fixture = setup(); fixture.connection.controls.failReads = true;
+test('explicit demo read failures visibly fall back; writes never pretend to persist', async () => {
+  const fixture = setup({ config: { NODE_ENV: 'test', KNOWLEDGE_DEMO_ENABLED: 'true' } }); fixture.connection.controls.failReads = true;
   const result = await fixture.store.searchChunks('certificate');
   assert.equal(result.mode, 'demo'); assert.equal(result.records[0].dataStatus, 'demo_unverified');
   const missing = createKnowledgeStore(null, { logger: quiet });
   await assert.rejects(missing.createSource({ sourceType: 'office_verified_information', title: 'TEST', content: initialText }, { actor }), { status: 503 });
   fixture.connection.controls.failReads = false; fixture.connection.controls.failWrites = true;
   await assert.rejects(fixture.store.createSource({ sourceType: 'office_verified_information', title: 'TEST', content: initialText }, { actor }), { status: 503 });
+});
+
+test('production and default development database failures reject every public read without demo fallback', async () => {
+  for (const config of [{ NODE_ENV: 'production' }, { NODE_ENV: 'production', KNOWLEDGE_DEMO_ENABLED: 'true' }, { NODE_ENV: 'development' }, { NODE_ENV: 'test', KNOWLEDGE_DEMO_ENABLED: 'false' }, {}]) {
+    const fixture = setup({ config }); fixture.connection.controls.failReads = true;
+    for (const read of [() => fixture.store.list(), () => fixture.store.searchDocuments(), () => fixture.store.searchChunks('certificate'), () => fixture.store.getDocumentFile('missing')]) {
+      await assert.rejects(read(), { status: 503 });
+    }
+    assert.equal(fixture.store.databaseStatus, 'unavailable');
+  }
+});
+
+test('missing knowledge persistence requires explicit development demo opt-in even when the store is constructed directly', async () => {
+  for (const config of [{}, { NODE_ENV: 'production', KNOWLEDGE_DEMO_ENABLED: 'true' }, { NODE_ENV: 'development' }]) {
+    const store = createKnowledgeStore(null, { logger: quiet, config });
+    await assert.rejects(store.list(), { status: 503 });
+    assert.equal(store.databaseStatus, 'unavailable');
+  }
+  const store = createKnowledgeStore(null, { logger: quiet, config: { NODE_ENV: 'development', KNOWLEDGE_DEMO_ENABLED: 'true' } });
+  assert.equal(store.databaseStatus, 'demo-fallback');
+  assert.ok((await store.list()).every((item) => item.dataStatus === 'demo_unverified'));
+});
+
+test('a recovered production database resumes real reads instead of retaining a synthetic replacement', async () => {
+  const fixture = setup({ config: { NODE_ENV: 'production' } }); const source = await official(fixture);
+  fixture.connection.controls.failReads = true;
+  await assert.rejects(fixture.store.list(), { status: 503 });
+  fixture.connection.controls.failReads = false;
+  const records = await fixture.store.list();
+  assert.deepEqual(records.map((record) => record.id), [source.id]);
+  assert.equal(records[0].dataStatus, 'verified'); assert.equal(fixture.store.databaseStatus, 'connected');
 });
 
 test('metadata edits cannot set verification or forged source-check fields', async () => {

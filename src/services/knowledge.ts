@@ -3,9 +3,12 @@ import { getSession, signOut } from './auth';
 import type { ChatSource } from './chat';
 
 export type SourceType = 'official_webpage' | 'official_pdf' | 'uploaded_document' | 'office_verified_information';
+export type PermanentRemovalReason = 'invalid_information' | 'unauthorized_information' | 'officially_withdrawn';
 export type KnowledgeSource = ChatSource & { id: string; content?: string; sourceType?: SourceType; contentHash?: string; lastCheckError?: string; lastAttemptedAt?: string; refreshStatus?: string };
 export type ManagerKnowledgeSource = {
   officeId: string | null;
+  deletedAt?: string | null;
+  deletedBy?: string | null;
   id: string;
   sourceId: string;
   title: string;
@@ -26,6 +29,13 @@ export type ManagerKnowledgeSource = {
   createdBy: string;
   lastUpdated: string;
   submittedAt: string;
+  draftVersion?: string | null;
+  activeVersion?: string | null;
+  publication?: { state: 'published' | 'unpublished'; versionId: string; generation: string; publishedAt?: string; publishedBy?: string; reason?: string } | null;
+  publicationHistory?: { action: string; actorId: string; at: string; versionId: string; generation?: string; reason?: string }[];
+  permanentRemoval?: { state: 'pending'; reason: PermanentRemovalReason; generation: string };
+  canPermanentlyDeleteDraft?: boolean;
+  versionDeletionHistory?: { versionId: string; version: number; deletedBy: string; deletedAt: string }[];
 };
 export type ManagerSourceInput = {
   sourceType: 'office_verified_information';
@@ -45,6 +55,7 @@ export type ManagerSourceVersion = {
   createdAt?: string;
   verificationStatus: string;
   createdBy?: string;
+  deletable?: boolean;
 };
 
 export async function listKnowledge(category?: string, signal?: AbortSignal) {
@@ -96,7 +107,7 @@ export async function createKnowledgeManagerSource(input: ManagerSourceInput) {
   return result.source;
 }
 
-// Saves an owned draft as a new immutable version.
+// Saves an eligible Office-owned draft as a new version under current assignment authority.
 export async function updateKnowledgeManagerSource(id: string, input: ManagerSourceInput, expectedRevision: number) {
   const result = await managerRequest<{ source: ManagerKnowledgeSource }>(
     `/api/knowledge-manager/sources/${encodeURIComponent(id)}`, 'PATCH', { ...input, expectedRevision },
@@ -112,10 +123,56 @@ export async function listKnowledgeManagerSourceVersions(id: string, signal?: Ab
   return result.items ?? [];
 }
 
-// Submits a draft for independent review without approving or publishing it.
-export async function submitKnowledgeManagerSource(id: string, expectedRevision: number) {
-  const result = await managerRequest<{ source: ManagerKnowledgeSource }>(
-    `/api/knowledge-manager/sources/${encodeURIComponent(id)}/submit`, 'POST', { expectedRevision },
-  );
-  return result.source;
+// Applies an explicitly confirmed lifecycle transition to server-stored content only.
+export async function changeKnowledgePublication(id: string, action: 'publish' | 'unpublish' | 'revise', expectedRevision: number, details: { versionId?: string; reason?: string } = {}) {
+  return (await managerRequest<{ source: ManagerKnowledgeSource }>(
+    `/api/knowledge-manager/sources/${encodeURIComponent(id)}/${action}`, 'POST', { expectedRevision, confirmed: true, ...details })).source;
+}
+
+// Irreversibly removes a saved Office publication using explicit revision and generation preconditions.
+export async function permanentlyDeleteKnowledgeSource(id: string, expectedRevision: number, expectedPublicationGeneration: string, reason: PermanentRemovalReason) {
+  return (await managerRequest<{ removal: { sourceId: string; state: 'complete' } }>(
+    `/api/knowledge-manager/sources/${encodeURIComponent(id)}/permanent-delete`, 'POST',
+    { expectedRevision, expectedPublicationGeneration, reason, confirmed: true })).removal;
+}
+
+// Deletes only an eligible historical private version; the backend rechecks all lifecycle references.
+export async function deleteKnowledgeDraftVersion(id: string, versionId: string, expectedRevision: number) {
+  return (await managerRequest<{ deletion: { sourceId: string; versionId: string; revision: number } }>(
+    `/api/knowledge-manager/sources/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}/permanent-delete`, 'POST',
+    { expectedRevision, confirmed: true })).deletion;
+}
+
+// Erases a never-published private draft only after it has entered Trash.
+export async function permanentlyDeleteTrashDraft(id: string, expectedRevision: number, reason: PermanentRemovalReason) {
+  return (await managerRequest<{ removal: { sourceId: string; state: 'complete' } }>(
+    `/api/knowledge-manager/sources/${encodeURIComponent(id)}/trash/permanent-delete`, 'POST',
+    { expectedRevision, reason, confirmed: true })).removal;
+}
+
+export type ManagerVersionDetail = ManagerSourceVersion & { content: string; metadata: Partial<ManagerSourceInput>; restorable: boolean };
+
+// Retrieves historical content without changing the draft editor.
+export async function getKnowledgeManagerVersion(id: string, versionId: string, signal?: AbortSignal) {
+  return (await managerRequest<{ version: ManagerVersionDetail }>(
+    '/api/knowledge-manager/sources/' + encodeURIComponent(id) + '/versions/' + encodeURIComponent(versionId), 'GET', undefined, signal)).version;
+}
+
+// Restores server-owned historical content with a current revision precondition.
+export async function restoreKnowledgeManagerVersion(id: string, versionId: string, expectedRevision: number) {
+  return (await managerRequest<{ source: ManagerKnowledgeSource }>(
+    '/api/knowledge-manager/sources/' + encodeURIComponent(id) + '/versions/' + encodeURIComponent(versionId) + '/restore', 'POST', { expectedRevision })).source;
+}
+
+// Lists deleted drafts in the Manager's current authorized Office, preserving original authorship.
+export async function listKnowledgeTrash(signal?: AbortSignal) {
+  return (await managerRequest<{ items: ManagerKnowledgeSource[] }>('/api/knowledge-manager/sources/trash', 'GET', undefined, signal)).items;
+}
+// Opens a retained draft through the dedicated read-only Trash route.
+export async function getKnowledgeTrash(id: string, signal?: AbortSignal) {
+  return (await managerRequest<{ source: ManagerKnowledgeSource }>('/api/knowledge-manager/sources/trash/' + encodeURIComponent(id), 'GET', undefined, signal)).source;
+}
+// Applies the confirmed deletion transition with a revision precondition.
+export async function changeKnowledgeTrash(id: string, expectedRevision: number, restore: boolean) {
+  return (await managerRequest<{ source: ManagerKnowledgeSource }>('/api/knowledge-manager/sources/' + encodeURIComponent(id) + (restore ? '/restore-from-trash' : '/trash'), 'POST', { expectedRevision })).source;
 }

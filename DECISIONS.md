@@ -1,5 +1,53 @@
 # TRAIL AI Desk — Project Decisions Register
 
+## P01B-LIVE-MONGODB-CONFIG-01 (2026-12-03)
+
+The owner authorized a separate acceptance-only target, not live execution. MONGODB_TARGET=local-acceptance is development-only and restricted to literal 127.0.0.1:27018, replica set trailAcceptance01, trail_db and directConnection=true. The API is restricted to loopback port 3001. Existing normal Local/Atlas configuration and production rules remain unchanged; an arbitrary development port, host or database is not authorized by this exception.
+
+Seeding, backend demo fallback and automatic refresh must be explicitly false. Provider configuration is excluded, known Node preloads are rejected, and the acceptance API snapshots validated configuration. Dedicated acceptance launchers omit environment-file loaders while legacy workflows remain available. No authentication, Office authority, source governance or publication/deletion policy is amended.
+
+This decision approves local source changes and isolated tests only. It does not authorize MongoDB startup, connection, replica-set initialization, index creation on a real instance, account/knowledge fixtures, destructive acceptance scenarios, browser launch or cleanup. The future live harness is a design requiring separate implementation/review and authorization; instance identity must be verified before application writes. Original SRS/decision history is retained, and mocked success is not live acceptance or Gemini-readiness approval.
+
+## P01B-STUDENT-CHAT-AUTH-01 (2026-12-03)
+
+The owner explicitly authorized enforcing authenticated Student access to existing POST `/api/chat`, implementing the proposal recorded in P01B-READINESS-HARDENING-01. Existing hashed bearer sessions, UUID identity, credentialVersion revocation, role matching, initial password change and session restoration remain authoritative. Authorization precedes retrieval, query embedding and generation; there is no new authentication mechanism or provider implementation.
+
+This scoped decision does not approve anonymous-information policy changes. GET knowledge/category/document endpoints remain public, and citation links retain ordinary browser opening. The download eligibility gap identified with an inconsistent synthetic fixture is reported for a separately authorized fix. Explicit offline demo chat is not authorization for backend chat. Historical audit/proposal text below is retained as the prior state. Live MongoDB/browser acceptance, external AI enablement and subsequent milestones remain separate owner decisions.
+
+## P01B-READINESS-HARDENING-01 (2026-12-03)
+
+Owner-authorized readiness hardening implements explicit backend demo opt-in and environment-independent tests, and corrects retired Office submission wording without changing publication/deletion behavior. Runtime production persistence failures return503 rather than synthetic institutional knowledge. Development/test sample fallback requires KNOWLEDGE_DEMO_ENABLED=true. The production MongoDB connection target/default behavior is unchanged; the new restriction is knowledge-store fallback and demo configuration validation.
+
+Current Office manual-source governance remains the owner-approved P01B-OFFICE-KNOWLEDGE-PUBLICATION-01 override: the currently assigned active Office Manager explicitly releases an exact saved version after confirming content/provenance and Student access. There is no separate Submit for Review, independent reviewer or self-approval step for that implemented workflow. Existing pending_review records remain historical saved submissions requiring explicit transition. Issuing-office provenance, separate source/version identity, private edits and safe indexing/activation remain mandatory. D-003/D-005 below retain their original wording as the historical baseline; their applicability notes explain this scoped override rather than deleting history. Other ingestion formats are not automatically granted new publication authority.
+
+The recommended Student-authenticated AI/public-information policy is documented for review in API.md. No new route authorization policy is implemented or treated as accepted by this checkpoint. Live MongoDB and browser acceptance remain separate; no next milestone is automatically authorized.
+
+## P01B-KNOWLEDGE-DRAFT-AND-VERSION-DELETION-01 (2026-12-02)
+
+Owner-authorized checkpoint extends permanent deletion to eligible historical private draft versions and whole private drafts already in Trash. This is a scoped exception to ordinary retained version/Trash history; original SRS/decision identifiers and historical text remain unchanged. Published/unpublished source removal keeps its previous separate authority, generation checks and revocation workflow.
+
+Implementation uses conservative proof: any evidence of prior publication/submission or uncertain legacy provenance blocks the new draft endpoints. Current saved versions, indexed versions and required lifecycle references stay protected. Surviving version numbers are not renumbered. Reuse existing source metadata for minimal version-deletion events and the existing permanentRemoval tombstone shape (kind=private_draft) for whole-draft audit; retain only validated earlier deletion accountability. Fixed reason categories are shared with published removal, and no content-bearing audit snapshots or new audit collection are introduced.
+
+Use one existing Office transaction for private deletion because an eligible source has never been retrieval-active. Never merge this boundary with published-source two-phase removal. Bounded reference/audit checks fail closed and may require separately approved maintenance for malformed or oversized records; no automatic repair/migration or hard-deletion schedule. Implementation and isolated tests do not establish live deployment or rendered acceptance. No next milestone is authorized by this checkpoint.
+
+## P01B-OFFICE-KNOWLEDGE-PERMANENT-REMOVAL-01 (2026-12-02)
+
+Owner-approved execution now permits irreversible removal of eligible Office-owned published/unpublished manual knowledge by the currently assigned active Office Manager. This supersedes prior checkpoint statements that permanent removal is future-only, for this scoped operation. Ordinary Unpublish, Version History and private Draft Trash still retain content; only explicit confirmed permanent removal erases source/version/chunk content and reduces retained history to minimal accountability. Original SRS IDs and historical decision text remain unchanged. This owner-directed exception to normal version retention is recorded explicitly rather than presented as the original FR-035 wording.
+
+Implementation decisions: reuse knowledge_sources for a non-content tombstone; no new audit collection. Require exact revision/generation, explicit irreversible confirmation and one fixed reason category. Commit retrieval revocation before transactional cleanup; failed cleanup remains denied and requires explicit current-authority recovery, never false success or automatic deletion. Retain no old source snapshots or free-text publication reasons in the final tombstone. No automatic migration, retention schedule, backup purge or claim of deployed acceptance.
+
+## P01B-OFFICE-KNOWLEDGE-PUBLICATION-01 (2026-12-02)
+
+Owner-approved execution of direct publication/unpublication/republishing for currently assigned active Office Managers. This implements the direction recorded in P01B-OFFICE-KNOWLEDGE-AUTHORITY-01 for manual Office sources and supersedes the former separate independent review/self-approval step for this workflow. Original SRS/decision IDs and historical descriptions remain unchanged as the baseline; this explicit owner decision is the current override, not a claim that the SRS originally specified direct publication.
+
+Use exact saved-version provenance and existing lexical chunk preparation in the Office MongoDB transaction; no external document embedding is part of publication. Keep source/version identity and all historical evidence. Existing pending_review records require explicit per-source publication or return-to-draft correction, never startup migration. Retire new HTTP review submissions with 410. Preserve legacy published retrieval, and use authoritative unpublication eligibility without deleting indexed/history rows. Full external ingestion publication and permanent deletion need separate approval.
+
+## P01B-OFFICE-KNOWLEDGE-AUTHORITY-01 (2026-12-02)
+
+Owner-authorized policy recorded by checkpoint identifier (not a renumbering of original SRS/decision IDs): each Office has at most one active KB Manager and each Manager at most one active Office; institutional sources remain Office-owned across Manager handoffs. Original authorship is retained, but is no longer an exclusive editing grant. This supersedes historical shared-Office/creator-only descriptions for current Office management.
+
+Owner-directed future workflow removes a separate self-approval step in favor of explicit direct publication/unpublishing lifecycle work. This is a future direction only: this checkpoint does not change existing pending_review records, Submit for Review behavior, Student retrieval gates or implement publication/deletion. Preserve historical review evidence; define an explicit exact-version transition in the separately authorized publication checkpoint.
+
 **Project:** TRAIL AI Desk  
 **Institution:** University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro Campus  
 **Document status:** Living approved-decision register — recovered from the P00-E4 backup and modernized through an owner-authorized documentation batch  
@@ -128,6 +176,8 @@ Prove all three roles through authenticated backend authorization tests and appr
 **Decision source:** P00-D  
 **Related requirements:** FR-007, FR-025–FR-032, NFR-005–NFR-006
 
+**Current applicability:** The original decision below is retained as historical baseline. For implemented Office-owned manual knowledge, the owner-approved P01B-OFFICE-KNOWLEDGE-PUBLICATION-01 override requires explicit exact-version publication by the current Office Manager instead of separate independent review/self-approval. New saved versions are never released automatically. Historical pending submissions remain preserved. Other formats require their separately approved workflow.
+
 **Decision**
 
 Institutional content follows this approved governance sequence:
@@ -186,6 +236,8 @@ Test valid entries and negative cases involving missing or inconsistent provenan
 **Status:** Approved  
 **Decision source:** P00-D, FR-034  
 **Related requirements:** FR-031, FR-033–FR-035, NFR-005, NFR-012
+
+**Current applicability:** The original decision below is retained as historical baseline. For implemented Office-owned manual knowledge, the owner-approved P01B-OFFICE-KNOWLEDGE-PUBLICATION-01 override requires explicit exact-version publication by the current Office Manager instead of separate independent review/self-approval. New saved versions are never released automatically. Historical pending submissions remain preserved. Other formats require their separately approved workflow.
 
 **Decision**
 

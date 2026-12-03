@@ -1,5 +1,49 @@
 # TRAIL AI Desk — Application Flows and Navigation
 
+## P01B-STUDENT-CHAT-AUTH-01 (2026-12-03)
+
+Student Login -> existing backend-issued bearer session -> Dashboard or AI Desk -> wait for existing session restoration -> `askTrail()` sends current credential in POST `/api/chat` authorization header -> backend verifies session/active account/credentialVersion/completed password change/exact Student role -> existing published-knowledge retrieval and answer/citation flow. Anonymous/invalid credentials stop with 401 and Staff/restricted Students stop with 403 before chat processing. Refusals, query limits and publication freshness/generation checks remain in their existing sequence after authentication.
+
+Browser refresh still restores only through `/api/auth/me`; no chat request is sent using an unverified stored role. Chat 401 -> clear current session and existing protected router returns to login. Chat 403 -> suspend protected UI -> revalidate `/api/auth/me` -> apply verified role/password-change routing, or show existing retry state for temporary verification failure. No automatic chat retry occurs. A delayed request for a prior session cannot append an answer/error into a new session's memory-only conversation. Logout and backend revocation remain effective. Explicit demo sessions use only the existing offline chat branch.
+
+Information and citation downloads keep their existing navigation and anonymous GET contracts. The separately reported public-document eligibility inconsistency in API.md requires its own authorization; no public-information or document route was secured by this checkpoint. Rendered navigation and live persistence remain NOT TESTED.
+
+## P01B-KNOWLEDGE-DRAFT-AND-VERSION-DELETION-01 (2026-12-02)
+
+Delete historical version: current assigned active Office Manager -> open eligible active private draft -> Version History -> Delete version N for a backend-eligible historical snapshot -> inspect irreversible source/version/revision confirmation -> confirm or Cancel. Confirmation does not save or discard unsaved editor changes. Transaction deletes only the target version and adds minimal audit while advancing source revision. UI retains the selected source/local edits, refreshes version history and removes only the deleted viewer. Existing Save/Discard/Cancel navigation remains functional, with later explicit Save using the returned revision.
+
+Delete entire private draft: use existing Move to Trash first -> open eligible Trash draft -> keep Restore from Trash or choose Permanently Delete Draft -> select fixed reason category -> confirm irreversible deletion of all versions -> transaction erases exact-source draft content/chunks and retains a minimal tombstone -> clear selection and refresh Trash. There is no normal undo. Active drafts outside Trash and any source with protected publication/submission evidence are ineligible.
+
+Stale revisions, lost assignment, inactive parents or uncertain cleanup return errors without blind retry. Failed local operations preserve unsaved edits except that existing lost-authorization guards clear stale Office data. Cancel a refresh prompt to retain edits; an uncertain commit requires inspecting current state before acting again. Published-source permanent removal remains a distinct two-phase revocation/cleanup operation; its API, Unpublish/Republish and published Student retrieval are unchanged.
+
+## P01B-OFFICE-KNOWLEDGE-PERMANENT-REMOVAL-01 (2026-12-02)
+
+Current active assigned Office Manager -> select eligible published/unpublished source -> save edits or explicitly discard/cancel through existing navigation protection -> Permanently Delete Knowledge -> select non-content reason category -> confirm irreversible removal -> commit retrieval revocation -> reauthorize and transactionally erase source-linked versions/chunks plus replace content-bearing source with minimal audit tombstone -> clear editor/history and refresh source list. This has no normal undo or Trash recovery.
+
+If revocation fails, cleanup does not run. If cleanup fails after revocation, new retrieval stays blocked; the UI reports incomplete removal. Refresh Office and sources -> open content-free pending removal -> confirm Retry permanent cleanup with current revision and recorded reason. Reassignment transfers this recovery authority to the new current Office Manager; former or inactive Managers cannot continue. Inactive Office/account/assignment must be restored through separately authorized existing administration before cleanup can proceed. No automatic cleanup worker is added. Publish/Unpublish/Revise, read-only history, historical restore and private Draft Trash retain their existing behavior for sources not undergoing permanent removal.
+
+## P01B-OFFICE-KNOWLEDGE-PUBLICATION-01 (2026-12-02)
+
+Current Office workflow: Create Draft (5+ normalized characters) -> Edit and Save -> confirm exact saved-version Publish Knowledge (20+ saved characters plus title, issuing Office and official reference) -> local indexing and transactional activation -> Published. A new private revision may be opened, saved as another version and explicitly republished. Earlier eligible published content remains active until the replacement commits, unless explicitly unpublished.
+
+Existing pending_review: read the saved content/version metadata -> explicitly publish the current saved version, or confirm Return to draft -> correct and save a new version -> publish. Missing historical provenance blocks release and is not reconstructed. Original submitter/timestamp/version history remain retained. There is no startup conversion or separate independent/self-approval step.
+
+Unpublish: current Office Manager confirms a nonempty reason and current revision -> eligibility revoked transactionally -> retained saved draft can be corrected and published again. Unpublication does not delete records. Office handoff does not alter ownership/authorship; each transition checks live assignment authority. Office/account deactivation revokes management access under existing rules; it does not silently reinterpret an institutional publication as withdrawn.
+
+## P01B-OFFICE-KNOWLEDGE-AUTHORITY-01 (2026-12-02)
+
+Admin ends Manager A's Office assignment, then assigns active Manager B to the now-vacant active Office. The source officeId and creator attribution do not change. B can read inherited content/history, save eligible draft versions, restore eligible historical content, submit eligible saved drafts and manage Office Trash. A's valid login session alone gives no continued Office access: each operation re-resolves and locks the active assignment and parents. If A receives another Office, A's old-Office lookups fail as cross-Office requests. Office/Manager deactivation ends assignments; reactivation does not restore them.
+
+Future owner direction is Draft -> Edit/Version History -> Publish -> Unpublish/Revise/Republish -> optional Permanent Deletion, without separate self-approval. That transition is NOT implemented here. Existing Submit for Review and pending_review records remain unchanged and non-public. The publication checkpoint must define explicit authorized handling of each pending exact version, reconcile review-state/UI/API changes and preserve original submission/provenance/history. Never bulk-convert pending records to published or reinterpret prior review metadata as publication approval.
+
+## P01B-KNOWLEDGE-DRAFT-TRASH-01 (2026-12-02)
+
+Manager opens eligible private draft -> Move to Trash -> save edits first, explicitly discard on successful transition, or cancel -> confirmed revision transition -> draft disappears from active catalog. Open Trash prompts before leaving dirty edits, then lists only the creator's deleted drafts in the current active Office. Select a draft for read-only content/history -> Restore from Trash -> confirm -> record returns to active draft catalog with the same saved versions. Restore does not submit or publish. Reassignment/deactivation removes access; stale requests must refresh and are never automatically retried.
+
+## P01B-KNOWLEDGE-VERSION-RESTORE-01 (2026-12-02)
+
+Manager opens an authorized Office source -> View version -> inspect read-only historical snapshot -> Restore as New Version -> explicit confirmation. If dirty, save first (then confirm against the new revision), discard on successful restoration, or cancel. Invalid/failed saves do not proceed. Restore success refreshes current source/form/history; conflict blocks further mutation pending refresh. Lost Office access clears private state through the existing access-loss handling. This does not approve, publish or index knowledge.
+
 ## P01B-UI-POLISH-ALL-ROLES-01 frontend flows (2026-12-01)
 
 - Student routes remain `/` → `/dashboard` (or mandatory password change), with `/ai-desk` sharing the chat workspace, `/information` resources and `/ticket` explicitly remaining a local concern preview. `/explore` is a protected compatibility redirect to `/dashboard`.

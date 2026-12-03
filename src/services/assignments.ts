@@ -13,6 +13,11 @@ async function request<T>(path: string, method: 'GET' | 'POST' = 'GET', body?: u
 export async function listAssignments(userId: string, signal?: AbortSignal) {
   return (await request<{ items: OfficeAssignment[] }>('/api/admin/office-assignments?userId=' + encodeURIComponent(userId), 'GET', undefined, signal)).items;
 }
+// Loads occupancy for exactly the displayed Office catalog rather than inferring it from bounded history.
+export async function listOfficeOccupancy(officeIds: string[], signal?: AbortSignal) {
+  return (await request<{ items: { officeId: string; occupied: boolean }[] }>(
+    '/api/admin/office-assignments/occupancy?officeIds=' + encodeURIComponent(officeIds.join(',')), 'GET', undefined, signal)).items;
+}
 // Assigns or atomically reassigns one Manager.
 export function assignOffice(userId: string, officeId: string) {
   return request('/api/admin/office-assignments', 'POST', { userId, officeId });

@@ -5,7 +5,7 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressa
 import { AppText as Text } from './app-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Brand as C } from '../constants/brand';
-import { signOut, useSession } from '../services/auth';
+import { getSession, signOut, useSession } from '../services/auth';
 import { askTrail } from '../services/chat';
 import { useConversations } from '../services/conversations';
 import { DeskIcon } from './desk-icon';
@@ -62,6 +62,7 @@ export default function StudentDesk() {
   const openPanel = (value: Panel) => { setPanel(value); setDrawer(false); };
   const newChat = () => { if (busy.current || loading) return; history.start(); setInput(''); openPanel('assistant'); composer.current?.focus(); };
   const navigateInformation = (section: string) => { setDrawer(false); router.push({ pathname: '/information', params: { section } }); };
+  // Keep delayed answers and errors out of a signed-out or replacement session's conversation.
   const sendMessage = async (value = input) => {
     const question = value.trim();
     if (!question || question.length > 1000 || busy.current || loading) return;
@@ -72,10 +73,10 @@ export default function StudentDesk() {
     history.append(id, { sender: 'user', text: question });
     try {
       const answer = await askTrail(question, context);
-      history.append(id, { sender: 'ai', text: answer.answer, sources: answer.sources, verification: answer.verification });
+      if (getSession() === session) history.append(id, { sender: 'ai', text: answer.answer, sources: answer.sources, verification: answer.verification });
     } catch (cause) {
       const detail = cause instanceof Error ? cause.message : '';
-      history.append(id, { sender: 'ai', text: detail.includes('temporarily unavailable') ? detail : 'I couldn’t reach the TRAIL service. Check your connection and try again.', error: true, retryQuestion: question });
+      if (getSession() === session) history.append(id, { sender: 'ai', text: detail.includes('temporarily unavailable') ? detail : 'I couldn’t reach the TRAIL service. Check your connection and try again.', error: true, retryQuestion: question });
     } finally { busy.current = false; history.finish(id); }
   };
   const navItem = (label: string, icon: DeskIconName, onPress: () => void, active = false) => <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }} onPress={onPress} style={({ pressed, hovered }) => [s.navItem,rail && s.railItem,active && s.navActive,(pressed || hovered) && s.navHover]}><DeskIcon name={icon} color={active ? C.gold : C.onNavy} size={20} />{!rail && <Text style={[s.navText,active && s.navActiveText]}>{label}</Text>}{active && !rail && <View style={s.activeDot} />}</Pressable>;

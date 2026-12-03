@@ -23,14 +23,16 @@ function documentUrl(value?: string) {
   return safeWebUrl(`${apiUrl}${value}`);
 }
 
+// Displays actual verification or Office publication provenance without inventing an independent review.
 export function SourceCard({ source }: { source: ChatSource }) {
   const [error, setError] = useState('');
   const [clockSnapshot] = useState(() => Date.now());
   const demo = source.demo || source.dataStatus === 'demo_unverified';
-  const verificationTime = source.verifiedAt || source.metadata?.verifiedAt;
-  const verifier = source.verifiedBy || source.metadata?.verifiedBy;
+  const officePublished = source.metadata?.publicationMethod === 'office_manager_publication';
+  const verificationTime = officePublished ? source.metadata?.publishedAt : source.verifiedAt || source.metadata?.verifiedAt;
+  const verifier = officePublished ? source.metadata?.publishedBy : source.verifiedBy || source.metadata?.verifiedBy;
   const verified = !demo && source.verificationStatus === 'verified' && source.isActive !== false && Boolean(verificationTime && !Number.isNaN(Date.parse(verificationTime)) && verifier);
-  const status = source.dataStatus === 'verified_policy' ? 'TRAIL scope policy' : demo ? 'DEMO / UNVERIFIED' : verified ? 'Verified' : (source.verificationStatus === 'verified' ? 'Unverified' : source.verificationStatus || 'Unverified').replace(/_/g, ' ');
+  const status = source.dataStatus === 'verified_policy' ? 'TRAIL scope policy' : demo ? 'DEMO / UNVERIFIED' : verified ? officePublished ? 'Published by Office' : 'Verified' : (source.verificationStatus === 'verified' ? 'Unverified' : source.verificationStatus || 'Unverified').replace(/_/g, ' ');
   const officialUrl = safeWebUrl(source.sourceUrl);
   const uploadedUrl = documentUrl(source.viewUrl);
   const checkDue = source.nextCheck && new Date(source.nextCheck).getTime() < clockSnapshot;
@@ -48,7 +50,7 @@ export function SourceCard({ source }: { source: ChatSource }) {
     {source.dataStatus !== 'verified_policy' && <Text style={styles.meta}>Last checked: {formatSourceDate(source.lastChecked)}</Text>}
     {!!source.lastUpdated && <Text style={styles.meta}>Last updated: {formatSourceDate(source.lastUpdated)}</Text>}
     {!!source.version && <Text style={styles.meta}>Version: {source.version}</Text>}
-    {verified && <Text style={styles.meta}>{source.metadata?.verificationMethod === 'official_url_refresh' ? 'Source approved on' : 'Verified on'}: {formatSourceDate(verificationTime)}</Text>}
+    {verified && <Text style={styles.meta}>{officePublished ? 'Published on' : source.metadata?.verificationMethod === 'official_url_refresh' ? 'Source approved on' : 'Verified on'}: {formatSourceDate(verificationTime)}</Text>}
     {verified && source.metadata?.verificationMethod === 'official_url_refresh' && <Text style={styles.meta}>Latest content checked automatically from the approved official URL: {formatSourceDate(source.metadata.contentVerifiedAt)}</Text>}
     {!!checkError && <Text style={styles.warning}>Latest check failed. Previous information was retained. {checkError}</Text>}
     {!!checkDue && !checkError && <Text style={styles.warning}>A new source check is due. Confirm time-sensitive information with official university channels.</Text>}

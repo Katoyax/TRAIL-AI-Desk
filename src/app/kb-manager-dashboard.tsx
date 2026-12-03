@@ -18,7 +18,7 @@ type SourceFilter = 'all' | 'draft' | 'pending_review' | 'approved';
 function sourceStatus(source: ManagerKnowledgeSource) {
   if (source.draftStatus === 'draft') return 'Draft';
   if (source.draftStatus === 'pending_review') return 'Pending review';
-  if (source.isActive && source.verificationStatus === 'verified') return 'Approved';
+  if (source.isActive && source.verificationStatus === 'verified') return 'Published';
   return source.verificationStatus.replaceAll('_', ' ') || 'Unspecified';
 }
 
@@ -31,7 +31,7 @@ function SourceRow({ source, compact }: { source: ManagerKnowledgeSource; compac
       {compact ? <Text style={styles.sourceOffice}>{source.issuingOffice || 'Office not recorded'}</Text> : null}
     </View>
     {!compact ? <Text style={styles.sourceOffice}>{source.issuingOffice || 'Office not recorded'}</Text> : null}
-    <Text style={[styles.statusText, status === 'Approved' ? styles.approvedText : status === 'Pending review' ? styles.pendingText : null]}>{status}</Text>
+    <Text style={[styles.statusText, status === 'Published' ? styles.approvedText : status === 'Pending review' ? styles.pendingText : null]}>{status}</Text>
   </View>;
 }
 
@@ -83,7 +83,7 @@ export default function KnowledgeManagerDashboardScreen() {
   const approved = items.filter((item) => item.isActive && item.verificationStatus === 'verified').length;
   const term = search.trim().toLocaleLowerCase();
   const matching = items.filter((item) =>
-    (filter === 'all' || (filter === 'approved' ? sourceStatus(item) === 'Approved' : item.draftStatus === filter)) &&
+    (filter === 'all' || (filter === 'approved' ? item.isActive && item.verificationStatus === 'verified' : item.draftStatus === filter)) &&
     (item.title + ' ' + item.issuingOffice + ' ' + item.category).toLocaleLowerCase().includes(term),
   );
   const visible = matching.slice(0, 6);
@@ -101,7 +101,6 @@ export default function KnowledgeManagerDashboardScreen() {
         <NavItem style={styles.navItem} selectedStyle={styles.navSelected} icon="panel" label="Dashboard" selected />
         <NavItem style={styles.navItem} selectedStyle={styles.navSelected} icon="book" label="Knowledge sources" onPress={openWorkspace} />
         
-        <NavItem style={styles.navItem} selectedStyle={styles.navSelected} icon="shield" label="Independent review" planned />
         <NavItem style={styles.navItem} selectedStyle={styles.navSelected} icon="concern" label="Student concerns" planned />
         <NavItem style={styles.navItem} selectedStyle={styles.navSelected} icon="settings" label="Settings" planned />
       </ScrollView>
@@ -124,13 +123,13 @@ export default function KnowledgeManagerDashboardScreen() {
       </View>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={styles.title}>Welcome back, {session.user.name.split(' ')[0] || 'Manager'}!</Text>
-        <Text style={styles.subtitle}>Prepare institutional sources and submit drafts for independent review.</Text>
+        <Text style={styles.subtitle}>Prepare Office knowledge privately, then publish the exact saved version for Student access.</Text>
         <Text style={styles.subtitle}>Assigned Office: {assignedOffice && assignedOffice.token === token ? assignedOffice.label : 'Loading…'}</Text>
         <View style={styles.metrics}>
           <Metric compact label="Total sources shown" value={current?.items?.length ?? null} loading={loading} description="Up to 100 returned sources" />
           <Metric compact label="Draft sources" value={current?.items ? drafts : null} loading={loading} description="Editable drafts" />
           <Metric compact label="Pending review" value={current?.items ? pending : null} loading={loading} description="Submitted, not published" />
-          <Metric compact label="Approved sources" value={current?.items ? approved : null} loading={loading} description="Active verified sources" />
+          <Metric compact label="Published sources" value={current?.items ? approved : null} loading={loading} description="Active verified sources" />
         </View>
         {current?.error ? <DashboardError message={current.error} onRetry={() => setRefreshKey((value) => value + 1)} /> : null}
         <View style={styles.sectionHeading}>
@@ -143,7 +142,7 @@ export default function KnowledgeManagerDashboardScreen() {
           <View style={styles.toolbar}>
             <TextInput accessibilityLabel="Search source titles, offices, or categories" autoCapitalize="none" onChangeText={setSearch} placeholder="Search title, office, or category" placeholderTextColor={Brand.muted} style={styles.searchInput} value={search} />
             <View style={styles.filters}>
-              {([['all', 'All'], ['draft', 'Draft'], ['pending_review', 'Pending'], ['approved', 'Approved']] as const).map(([value, label]) =>
+              {([['all', 'All'], ['draft', 'Draft'], ['pending_review', 'Pending'], ['approved', 'Published']] as const).map(([value, label]) =>
                 <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: filter === value }} onPress={() => setFilter(value)} style={[styles.filterButton, filter === value && styles.filterSelected]}>
                   <Text style={[styles.filterText, filter === value && styles.filterTextSelected]}>{label}</Text>
                 </Pressable>,
@@ -164,12 +163,12 @@ export default function KnowledgeManagerDashboardScreen() {
         <View style={styles.lowerGrid}>
           <View style={styles.actionPanel}>
             <Text style={styles.sectionTitle}>Manage knowledge</Text>
-            <Text style={styles.panelDescription}>View sources, edit eligible drafts, inspect versions, and submit a draft for review in the protected workspace.</Text>
+            <Text style={styles.panelDescription}>View sources, prepare private revisions, inspect saved versions, and explicitly publish or unpublish Office knowledge.</Text>
             <Pressable accessibilityRole="button" onPress={openWorkspace} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}><Text style={styles.secondaryText}>Manage knowledge sources</Text><DeskIcon name="arrow" color={Brand.navy} size={17} /></Pressable>
           </View>
           <View style={styles.actionPanel}>
             <Text style={styles.sectionTitle}>Planned governance</Text>
-            <Text style={styles.panelDescription}>Independent review, approval, publication, and office-specific concerns remain unavailable. Assignment does not grant Office administration.</Text>
+            <Text style={styles.panelDescription}>Office-specific concerns and permanent deletion remain unavailable. Assignment does not grant Office administration.</Text>
             <View style={styles.plannedBadge}><Text style={styles.plannedBadgeText}>PLANNED · UNAVAILABLE</Text></View>
           </View>
         </View>
