@@ -6,6 +6,9 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.mjs",
     "dev": "node --watch --env-file-if-exists=.env src/server.mjs",
+    "start:acceptance": "node src/acceptance.mjs start",
+    "provision:acceptance": "node src/acceptance.mjs provision",
+    "test:acceptance": "node acceptance/cli.mjs",
     "test": "node test/run.mjs",
     "provision": "node --env-file-if-exists=.env src/auth/provision.mjs"
   },
@@ -16,5 +19,14 @@
     "cheerio": "^1.2.0",
     "mongodb": "^6.21.0",
     "pdf-parse": "^2.4.5"
-  }
+  },
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "devDependencies": {},
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
 }

@@ -25,7 +25,7 @@ function manilaDate(value) {
 
 export function hasCurrentEventEvidence(record, question, { now = new Date(), intervalMs = 86400000 } = {}) {
   if (record.dataStatus !== 'verified' || record.freshnessStatus === 'stale' || record.lastCheckError) return false;
-  const checked = Date.parse(record.lastChecked || record.metadata?.verifiedAt || '');
+  const checked = Date.parse(record.lastChecked || record.metadata?.verifiedAt || (record.metadata?.publicationMethod === 'office_manager_publication' ? record.metadata.publishedAt : '') || '');
   if (!Number.isFinite(checked) || now.getTime() - checked > intervalMs) return false;
   const text = `${record.title} ${record.content}`;
   if (!/\b(suspend|suspension|suspended|holiday|announcement|memorandum|advisory|calendar|deadline|enrollment|event)\b/i.test(text)) return false;

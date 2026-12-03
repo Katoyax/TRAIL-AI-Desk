@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { createKnowledgeStore } from '../src/db/knowledge-store.mjs';
 import { createMemoryKnowledgeConnection } from './helpers/memory-knowledge.mjs';
 import { chunkText, cleanText, contentHash, decodeUpload, extractText } from '../src/ingestion/extract.mjs';
@@ -46,6 +47,92 @@ test('official URL ingestion requires explicit review; only verified active chun
   assert.equal(result.records[0].content, initialText);
   await fixture.store.unverifySource(pending.id, { actor });
   assert.equal((await fixture.store.searchChunks('certificate')).records.length, 0);
+});
+
+test('Knowledge Manager drafts reuse source versions without embeddings, chunks, or public retrieval', async () => {
+  const fixture = setup();
+  const manager = { id: 'test-manager' };
+  const draft = await fixture.store.createManagerDraft({
+    sourceType: 'office_verified_information',
+    title: 'Student services test source',
+    issuingOffice: 'Test Student Affairs Office',
+    supportingReferenceUrl: fixtureUrl,
+    content: 'TEST FIXTURE ONLY. Students should consult the issuing office for the approved process.',
+  }, { actor: manager });
+
+  assert.equal(draft.draftStatus, 'draft');
+  assert.equal(draft.isActive, false);
+  assert.equal(draft.version, 0);
+  assert.equal(draft.draftVersionNumber, 1);
+  assert.equal(fixture.calls, 0);
+  assert.equal(fixture.connection.collections.get('knowledge_chunks')?.length || 0, 0);
+  assert.equal((await fixture.store.list()).length, 0);
+  assert.equal((await fixture.store.searchChunks('students')).records.length, 0);
+  assert.equal((await fixture.store.listManagerSources()).length, 1);
+});
+
+test('Knowledge Manager draft edits preserve history and submitted drafts remain non-public', async () => {
+  const fixture = setup();
+  const manager = { id: 'test-manager' };
+  const original = await fixture.store.createManagerDraft({
+    sourceType: 'office_verified_information',
+    title: 'Test policy source',
+    issuingOffice: 'Test Policy Office',
+    supportingReferenceUrl: fixtureUrl,
+    content: 'TEST FIXTURE ONLY. This is the first complete draft of the policy source.',
+  }, { actor: manager });
+  const edited = await fixture.store.updateManagerDraft(original.id, {
+    sourceType: 'office_verified_information',
+    title: 'Updated test policy source',
+    issuingOffice: 'Test Policy Office',
+    supportingReferenceUrl: fixtureUrl,
+    content: 'TEST FIXTURE ONLY. This is the second complete draft and preserves the first version.',
+    expectedRevision: original.revision,
+  }, { actor: manager });
+
+  assert.equal(edited.draftVersionNumber, 2);
+  const history = await fixture.store.managerVersions(original.id);
+  assert.deepEqual(history.map((version) => version.version), [2, 1]);
+  assert.equal(history[0].isDraft, true);
+  assert.equal(history[1].verificationStatus, 'archived_draft');
+
+  const submitted = await fixture.store.submitManagerDraft(original.id, {
+    actor: manager,
+    expectedRevision: edited.revision,
+  });
+  assert.equal(submitted.draftStatus, 'pending_review');
+  assert.equal(submitted.isActive, false);
+  assert.equal((await fixture.store.list()).length, 0);
+  assert.equal((await fixture.store.searchChunks('policy')).records.length, 0);
+  await assert.rejects(
+    fixture.store.updateManagerDraft(original.id, {
+      sourceType: 'office_verified_information', title: edited.title,
+      issuingOffice: edited.issuingOffice, supportingReferenceUrl: edited.supportingReferenceUrl,
+      content: `${edited.content} Changed.`, expectedRevision: submitted.revision,
+    }, { actor: manager }),
+    { status: 409 },
+  );
+  const repeated = await fixture.store.submitManagerDraft(original.id, { actor: manager, expectedRevision: submitted.revision });
+  assert.equal(repeated.draftVersion, submitted.draftVersion);
+});
+
+test('Knowledge Manager draft validation and ownership reject unsafe source mutations', async () => {
+  const fixture = setup();
+  await assert.rejects(fixture.store.createManagerDraft({
+    sourceType: 'official_webpage', title: 'Unsupported', issuingOffice: 'Test Office',
+    supportingReferenceUrl: fixtureUrl, content: initialText,
+  }, { actor }), { status: 400 });
+  await assert.rejects(fixture.store.createManagerDraft({
+    sourceType: 'office_verified_information', title: 'Missing governance fields', content: initialText,
+  }, { actor }), { status: 400 });
+  const draft = await fixture.store.createManagerDraft({
+    sourceType: 'office_verified_information', title: 'Owned test source', issuingOffice: 'Test Office',
+    supportingReferenceUrl: fixtureUrl, content: initialText,
+  }, { actor });
+  await assert.rejects(fixture.store.updateManagerDraft(draft.id, {
+    sourceType: 'office_verified_information', title: 'Forged edit', issuingOffice: 'Test Office',
+    supportingReferenceUrl: fixtureUrl, content: initialText, expectedRevision: draft.revision,
+  }, { actor: null }), { status: 403 });
 });
 
 test('verified lexical retrieval rejects an unknown office matched only by generic directory words', async () => {
@@ -160,14 +247,45 @@ test('Atlas candidates are gated by activeVersion and verification after vector 
   assert.equal(result.mode, 'hybrid-atlas'); assert.ok(result.records.every((item) => item.version === 2));
 });
 
-test('MongoDB read failures visibly fall back to demo; writes never pretend to persist', async () => {
-  const fixture = setup(); fixture.connection.controls.failReads = true;
+test('explicit demo read failures visibly fall back; writes never pretend to persist', async () => {
+  const fixture = setup({ config: { NODE_ENV: 'test', KNOWLEDGE_DEMO_ENABLED: 'true' } }); fixture.connection.controls.failReads = true;
   const result = await fixture.store.searchChunks('certificate');
   assert.equal(result.mode, 'demo'); assert.equal(result.records[0].dataStatus, 'demo_unverified');
   const missing = createKnowledgeStore(null, { logger: quiet });
   await assert.rejects(missing.createSource({ sourceType: 'office_verified_information', title: 'TEST', content: initialText }, { actor }), { status: 503 });
   fixture.connection.controls.failReads = false; fixture.connection.controls.failWrites = true;
   await assert.rejects(fixture.store.createSource({ sourceType: 'office_verified_information', title: 'TEST', content: initialText }, { actor }), { status: 503 });
+});
+
+test('production and default development database failures reject every public read without demo fallback', async () => {
+  for (const config of [{ NODE_ENV: 'production' }, { NODE_ENV: 'production', KNOWLEDGE_DEMO_ENABLED: 'true' }, { NODE_ENV: 'development' }, { NODE_ENV: 'test', KNOWLEDGE_DEMO_ENABLED: 'false' }, {}]) {
+    const fixture = setup({ config }); fixture.connection.controls.failReads = true;
+    for (const read of [() => fixture.store.list(), () => fixture.store.searchDocuments(), () => fixture.store.searchChunks('certificate'), () => fixture.store.getDocumentFile('missing')]) {
+      await assert.rejects(read(), { status: 503 });
+    }
+    assert.equal(fixture.store.databaseStatus, 'unavailable');
+  }
+});
+
+test('missing knowledge persistence requires explicit development demo opt-in even when the store is constructed directly', async () => {
+  for (const config of [{}, { NODE_ENV: 'production', KNOWLEDGE_DEMO_ENABLED: 'true' }, { NODE_ENV: 'development' }]) {
+    const store = createKnowledgeStore(null, { logger: quiet, config });
+    await assert.rejects(store.list(), { status: 503 });
+    assert.equal(store.databaseStatus, 'unavailable');
+  }
+  const store = createKnowledgeStore(null, { logger: quiet, config: { NODE_ENV: 'development', KNOWLEDGE_DEMO_ENABLED: 'true' } });
+  assert.equal(store.databaseStatus, 'demo-fallback');
+  assert.ok((await store.list()).every((item) => item.dataStatus === 'demo_unverified'));
+});
+
+test('a recovered production database resumes real reads instead of retaining a synthetic replacement', async () => {
+  const fixture = setup({ config: { NODE_ENV: 'production' } }); const source = await official(fixture);
+  fixture.connection.controls.failReads = true;
+  await assert.rejects(fixture.store.list(), { status: 503 });
+  fixture.connection.controls.failReads = false;
+  const records = await fixture.store.list();
+  assert.deepEqual(records.map((record) => record.id), [source.id]);
+  assert.equal(records[0].dataStatus, 'verified'); assert.equal(fixture.store.databaseStatus, 'connected');
 });
 
 test('metadata edits cannot set verification or forged source-check fields', async () => {

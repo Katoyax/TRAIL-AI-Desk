@@ -1,16 +1,20 @@
+import { Typography } from '../constants/typography';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from './app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Brand } from '../constants/brand';
+import { Brand, DeskRadius, DeskSpace, DeskStatus } from '../constants/brand';
+import { ActionButton, controlStyles } from './ui-controls';
 
-export function DeskForm({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+// Provides the existing keyboard-aware account form shell without changing navigation.
+export function DeskForm({ title, description, children, backHref = '/' }: { title: string; description: string; children: ReactNode; backHref?: '/' | '/staff-login' }) {
   const insets = useSafeAreaInsets();
 
   return (
     <KeyboardAvoidingView style={formStyles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <View style={[formStyles.header, { paddingTop: insets.top + 14 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to sign in" onPress={() => router.replace('/')} style={({ pressed }) => [formStyles.back, pressed && formStyles.pressed]}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to sign in" onPress={() => router.replace(backHref)} style={({ pressed }) => [formStyles.back, pressed && formStyles.pressed]}>
           <Text style={formStyles.backText}>‹</Text>
         </Pressable>
         <View><Text style={formStyles.headerText}>TRAIL AI Desk</Text><Text style={formStyles.headerCaption}>USTP · Student information assistant</Text></View>
@@ -29,14 +33,9 @@ export function DeskForm({ title, description, children }: { title: string; desc
   );
 }
 
+// Preserves the existing form action API while sharing button states and sizing.
 export function FormButton({ label, onPress, loading, disabled }: { label: string; onPress: () => void; loading?: boolean; disabled?: boolean }) {
-  const unavailable = Boolean(disabled || loading);
-  return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: unavailable, busy: Boolean(loading) }} disabled={unavailable} onPress={onPress} style={({ pressed }) => [formStyles.button, unavailable && formStyles.buttonDisabled, pressed && formStyles.pressed]}>
-      {loading && <ActivityIndicator color={Brand.surface} size="small" />}
-      <Text style={formStyles.buttonText}>{label}</Text>
-    </Pressable>
-  );
+  return <ActionButton label={label} onPress={onPress} loading={loading} disabled={disabled} comfortable style={formStyles.buttonSpacing} />;
 }
 
 export const formStyles = StyleSheet.create({
@@ -50,16 +49,14 @@ export const formStyles = StyleSheet.create({
   card: { backgroundColor: Brand.surface, borderWidth: 1, borderColor: Brand.line, borderRadius: 22, padding: 24 },
   accent: { width: 36, height: 4, borderRadius: 2, backgroundColor: Brand.gold, marginBottom: 22 },
   eyebrow: { color: Brand.blue, fontSize: 12, fontWeight: '800', letterSpacing: 1.3, marginBottom: 10 },
-  title: { color: Brand.ink, fontSize: 28, lineHeight: 35, fontWeight: '800' },
+  title: { color: Brand.ink, ...Typography.pageTitle },
   description: { color: Brand.muted, fontSize: 15, lineHeight: 23, marginTop: 10, marginBottom: 20 },
-  label: { color: Brand.ink, fontSize: 14, fontWeight: '700', marginTop: 14, marginBottom: 9 },
-  input: { minHeight: 52, borderWidth: 1, borderColor: Brand.inputBorder, borderRadius: 12, padding: 14, fontSize: 15, color: Brand.ink, backgroundColor: Brand.surface },
+  label: { color: Brand.ink, marginTop: 14, marginBottom: 9, ...Typography.label },
+  input: controlStyles.input,
   hint: { color: Brand.muted, fontSize: 12, lineHeight: 19, marginTop: 12 },
   error: { color: Brand.error, fontSize: 14, lineHeight: 21, marginTop: 14 },
-  success: { color: Brand.success, fontSize: 14, lineHeight: 22, padding: 16, backgroundColor: '#E6F6EE', borderRadius: 12, marginBottom: 12 },
-  button: { minHeight: 52, backgroundColor: Brand.navy, borderRadius: 12, marginTop: 22, padding: 14, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { color: Brand.surface, fontSize: 15, fontWeight: '800', textAlign: 'center' },
-  buttonDisabled: { backgroundColor: Brand.disabled },
+  success: { color: DeskStatus.success.text, ...Typography.label, padding: DeskSpace.md, backgroundColor: DeskStatus.success.surface, borderRadius: DeskRadius.input, marginBottom: 12 },
+  buttonSpacing: { marginTop: 22 },
   pressed: { opacity: 0.85 },
   dim: { opacity: 0.7 },
   link: { minHeight: 48, color: Brand.blue, fontSize: 14, lineHeight: 22, fontWeight: '700', paddingVertical: 15, textAlign: 'center' },

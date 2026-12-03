@@ -1,6 +1,8 @@
+import { Typography } from '../constants/typography';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AppText as Text } from '../components/app-text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { demoKnowledge } from '../data/demo-knowledge';
 import { SourceCard } from '../components/source-card';
@@ -121,10 +123,10 @@ const styles = StyleSheet.create({
   categoryText: { color: Brand.muted, fontSize: 13, lineHeight: 19, fontWeight: '700' },
   categoryTextActive: { color: Brand.surface },
   sectionHeading: { marginBottom: 18 },
-  title: { color: Brand.ink, fontSize: 23, lineHeight: 30, fontWeight: '800' },
+  title: { color: Brand.ink, ...Typography.pageTitle },
   description: { color: Brand.muted, fontSize: 15, lineHeight: 23, marginTop: 8, maxWidth: 700 },
   card: { backgroundColor: Brand.surface, borderColor: Brand.line, borderWidth: 1, borderRadius: 18, padding: 22, marginBottom: 14 },
-  cardTitle: { color: Brand.ink, fontSize: 17, lineHeight: 25, fontWeight: '800', marginBottom: 9 },
+  cardTitle: { color: Brand.ink, marginBottom: 9, ...Typography.cardHeading },
   body: { color: Brand.muted, fontSize: 15, lineHeight: 24 },
   footnote: { color: Brand.muted, fontSize: 12, lineHeight: 19, marginTop: 12 },
   notice: { padding: 16, backgroundColor: Brand.goldPale, borderRadius: 12, marginBottom: 18, borderLeftWidth: 3, borderLeftColor: Brand.gold },

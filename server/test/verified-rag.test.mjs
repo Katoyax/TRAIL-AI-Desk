@@ -1,15 +1,16 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { createApiServer } from '../src/app.mjs';
 import { rankKnowledge } from '../src/rag/retrieval.mjs';
 import { targetDate, noAnnouncementAnswer, hasCurrentEventEvidence } from '../src/rag/freshness.mjs';
-import { validateSourceMetadata } from '../src/db/knowledge-store.mjs';
+import { validateSourceMetadata, createKnowledgeStore } from '../src/db/knowledge-store.mjs';
 import { generateAnswer } from '../src/ai/generate.mjs';
 import { createEmbedder } from '../src/ai/embeddings.mjs';
 import { createRateLimiter } from '../src/security/rate-limit.mjs';
-import { createKnowledgeStore } from '../src/db/knowledge-store.mjs';
-import { createMemoryKnowledgeConnection } from './helpers/memory-knowledge.mjs';
+import { createMemoryKnowledgeConnection, seedManagerOffice } from './helpers/memory-knowledge.mjs';
 import { extractText } from '../src/ingestion/extract.mjs';
+import { createStudentChatAuth } from './helpers/student-chat-auth.mjs';
 
 // Synthetic test evidence only; these records never seed a running database.
 const fixture = { id: 'test-office', title: 'TEST document request', category: 'Procedures', content: 'TEST ONLY: Document requests require the approved request form.',
@@ -17,25 +18,29 @@ const fixture = { id: 'test-office', title: 'TEST document request', category: '
   keywords: ['document', 'request', 'requirements', 'form'], dataStatus: 'verified', verificationStatus: 'verified', isActive: true,
   metadata: { verifiedAt: '2026-10-04T01:00:00Z', verifiedBy: 'test-reviewer' }, lastChecked: '2026-10-04T01:00:00Z' };
 const servers = [];
+const authorizations = new Map();
 const silent = { info() {}, warn() {}, error() {} };
 async function api(records = [fixture], options = {}) {
+  const student = await createStudentChatAuth();
   const knowledgeStore = {
     databaseStatus: 'connected',
     list: async () => records,
     searchChunks: async (question) => ({ records: rankKnowledge(question, records).map(({ record, score }) => ({ ...record, score })), mode: 'lexical' }),
     freshnessSummary: async () => options.summary || { sourcesChecked: [] },
   };
-  const server = createApiServer({ knowledgeStore, aiConfig: {}, logger: silent, now: () => new Date('2026-10-04T04:00:00Z'), ...options });
+  const server = createApiServer({ knowledgeStore, aiConfig: {}, logger: silent, now: () => new Date('2026-10-04T04:00:00Z'), ...options, authService: { ...student.authService, ...options.authService } });
   server.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   servers.push(server);
-  return `http://127.0.0.1:${server.address().port}`;
+  const base = `http://127.0.0.1:${server.address().port}`;
+  authorizations.set(base, student.authorization);
+  return base;
 }
 async function ask(base, question, conversation = []) {
-  const response = await fetch(`${base}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, conversation }) });
+  const response = await fetch(`${base}/api/chat`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: authorizations.get(base) }, body: JSON.stringify({ question, conversation }) });
   return { status: response.status, body: await response.json() };
 }
-afterEach(async () => { await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve)))); });
+afterEach(async () => { await Promise.all(servers.splice(0).map((server) => new Promise((resolve) => server.close(resolve)))); authorizations.clear(); });
 
 test('verified questions cite reviewed retrieved evidence and extract without AI credentials', async () => {
   const { body } = await ask(await api(), 'What form is required for document requests?');
@@ -154,45 +159,49 @@ test('check summaries discard missing timestamps instead of fabricating a check'
   assert.deepEqual(result.verification.sourcesChecked, []);
 });
 
-test('document ingestion, version-bound review, metadata re-review and safe download are wired through HTTP', async () => {
+test('manager draft submission stays private while existing published documents remain downloadable', async () => {
   const connection = createMemoryKnowledgeConnection();
   const store = createKnowledgeStore(connection, { logger: silent, config: {} });
-  const base = await api([], { knowledgeStore: store, authService: { requireAdmin: async () => ({ id: 'test-admin', role: 'admin' }) } });
+  const manager = { id: 'test-manager', role: 'knowledge_manager' };
+  seedManagerOffice(connection, manager);
+  const published = await store.createSource({ sourceType: 'uploaded_document', title: 'TEST published memo', category: 'Procedures', issuingOffice: 'TEST office', documentNumber: 'TEST-ONLY', upload: { filename: 'test-only.txt', mimeType: 'text/plain', data: Buffer.from(fixture.content).toString('base64') } }, { actor: { id: 'test-fixture-reviewer' } });
+  await store.verifySource(published.id, { actor: { id: 'test-fixture-reviewer' } });
+  const base = await api([], { connection, knowledgeStore: store, authService: { requireKnowledgeManager: async () => manager } });
   const post = async (path, body, method = 'POST') => {
     const response = await fetch(`${base}${path}`, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     return { status: response.status, body: await response.json() };
   };
-  const added = await post('/api/admin/sources', { sourceType: 'uploaded_document', title: 'TEST document request memo', category: 'Procedures', issuingOffice: 'TEST office', documentNumber: 'TEST-ONLY', upload: { filename: 'test-only.txt', mimeType: 'text/plain', data: Buffer.from(fixture.content).toString('base64') } });
+  const added = await post('/api/knowledge-manager/sources', { sourceType: 'office_verified_information', title: 'TEST draft procedure', issuingOffice: 'TEST office', supportingReferenceUrl: 'https://www.ustp.edu.ph/', content: 'TEST ONLY: New draft procedure.' });
   assert.equal(added.status, 201);
   const id = added.body.source.id;
-  assert.deepEqual((await (await fetch(`${base}/api/knowledge`)).json()).items, []);
+  assert.equal(added.body.source.draftStatus, 'draft');
+  assert.equal((await (await fetch(`${base}/api/knowledge`)).json()).items.length, 1);
   assert.equal((await fetch(`${base}/api/documents/${id}`)).status, 404);
-  assert.equal((await post(`/api/admin/sources/${id}/verify`, {})).status, 400);
-  const verified = await post(`/api/admin/sources/${id}/verify`, { expectedVersion: added.body.source.version, expectedRevision: added.body.source.revision });
-  assert.equal(verified.status, 200);
-  assert.equal(verified.body.source.dataStatus, 'verified');
-  const download = await fetch(`${base}/api/documents/${id}`);
+  const submitted = await post(`/api/knowledge-manager/sources/${id}/submit`, { expectedRevision: added.body.source.revision });
+  assert.equal(submitted.status, 410);
+  assert.equal((await (await fetch(`${base}/api/knowledge`)).json()).items.length, 1);
+  assert.equal((await fetch(`${base}/api/documents/${id}`)).status, 404);
+  const download = await fetch(`${base}/api/documents/${published.id}`);
   assert.equal(download.status, 200);
   assert.match(download.headers.get('content-disposition'), /^attachment;/);
   assert.equal(await download.text(), fixture.content);
-  const edited = await post(`/api/admin/sources/${id}`, { issuingOffice: 'TEST corrected office' }, 'PATCH');
-  assert.equal(edited.body.source.dataStatus, 'unverified');
-  assert.equal((await post(`/api/admin/sources/${id}/verify`, { expectedVersion: verified.body.source.version, expectedRevision: verified.body.source.revision })).status, 409);
-  assert.equal((await fetch(`${base}/api/documents/${id}`)).status, 404);
 });
 
-test('manual HTTP refresh preserves flat source response and reports no change', async () => {
+test('retired HTTP refresh cannot invoke source fetching or mutate published knowledge', async () => {
   const connection = createMemoryKnowledgeConnection();
-  const store = createKnowledgeStore(connection, { logger: silent, config: {}, fetchSource: async () => ({ bytes: Buffer.from(fixture.content), contentType: 'text/plain', sourceUrl: 'https://www.ustp.edu.ph/' }) });
+  let fetched = 0;
+  const store = createKnowledgeStore(connection, { logger: silent, config: {}, fetchSource: async () => { fetched++; return { bytes: Buffer.from(fixture.content), contentType: 'text/plain', sourceUrl: 'https://www.ustp.edu.ph/' }; } });
   const actor = { id: 'test-admin', role: 'admin' };
   const source = await store.createSource({ sourceType: 'official_webpage', title: fixture.title, sourceUrl: 'https://www.ustp.edu.ph/' }, { actor });
   await store.verifySource(source.id, { actor });
+  const fetchesBeforeRequest = fetched;
   const base = await api([], { knowledgeStore: store, authService: { requireAdmin: async () => actor } });
   const response = await fetch(`${base}/api/admin/sources/${source.id}/refresh`, { method: 'POST' });
   const body = await response.json();
-  assert.equal(body.status, 'unchanged');
-  assert.equal(body.source.id, source.id);
-  assert.equal(body.source.version, 1);
+  assert.equal(response.status, 404);
+  assert.equal(body.error, 'Administrative route not found.');
+  assert.equal(fetched, fetchesBeforeRequest);
+  assert.equal((await store.list())[0].version, 1);
 });
 
 test('document embeddings use bounded batches and keep chunk order', async () => {

@@ -19,8 +19,9 @@ export function toPublicKnowledge(record) {
   const dataStatus = record.demo === true || record.dataStatus === 'demo_unverified'
     ? 'demo_unverified'
     : explicitlyVerified && record.isActive !== false && record.active !== false
-      && typeof metadata.verifiedAt === 'string' && !Number.isNaN(Date.parse(metadata.verifiedAt))
-      && typeof metadata.verifiedBy === 'string' && metadata.verifiedBy.trim().length > 0
+      && ((typeof metadata.verifiedAt === 'string' && !Number.isNaN(Date.parse(metadata.verifiedAt))
+      && typeof metadata.verifiedBy === 'string' && metadata.verifiedBy.trim().length > 0)
+      || (metadata.publicationMethod === 'office_manager_publication' && typeof metadata.publishedAt === 'string' && Number.isFinite(Date.parse(metadata.publishedAt)) && typeof metadata.publishedBy === 'string' && metadata.publishedBy.trim().length > 0))
       ? 'verified'
       : 'unverified';
   const title = record.documentTitle || record.title || '';
@@ -71,6 +72,7 @@ export function toPublicKnowledge(record) {
     viewUrl: dataStatus === 'verified' && (record.fileAvailable || record.fileName)
       ? `/api/documents/${String(record.sourceId ?? record.id ?? record._id ?? '')}` : '',
     ...(record.chunkId ? { chunkId: record.chunkId } : {}),
+    ...(record.publicationGeneration ? { publicationGeneration: record.publicationGeneration, activeVersion: record.activeVersion } : {}),
     ...(Array.isArray(record.embedding) ? { embedding: record.embedding } : {}),
     ...(typeof record.lexicalScore === 'number' ? { lexicalScore: record.lexicalScore } : {}),
     ...(typeof record.vectorScore === 'number' ? { vectorScore: record.vectorScore } : {}),

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState, useSyncExternalStore } from 'react';
-import { Pressable, Text, TextInput } from 'react-native';
+import { Pressable, TextInput } from 'react-native';
+import { AppText as Text } from '../components/app-text';
 import { DeskForm, FormButton, formStyles as styles } from '../components/desk-form';
 import { resetPassword } from '../services/auth';
 
@@ -30,12 +31,12 @@ export default function ResetPasswordScreen() {
     finally { setLoading(false); }
   };
   return <DeskForm title="Reset password" description="Choose a new password for your TRAIL account. Each reset link expires and can be used once.">
-    {!hasHydrated ? <Text style={styles.hint}>Loading reset link…</Text> : message ? <><Text accessibilityRole="alert" style={styles.success}>{message}</Text><FormButton label="Return to sign in" onPress={() => router.replace('/')} /></> : !usableToken ? <><Text accessibilityRole="alert" style={styles.error}>This reset link is missing or invalid. Request a new link.</Text><FormButton label="Request a new reset link" onPress={() => router.replace('/forgot-password')} /></> : <>
+    {!hasHydrated ? <Text style={styles.hint}>Loading reset link…</Text> : message ? <><Text accessibilityRole="alert" style={styles.success}>{message}</Text><FormButton label="Return to sign in" onPress={() => router.replace('/')} /></> : !usableToken ? <><Text accessibilityRole="alert" style={styles.error}>This reset link is missing or invalid. Request Admin assistance to recover your account.</Text><FormButton label="Request password assistance" onPress={() => router.replace('/forgot-password')} /></> : <>
       <Text style={styles.label}>New password</Text><TextInput accessibilityLabel="New password" value={password} onChangeText={(value) => { setPassword(value); setError(''); }} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={128} editable={!loading} style={styles.input} />
       <Text style={styles.hint}>Use 12–128 characters. A long, unique passphrase is a good choice.</Text>
       <Text style={styles.label}>Confirm password</Text><TextInput accessibilityLabel="Confirm password" value={confirmation} onChangeText={(value) => { setConfirmation(value); setError(''); }} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="new-password" maxLength={128} editable={!loading} style={styles.input} onSubmitEditing={submit} />
       {error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}<FormButton label={loading ? 'Resetting password…' : 'Reset password'} onPress={submit} loading={loading} />
-      <Pressable accessibilityRole="button" onPress={() => router.replace('/forgot-password')}><Text style={styles.link}>Request a new reset link</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.replace('/forgot-password')}><Text style={styles.link}>Request password assistance</Text></Pressable>
     </>}
   </DeskForm>;
 }

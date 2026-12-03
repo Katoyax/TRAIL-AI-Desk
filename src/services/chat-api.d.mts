@@ -31,4 +31,5 @@ export function requestChat(
   question: string,
   conversation: { role: 'user' | 'assistant'; content: string }[],
   fetcher?: typeof fetch,
+  token?: string,
 ): Promise<ChatResponse>;
