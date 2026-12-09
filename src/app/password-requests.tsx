@@ -3,6 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import AdminWorkspaceLayout from '../components/admin-workspace-layout';
 import { AppText as Text } from '../components/app-text';
 import { ActionButton, FormField, StatusBadge } from '../components/ui-controls';
 import { Brand } from '../constants/brand';
@@ -209,16 +210,9 @@ export default function PasswordRequestsScreen() {
   };
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.brand}>TRAIL AI Desk</Text>
-          <Text style={styles.headerSubtitle}>Administrator Workspace</Text>
-        </View>
-        <ActionButton label="Back to dashboard" onPress={handleBack} variant="inverse" />
-      </View>
-
+    <AdminWorkspaceLayout activeRoute="/password-requests" scroll={false}>
       <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.pageActions}><ActionButton label="Back to dashboard" onPress={handleBack} variant="secondary" /></View>
         <Text style={styles.eyebrow}>ACCOUNT RECOVERY</Text>
         <Text accessibilityRole="header" style={styles.title}>Password Reset Requests</Text>
         <Text style={styles.subtitle}>
@@ -325,16 +319,13 @@ export default function PasswordRequestsScreen() {
           </View>
         )}
       </ScrollView>
-    </View>
+    </AdminWorkspaceLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Brand.canvas },
-  header: { backgroundColor: Brand.navy, paddingHorizontal: 28, paddingVertical: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 16 },
-  brand: { color: Brand.surface, fontSize: 20, fontWeight: '800' },
-  headerSubtitle: { color: Brand.onNavy, fontSize: 12, marginTop: 4 },
-  content: { width: '100%', maxWidth: 960, alignSelf: 'center', padding: 24, paddingBottom: 64 },
+  pageActions: { alignItems: 'flex-start', marginBottom: 16 },
+  content: { width: '100%', maxWidth: 1160, alignSelf: 'center', padding: 24, paddingBottom: 64 },
   eyebrow: { color: Brand.blue, fontSize: 12, fontWeight: '800', letterSpacing: 1.3, marginTop: 12, marginBottom: 10 },
   title: { color: Brand.navy, ...Typography.pageTitle },
   subtitle: { color: Brand.muted, fontSize: 15, lineHeight: 24, marginTop: 10, marginBottom: 18 },

@@ -1,3 +1,4 @@
+import { createMemoryActivityStore } from './helpers/memory-activity.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -160,7 +161,7 @@ test('Office HTTP routes require real active Admin sessions and support safe CRU
     await memory.createSession({ tokenHash: hashToken(token), userId: id, credentialVersion: revoked ? 0 : 1,
       createdAt: new Date(), expiresAt: new Date(Date.now() + (expired ? -60000 : 60000)) });
   }
-  const server = createApiServer({ connection: f.connection, authService: auth, knowledgeStore: {}, logger: { error() {} }, config: {} });
+  const server = createApiServer({ activityStore: createMemoryActivityStore(), connection: f.connection, authService: auth, knowledgeStore: {}, logger: { error() {} }, config: {} });
   server.listen(0, '127.0.0.1'); await new Promise((resolve) => server.once('listening', resolve));
   const request = async (path, method = 'GET', body, token = tokens.admin) => {
     const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/admin/offices' + path, {

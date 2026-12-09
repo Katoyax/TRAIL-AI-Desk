@@ -1,5 +1,85 @@
 # TRAIL AI Desk — Application Flows and Navigation
 
+## Admin activity review (2026-12-09)
+
+Admin sidebar -> Activity Logs opens `/admin-activity-logs` inside the existing persistent Admin frame. The verified Admin session loads the newest 20 events. Apply category/result/date/Admin-reference filters, expand a row to inspect safe references, or Load more; Refresh restarts the list. Loading, empty and unavailable results are distinct. Session/filter replacement aborts prior reads and prevents stale events returning after logout. Student, KBM and demo sessions cannot access this page or its API.
+
+New account/password/office/assignment actions first create an unconfirmed journal intent, then record the service result. Initial log unavailability blocks the action; finalization failure preserves the original response and may retain uncertainty. Check the affected record before repeating an unconfirmed operation. Knowledge/announcements, historical activity and login events are outside scope. No phase advancement is implied.
+
+## Activity Logs menu placement (2026-12-07)
+
+Activity Logs is removed from KBM navigation and appears in Admin's ADMINISTRATION section as Planned/disabled. There is no new route, data read or audit action to invoke. Existing Admin/KBM working destinations, current-section behavior, profile links and unsaved-navigation protections remain unchanged. This supersedes earlier references listing Activity Logs in KBM.
+
+## Admin and KBM profile navigation (2026-12-07)
+
+Admin ACCOUNT → My Profile, or its header avatar → `/admin-profile`, shows the current Admin's name, email and Administrator account label inside AdminWorkspaceLayout. The new route remains under the existing non-demo Admin protected group and has a matching screen-level role check. Its active menu/breadcrumb indicates My Profile; Dashboard and all management links remain available.
+
+KBM My Profile and the header avatar open its existing dashboard profile panel. The Student-style card displays current account identity and token-scoped assigned Office state, including truthful loading/unavailable/unassigned text. Avatar navigation from a dirty source editor uses its existing Save / Discard / Cancel path. Profiles are read-only; Student navigation/design remains unchanged.
+
+## Single Knowledge Base destination (2026-12-07)
+
+KBM now reaches document import through Knowledge Base only; Upload Documents is removed from its menu. The protected legacy `/knowledge-document-upload` URL redirects to `/knowledge-source-management`, preserving older bookmarks without a duplicate editor or unselected sidebar section. KBM Announcements and Admin Student accounts remain available through their normal menu items after removing the redundant top yellow shortcuts. Student navigation/actions remain unchanged. Existing unsaved-draft navigation and protected-route guards remain.
+
+## Separate KBM destinations with consistent Student/Admin styling (2026-12-07)
+
+The owner's screenshot defines menu labels, not a separate purple theme. Every working KBM menu destination keeps the Student/Admin-style frame, selected item, desktop collapse and mobile drawer. Existing route names remain. Knowledge Base and Upload Documents show ordinary knowledge only. Announcements opens `/kb-announcements` with its own list, New announcement action, dates/topic/manual message form, preview and existing publication/version controls. Knowledge Base no longer offers New announcement or permits changing Category to Announcements; it preserves edits and directs the manager to that menu. A stale detail response of the wrong content kind cannot open in the other workspace.
+
+Shared draft actions are implemented in OfficeContentWorkspace rather than importing one route from another. Announcement metadata defaults still require verified Office assignment. Source-type filtering also applies to each workspace's Trash list; no records are moved or deleted. Sidebar transitions and logout retain Save / Discard / Cancel. This supersedes the earlier mixed Knowledge Base list behavior below; account/Office/backend rules are unchanged.
+
+## Historical KBM reference menu — superseded (2026-12-07)
+
+The shared KBM menu links Dashboard, Knowledge Base (`/knowledge-source-management`), Upload Documents (`/knowledge-document-upload`), Announcements (`/kb-announcements`) and read-only My Profile (`/kb-manager-dashboard?panel=profile`). Each destination retains the sidebar/drawer and selected item. Choosing the current section only closes the drawer; another section replaces the departing route.
+
+Upload retains private preview, explicit extraction acceptance and draft save. Announcements initializes dated metadata after verifying the assigned Office and lists announcement sources. Upload view excludes announcements; the general Knowledge Base retains all source types. Editor menu navigation and Logout use Save / Discard / Cancel; failed saves stay in the editor. Expired-session cleanup still bypasses draft prompts. Archive, activity and settings entries remain Planned/disabled.
+
+## Consistent Admin menu navigation (2026-12-07)
+
+Admin Dashboard → any sidebar destination now opens the existing protected management page inside the same visual frame. Dashboard, Student accounts, KB Manager accounts, password requests, University offices and Office assignments all retain the full menu, current-section highlight, shared account/header treatment and logout. On narrow screens Open navigation exposes the drawer; selecting a destination or the current section closes it. Desktop collapse/expand remains available on every page.
+
+Sidebar destination changes use route replacement so the departing page is not added as a hidden entry containing one-time credentials. Existing in-page Back to dashboard actions still perform their original credential clearing. Each management page retains its own scroll container, form inputs, confirmations, search/retry and data/session handling. Shared layout does not grant any role or backend permission. See TESTING.md for current regression evidence and pending rendered acceptance.
+
+## Admin dashboard presentation alignment (2026-12-07)
+
+The owner-authorized UI update keeps Admin login → Dashboard → existing Student/KB Manager accounts, password requests, Offices and assignments destinations. Manage students and filtered account-management actions use the same existing protected routes. Search, current-list limits, counts, partial failures, retry and logout keep their existing behavior.
+
+The Admin dashboard now uses the Student-style sidebar/header frame. Desktop users can collapse/expand the sidebar; narrow screens use Open navigation → choose destination / Close / dismiss backdrop. Settings stays Planned and disabled. The account footer shows the Admin name, initials and role; logout still clears the current session and returns to Staff login. Source governance, account mutation services, role guards and database behavior are unchanged. See TESTING.md for current synthetic evidence and the outstanding rendered acceptance checkpoint.
+
+## Saved Student chat flow (2026-12-07)
+
+Real Student sign-in → authenticated metadata load → Chat History → open owned conversation → load transcript → continue with its saved revision. New chat creates a temporary empty entry; its first completed exchange creates the database record. A successful response includes the committed exchange, preserving its text and citations after logout/relogin or reload for that account. Logout clears the visible session, leaving saved conversations intact. Old memory-only chats are not recovered.
+
+History has loading/error/refresh and Load older chats controls. Selecting unavailable details or an uncertain save blocks sending until Reopen saved chat succeeds or the Student starts a new chat. Delete chat → Confirm delete / Cancel is separate from logout and removes only the selected owned transcript. Demo remains session-only. Older answers are labeled historical rather than current official evidence. Actual Atlas/browser acceptance is pending; see TESTING.md.
+
+## Consistent Student navigation (2026-12-07)
+
+Student resources now share one sidebar/header with the desk's chat/history/profile/settings panels and My Concerns preview. Moving between University Information, Offices and Services, Procedures & Requirements, Academic Calendar, Official Announcements and About / Help changes the content and active navigation indicator while retaining the resource frame. All six sections are available from the sidebar. The prior standalone Information header/category strip is removed.
+
+On desktop the common menu can collapse to an icon rail; on narrow screens Open navigation opens its drawer and selecting an item or dismissing it closes the drawer. AI Assistant/Profile/Settings/History update the current desk panel when already there and use its existing route otherwise. Create new chat reuses the current desk handler or starts a conversation before navigating back, with pending-answer protection. My Concerns keeps its current temporary preview/edit flow and truthful non-submission notice. Existing source/session/date/publication/access rules remain. See DESIGN.md and TESTING.md for implementation evidence and rendered-verification limits.
+
+## Dedicated announcement storage update (2026-12-07)
+
+The visible KBM draft/preview/save/publish/withdraw and Student announcement card flows stay the same. A new manual announcement save stores its source record in trail_db.announcements; ordinary knowledge drafts remain in knowledge_sources. Version history and retrieval chunks stay shared. The same Manager and Student endpoints read supported old and new records. Existing notices are not moved automatically. Storage separation does not make drafts or out-of-period announcements visible and does not establish why the owner's earlier notice was absent. See DATABASE.md and TESTING.md.
+
+## Manual announcement flow update (2026-12-07)
+
+Assigned KBM: New announcement → type title/message → choose topic → complete official reference and issue/start/end dates → Preview announcement → Save draft → explicitly publish the saved version when appropriate. Issuing Office remains server-derived. There is no document-upload panel in announcement mode. Save alone does not release content; withdrawal, history and current Office checks retain the existing workflow.
+
+Student: Official Announcements → search or filter by issue month/year → View Details → read full message, period, Office and reference → close or refresh. Cards contain saved, currently eligible published records. The resource sidebar returns to existing chat/history/profile/settings and resource routes. Empty/error wording does not imply all university announcements are covered. See DESIGN.md for the owner-supplied layout; this supersedes the earlier generic announcement list presentation below.
+
+## Office announcement workflow (2026-12-07)
+
+Assigned active KBM -> Knowledge Source Management -> New announcement -> Office-derived issuer and Announcements category -> enter title/message/official reference plus issue/start/end calendar dates -> Preview announcement (no save or publication) -> Save draft -> inspect exact saved version -> Publish announcement with existing explicit confirmation. Scheduled periods stay unavailable until their Philippine start day. A later edit/period change requires a new saved version and explicit republishing; the previous public snapshot remains authoritative while eligible.
+
+Student -> Information desk -> Official announcements -> date-eligible published entries, newest issue date first -> inspect message, period, issuing Office and official reference. Refresh reloads published information; a mounted focused list refetches at Philippine midnight. Existing role-protected navigation and anonymous published-information GET policy remain. No empty result implies that the university issued no other updates.
+
+KBM -> saved published announcement -> Withdraw announcement -> enter reason -> Confirm unpublication -> catalog/AI eligibility revoked, versions/history retained. Expiry excludes the announcement on reads without deleting it or writing a new publication state. Revisions/restoration/deletion remain existing explicit source actions. Attachment persistence and notifications are deferred; no next phase or live acceptance was executed.
+
+## KBM document text import (2026-12-07)
+
+Assigned active KBM -> Knowledge Source Management -> new/editable private draft -> Upload PDF or Word -> choose PDF/`.docx` up to 5 MiB -> authenticated, Office-checked local backend extraction -> review text preview -> Use extracted text -> inspect/correct content and complete official provenance -> Save draft. File selection, preview and applying text do not create a source or publish anything. Existing explicit publication actions and retrieval gates remain separate. The binary document is not retained or made downloadable.
+
+Picker cancellation, parser failures and Discard document preview leave existing edits intact. Cancel document import releases the editor and rejects late results. Office/session changes invalidate pending previews; the backend repeats authority checks after parsing. No Gemini or embedding request occurs during import. `.doc` conversion and scanned-PDF OCR are outside this implementation.
+
 ## P01B-STUDENT-CHAT-AUTH-01 (2026-12-03)
 
 Student Login -> existing backend-issued bearer session -> Dashboard or AI Desk -> wait for existing session restoration -> `askTrail()` sends current credential in POST `/api/chat` authorization header -> backend verifies session/active account/credentialVersion/completed password change/exact Student role -> existing published-knowledge retrieval and answer/citation flow. Anonymous/invalid credentials stop with 401 and Staff/restricted Students stop with 403 before chat processing. Refusals, query limits and publication freshness/generation checks remain in their existing sequence after authentication.

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import AdminWorkspaceLayout from '../components/admin-workspace-layout';
 import { AppText as Text } from '../components/app-text';
 import { ActionButton, FormField, StatusBadge } from '../components/ui-controls';
 import { Brand } from '../constants/brand';
@@ -160,18 +161,12 @@ export default function StaffManagementScreen() {
   const twoColumns = width >= 900;
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.brand}>TRAIL AI Desk</Text>
-          <Text style={styles.headerSubtitle}>Administrator Workspace</Text>
-        </View>
-        <ActionButton label="Back to dashboard" onPress={() => { clearCredential(); router.replace('/admin-dashboard'); }} variant="inverse" />
-      </View>
+    <AdminWorkspaceLayout activeRoute="/staff-management" scroll={false}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.pageActions}><ActionButton label="Back to dashboard" onPress={() => { clearCredential(); router.replace('/admin-dashboard'); }} variant="secondary" /></View>
         <Text style={styles.eyebrow}>STAFF MANAGEMENT</Text>
         <Text accessibilityRole="header" style={styles.title}>Knowledge-Base Manager Accounts</Text>
-        <ActionButton label="Manage Office assignments" onPress={() => router.push('/office-assignments')} variant="inverse" />
+        <ActionButton label="Manage Office assignments" onPress={() => router.push('/office-assignments')} variant="secondary" />
         <Text style={styles.subtitle}>Provision the independent knowledge-governance role. This workflow cannot create Admin accounts.</Text>
 
         <View style={[styles.sections, twoColumns && styles.sectionsWide]}>
@@ -235,16 +230,13 @@ export default function StaffManagementScreen() {
 
         
       </ScrollView>
-    </View>
+    </AdminWorkspaceLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Brand.canvas },
-  header: { minHeight: 76, paddingHorizontal: 28, paddingVertical: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, backgroundColor: Brand.navy },
-  brand: { color: Brand.surface, fontSize: 20, fontWeight: '800' },
-  headerSubtitle: { color: Brand.onNavy, fontSize: 12, marginTop: 4 },
-  content: { width: '100%', maxWidth: 1120, alignSelf: 'center', padding: 24, paddingBottom: 64 },
+  pageActions: { alignItems: 'flex-start', marginBottom: 16 },
+  content: { width: '100%', maxWidth: 1160, alignSelf: 'center', padding: 24, paddingBottom: 64 },
   eyebrow: { color: Brand.blue, fontSize: 12, fontWeight: '800', letterSpacing: 1.3, marginTop: 12, marginBottom: 10 },
   title: { color: Brand.navy, ...Typography.pageTitle },
   subtitle: { color: Brand.muted, fontSize: 15, lineHeight: 24, marginTop: 10, marginBottom: 22 },

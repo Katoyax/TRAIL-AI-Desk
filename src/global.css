@@ -12,6 +12,51 @@ input, textarea, select {
   font-family: var(--font-display);
 }
 
+/* Blend navigation scrollbars into the dark sidebar without hiding the draggable thumb. */
+:is(#trail-student-navigation, #trail-admin-navigation, #trail-kbm-navigation) {
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: #718193 transparent;
+}
+
+:is(#trail-student-navigation, #trail-admin-navigation, #trail-kbm-navigation):is(:hover, :focus-within) {
+  scrollbar-color: #CBD8E4 transparent;
+}
+
+/* Older WebKit browsers use these parts instead of the standard scrollbar properties. */
+:is(#trail-student-navigation, #trail-admin-navigation, #trail-kbm-navigation)::-webkit-scrollbar {
+  width: 6px;
+  background: transparent;
+}
+
+:is(#trail-student-navigation, #trail-admin-navigation, #trail-kbm-navigation)::-webkit-scrollbar-track,
+:is(#trail-student-navigation, #trail-admin-navigation, #trail-kbm-navigation)::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+:is(#trail-student-navigation, #trail-admin-navigation, #trail-kbm-navigation)::-webkit-scrollbar-thumb {
+  background: #718193;
+  border-radius: 999px;
+}
+
+:is(#trail-student-navigation, #trail-admin-navigation, #trail-kbm-navigation)::-webkit-scrollbar-thumb:hover {
+  background: #CBD8E4;
+}
+
+:is(#trail-student-navigation, #trail-admin-navigation, #trail-kbm-navigation)::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Let high-contrast mode choose its own visible scrollbar colors and dimensions. */
+@media (forced-colors: active) {
+  :is(#trail-student-navigation, #trail-admin-navigation, #trail-kbm-navigation) {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
+}
+
 /* Keep browser keyboard navigation visible across all role interfaces. */
 :is([role='button'], [role='link'], [role='tab'], [role='radio'], [role='checkbox'], a, button, input, textarea, select):focus-visible {
   outline: 3px solid #1E6484 !important;

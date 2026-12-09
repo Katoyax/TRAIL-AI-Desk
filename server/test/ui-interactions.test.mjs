@@ -47,27 +47,42 @@ async function screen(file, role, overrides = {}) {
   new Function('exports', ts.transpileModule(await readFile(new URL('src/constants/brand.ts', root), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(brandExports);
   const typographyExports = {};
   new Function('exports', 'require', ts.transpileModule(await readFile(new URL('src/constants/typography.ts', root), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(typographyExports, () => ({ Platform: { select: (values) => values.web } }));
+  const announcementExports = {};
+  new Function('exports', ts.transpileModule(await readFile(new URL('src/services/announcements.ts', root), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(announcementExports);
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const modules = {
     '../../assets/images/ustp-logo.jpg': 'synthetic-logo',
     react,
     'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'Fragment' },
     'react-native': { ActivityIndicator: 'Spinner', Image: 'Image', Modal: 'Modal', Switch: 'Switch', KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: env.platform ?? 'web' }, Pressable: 'Pressable', ScrollView: 'ScrollView', TextInput: 'Input', View: 'View', StyleSheet: { create: (value) => value }, useWindowDimensions: () => ({ width: env.width ?? 1200 }) },
-    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView' },
+    'react-native-safe-area-context': { SafeAreaView: 'SafeAreaView', useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) },
     'expo-router': { Redirect: 'Redirect', router: { push: (value) => env.pushes.push(value), replace: (value) => env.pushes.push(value) }, useLocalSearchParams: () => env.params, useNavigation: () => env.navigation, useIsFocused: () => true },
     'expo-clipboard': { setStringAsync: async () => true },
     '../components/app-text': { AppText: 'Text' },
     '../components/login-layout': { LoginLayout: 'LoginLayout' },
     '../components/desk-form': { DeskForm: 'DeskForm', FormButton: 'FormButton', formStyles: {} },
     '../components/ui-controls': { FormField: 'FormField', ActionButton: 'ActionButton', StatusBadge: 'StatusBadge' },
+    '../components/source-card': { SourceCard: 'SourceCard' },
+    '../components/announcement-board': { __esModule: true, default: 'AnnouncementBoard' },
+    '../components/student-resource-layout': { __esModule: true, default: 'StudentResourceLayout' },
+    '../components/admin-workspace-layout': { __esModule: true, default: 'AdminWorkspaceLayout' },
+    '../components/kbm-workspace-layout': { __esModule: true, default: 'KbmWorkspaceLayout' },
+    '../components/office-content-workspace': { __esModule: true, default: 'OfficeContentWorkspace' },
+    '../components/staff-profile': { __esModule: true, default: 'StaffProfile' },
+    '../data/demo-knowledge': { demoKnowledge: [] },
     '../components/desk-icon': { DeskIcon: 'Icon' },
     '../components/dashboard-ui': { DashboardError: 'DashboardError', DashboardNavItem: 'DashboardNavItem', MetricCard: 'MetricCard' },
     './app-text': { AppText: 'Text' }, './desk-icon': { DeskIcon: 'Icon' },
+    './student-resource-layout': { __esModule: true, default: 'StudentResourceLayout' },
+    './ui-controls': { ActionButton: 'ActionButton', FormField: 'FormField', StatusBadge: 'StatusBadge' },
+    './kbm-workspace-layout': { __esModule: true, default: 'KbmWorkspaceLayout' },
     './source-card': { SourceCard: 'SourceCard', SourceCheckCard: 'SourceCheckCard' },
     '../constants/brand': brandExports,
     '../constants/typography': typographyExports,
     '../services/latest-request': gateExports,
+    '../services/announcements': announcementExports,
     '../services/api': { ApiError },
+    '../services/document-import': { pickKnowledgeDocument: async () => null },
     '../services/auth': {
       useSession: () => env.session, getSession: () => env.session, validEmail: () => true, hasConfiguredApi: true, signOut: () => { env.session = null; },
       signIn: async (...args) => { env.signIns.push(args); },
@@ -77,6 +92,7 @@ async function screen(file, role, overrides = {}) {
     '../services/assignments': { listOfficeOccupancy: async (ids) => ids.map((officeId) => ({ officeId, occupied: env.occupiedOffices?.includes(officeId) || false })), getAssignedOffice: async () => env.office, listAssignments: async (id) => env.assignments.filter((item) => item.userId === id), assignOffice: async () => {}, endAssignment: async () => {} },
     '../services/staff': { listKnowledgeManagers: async () => env.managers },
     '../services/knowledge': {
+      listKnowledge: async () => [],
       listKnowledgeManagerSources: async () => env.sources,
       getKnowledgeManagerSource: async (id) => source(id),
       listKnowledgeManagerSourceVersions: async (id) => [{ id: id + '-version', version: 1, verificationStatus: 'unverified' }],
@@ -87,6 +103,8 @@ async function screen(file, role, overrides = {}) {
     '../services/students': { listStudents: async () => [student] },
     '../services/chat': { askTrail: async () => ({ answer: 'Synthetic answer', sources: [] }) },
     '../services/conversations': { useConversations: () => ({ active: null, activeId: null, conversations: [], pendingId: null, start: () => 'conversation', begin: () => true, append: () => {}, finish: () => {}, select: () => {} }) },
+    '../components/admin-activity-record': { __esModule: true, default: 'ActivityRecord' },
+    '../services/activity-logs': { listAdminActivities: async () => ({ items: [], nextCursor: null }) },
     '../services/offices': {
       listOffices: async (query) => { env.officeCalls.push({ type: 'list', query }); return env.offices.filter((office) => office.name.toLowerCase().includes(query.toLowerCase())); },
       saveOffice: async (input, id) => {
@@ -111,7 +129,7 @@ async function screen(file, role, overrides = {}) {
     assert.ok(modules[name], 'Unexpected screen dependency: ' + name);
     return modules[name];
   }, exports);
-  const render = () => { cursor = 0; const tree = exports.default(); for (const effect of effects.splice(0)) effect(); return tree; };
+  const render = () => { cursor = 0; const tree = exports.default(env.props); for (const effect of effects.splice(0)) effect(); return tree; };
   const unmount = () => { for (const slot of slots) slot?.cleanup?.(); };
   return { env, render, unmount, ApiError };
 }
@@ -134,8 +152,505 @@ function button(tree, label) {
   assert.ok(result, 'Missing button: ' + label);
   return { ...result.props, style: result.props.style || { minHeight: 44 }, accessibilityState: result.props.accessibilityState || { busy: Boolean(result.props.loading), disabled: Boolean(result.props.disabled) } };
 }
-const workspace = (overrides) => screen('src/app/knowledge-source-management.tsx', 'knowledge_manager', overrides);
+const workspace = (overrides) => screen('src/components/office-content-workspace.tsx', 'knowledge_manager', overrides);
 async function ready(view) { view.render(); await settle(); return view.render(); }
+
+const documentFixture = { filename: 'Synthetic reference.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size: 400, content: 'TEST ONLY: synthetic extracted institutional content.' };
+const documentUpload = { filename: documentFixture.filename, mimeType: documentFixture.mimeType, data: 'synthetic-only' };
+const workspaceField = (tree, label) => nodes(tree).find((node) => node.type === 'FormField' && node.props.label === label).props;
+const boardProps = (tree) => nodes(tree).find((node) => node.type === 'AnnouncementBoard').props;
+const studentLayoutProps = (tree) => nodes(tree).find((node) => node.type === 'StudentResourceLayout').props;
+
+test('Admin activity viewer keeps its frame, truthful empty state and applies exact filters only on request', async () => {
+  const calls = [];
+  const view = await screen('src/app/admin-activity-logs.tsx', 'admin', { modules: {
+    '../services/activity-logs': { listAdminActivities: async (filters, cursor) => { calls.push({ filters, cursor }); return { items: [], nextCursor: null }; } },
+  } });
+  let tree = await ready(view);
+  assert.equal(tree.type, 'AdminWorkspaceLayout'); assert.equal(tree.props.activeRoute, '/admin-activity-logs');
+  assert.match(text(tree), /No activity matches these filters/);
+  assert.match(text(tree), /Earlier actions are not backfilled/);
+  button(tree, 'Offices').onPress(); tree = view.render();
+  workspaceField(tree, 'From date (YYYY-MM-DD)').onChangeText('2026-12-07'); tree = view.render();
+  assert.equal(calls.length, 1, 'editing does not issue a query');
+  button(tree, 'Apply filters').onPress(); tree = await ready(view);
+  assert.equal(calls.at(-1).filters.category, 'offices'); assert.equal(calls.at(-1).filters.from, '2026-12-07');
+  button(tree, 'Clear filters').onPress(); tree = await ready(view);
+  assert.equal(calls.at(-1).filters.category, ''); assert.equal(calls.at(-1).filters.from, '');
+  button(tree, 'Refresh activity').onPress(); await ready(view); assert.equal(calls.length, 4);
+  view.unmount();
+});
+
+test('Admin activity viewer handles errors and retries without displaying fake events', async () => {
+  let failed = true;
+  const view = await screen('src/app/admin-activity-logs.tsx', 'admin', { modules: {
+    '../services/activity-logs': { listAdminActivities: async () => { if (failed) throw new Error('Synthetic activity outage'); return { items: [], nextCursor: null }; } },
+  } });
+  let tree = await ready(view); assert.match(text(tree), /Synthetic activity outage/);
+  assert.equal(nodes(tree).some((node) => node.type === 'ActivityRecord'), false);
+  failed = false; button(tree, 'Try again').onPress(); tree = await ready(view);
+  assert.doesNotMatch(text(tree), /Synthetic activity outage/); assert.match(text(tree), /No activity matches/);
+  view.unmount();
+});
+
+test('Admin activity pagination prevents repeated requests and deduplicates rows', async () => {
+  const pending = deferred(); let calls = 0;
+  const item = { id: 'event-one' }; const next = { id: 'event-two' };
+  const view = await screen('src/app/admin-activity-logs.tsx', 'admin', { modules: {
+    '../services/activity-logs': { listAdminActivities: async (filters, cursor) => { calls++; return cursor ? pending.promise : { items: [item], nextCursor: 'synthetic-cursor' }; } },
+  } });
+  let tree = await ready(view);
+  button(tree, 'Load more activity').onPress(); button(tree, 'Load more activity').onPress(); tree = view.render();
+  assert.equal(calls, 2); assert.equal(button(tree, 'Load more activity').loading, true);
+  pending.resolve({ items: [item, next], nextCursor: null }); tree = await ready(view);
+  assert.deepEqual(nodes(tree).filter((node) => node.type === 'ActivityRecord').map((node) => node.props.item.id), ['event-one', 'event-two']);
+  view.unmount();
+});
+
+test('Admin activity ignores a stale filter response and discards protected rows on session replacement or logout', async () => {
+  const pending = deferred(); let calls = 0;
+  const view = await screen('src/app/admin-activity-logs.tsx', 'admin', { modules: {
+    '../services/activity-logs': { listAdminActivities: async () => { calls++; return calls === 1 ? pending.promise : { items: [{ id: 'current-event' }], nextCursor: null }; } },
+  } });
+  view.render(); await settle(); let tree = view.render(); button(tree, 'Apply filters').onPress(); tree = await ready(view);
+  pending.resolve({ items: [{ id: 'stale-event' }], nextCursor: null }); tree = await ready(view);
+  assert.deepEqual(nodes(tree).filter((node) => node.type === 'ActivityRecord').map((node) => node.props.item.id), ['current-event']);
+  view.env.session = { ...view.env.session, token: 'replacement-session' }; tree = view.render();
+  assert.equal(nodes(tree).some((node) => node.type === 'ActivityRecord'), false);
+  view.env.session = null; assert.equal(view.render(), null); view.unmount();
+});
+
+test('activity page has no protected content or requests for Student, KBM or demo sessions', async () => {
+  for (const role of ['student', 'knowledge_manager', 'admin']) {
+    let calls = 0;
+    const view = await screen('src/app/admin-activity-logs.tsx', role, { session: { token: 'synthetic', demo: role === 'admin', user: { role } }, modules: {
+      '../services/activity-logs': { listAdminActivities: async () => { calls++; return { items: [], nextCursor: null }; } },
+    } });
+    assert.equal(await ready(view), null); assert.equal(calls, 0); view.unmount();
+  }
+});
+
+test('activity record shows Manila time, safe reference details and an explicit unconfirmed-result caution', async () => {
+  const item = { id: 'synthetic-event', occurredAt: '2026-12-07T16:00:00.000Z', actor: { id: 'synthetic-admin', name: 'Synthetic Administrator' }, action: 'student.status', target: { type: 'student', id: uuid, active: false }, outcome: 'unconfirmed' };
+  const view = await screen('src/components/admin-activity-record.tsx', 'admin', { props: { item } });
+  let tree = view.render(); assert.match(text(tree), /Dec 8, 2026/); assert.match(text(tree), /Unconfirmed/); assert.match(text(tree), /Inactive/);
+  assert.doesNotMatch(text(tree), /Admin reference:/);
+  button(tree, 'View details').onPress(); tree = view.render();
+  assert.match(text(tree), /Admin reference: synthetic-admin/); assert.match(text(tree), /Inspect the affected record before repeating/);
+  button(tree, 'Hide details').onPress(); tree = view.render(); assert.doesNotMatch(text(tree), /Admin reference:/); view.unmount();
+});
+
+test('announcement cards search message, Office and topic; issue-month choices distinguish years', async () => {
+  const entries = [
+    { id: 'one', title: 'TEST ONLY enrollment', content: 'Synthetic registration message.', office: 'Synthetic Registrar', announcementTopic: 'academic', dateIssued: '2026-12-07' },
+    { id: 'two', title: 'TEST ONLY event', content: 'Synthetic workshop message.', office: 'Synthetic Events Office', announcementTopic: 'events', dateIssued: '2025-12-07' },
+  ];
+  const view = await screen('src/components/announcement-board.tsx', 'student', { props: { entries, loading: false, error: '', onRefresh() {} } });
+  let tree = view.render();
+  const search = (value) => { nodes(tree).find((node) => node.type === 'Input').props.onChangeText(value); tree = view.render(); };
+  assert.match(text(tree), /2 announcements/);
+  for (const term of ['registration', 'registrar', 'academic']) {
+    search(term);
+    assert.match(text(tree), /TEST ONLY enrollment/);
+    assert.doesNotMatch(text(tree), /TEST ONLY event/);
+  }
+  search('');
+  button(tree, 'Filter announcements by issue month').onPress(); tree = view.render();
+  assert.ok(button(tree, 'December 2026'));
+  assert.ok(button(tree, 'December 2025'));
+  button(tree, 'December 2025').onPress(); tree = view.render();
+  assert.match(text(tree), /TEST ONLY event/);
+  assert.doesNotMatch(text(tree), /TEST ONLY enrollment/);
+  search('unmatched synthetic query');
+  assert.match(text(tree), /No announcements match these filters/);
+  view.unmount();
+});
+
+test('announcement details show the full current record and disappear after refresh, filtering or removal', async () => {
+  let refreshes = 0;
+  const entry = { id: 'one', title: 'TEST ONLY notice', content: 'A complete synthetic announcement message.', announcementTopic: 'advisories', dateIssued: '2026-12-07', effectiveFrom: '2026-12-07', effectiveTo: '2026-12-09', issuingOffice: 'Synthetic Office', sourceUrl: 'https://example.test/reference' };
+  const view = await screen('src/components/announcement-board.tsx', 'student', { width: 390, props: { entries: [entry], loading: false, error: '', onRefresh() { refreshes++; } } });
+  let tree = view.render();
+  button(tree, 'View details: TEST ONLY notice').onPress(); tree = view.render();
+  assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, true);
+  assert.equal(nodes(tree).find((node) => node.type === 'SourceCard').props.source, entry);
+  assert.match(text(tree), /Effective 2026-12-07 through 2026-12-09/);
+  button(tree, 'Close announcement details').onPress(); tree = view.render();
+  assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+  button(tree, 'View details: TEST ONLY notice').onPress(); tree = view.render();
+  nodes(tree).find((node) => node.type === 'Input').props.onChangeText('unmatched'); tree = view.render();
+  assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+  nodes(tree).find((node) => node.type === 'Input').props.onChangeText(''); tree = view.render();
+  button(tree, 'View details: TEST ONLY notice').onPress(); tree = view.render();
+  button(tree, 'Refresh announcements').onPress(); tree = view.render();
+  assert.equal(refreshes, 1);
+  assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+  button(tree, 'View details: TEST ONLY notice').onPress(); view.render();
+  view.env.props = { ...view.env.props, entries: [] }; tree = view.render();
+  assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+  assert.equal(nodes(tree).some((node) => node.type === 'SourceCard'), false);
+  assert.match(text(tree), /An empty list does not confirm/);
+  view.env.props = { ...view.env.props, error: 'Synthetic load failure' }; tree = view.render();
+  button(tree, 'Try again').onPress();
+  assert.equal(refreshes, 2);
+  view.env.props = { ...view.env.props, loading: true }; tree = view.render();
+  assert.ok(nodes(tree).some((node) => node.type === 'Spinner'));
+  view.unmount();
+});
+
+test('resource sidebar uses real chat, profile, settings and resource routes with a compact drawer', async () => {
+  let started = 0;
+  const view = await screen('src/components/student-resource-layout.tsx', 'student', { width: 390, props: { title: 'Official announcements', children: 'Synthetic page' }, modules: {
+    '../services/conversations': { useConversations: () => ({ pendingId: null, start() { started++; } }) },
+  } });
+  let tree = view.render();
+  button(tree, 'Open navigation').onPress(); tree = view.render();
+  assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, true);
+  for (const [label, panel] of [['View chat history', 'history'], ['Profile', 'profile'], ['Settings', 'settings'], ['Create new chat', 'assistant']]) {
+    button(tree, label).onPress(); tree = view.render();
+    assert.deepEqual(view.env.pushes.at(-1), { pathname: '/dashboard', params: { panel } });
+  }
+  assert.equal(started, 1);
+  assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+  button(tree, 'University Information').onPress();
+  assert.deepEqual(view.env.pushes.at(-1), { pathname: '/information', params: { section: 'University information' } });
+  button(tree, 'My Concerns').onPress();
+  assert.equal(view.env.pushes.at(-1), '/ticket');
+  button(tree, 'Log out').onPress();
+  assert.equal(view.env.session, null);
+  assert.equal(view.env.pushes.at(-1), '/');
+  view.unmount();
+});
+
+test('every Student information section keeps the same navigation frame and its own data', async (t) => {
+  const calls = [];
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+  const sections = [
+    ['University information', 'University information'], ['Offices', 'Offices'],
+    ['Procedures & requirements', 'Procedures'], ['Academic calendar', 'Academic calendar'],
+    ['Official announcements', 'Announcements'], ['About / Help', null],
+  ];
+  const view = await screen('src/app/information.tsx', 'student', { modules: { '../services/knowledge': {
+    listKnowledge: async (category) => { calls.push(category); return [{ id: category, title: 'Synthetic ' + category, category, content: 'Synthetic published content.', dateIssued: today, effectiveFrom: today, effectiveTo: today }]; },
+  } } });
+  t.after(() => view.unmount());
+  for (const [section, category] of sections) {
+    view.env.params = { section };
+    const tree = await ready(view);
+    assert.equal(tree.type, 'StudentResourceLayout');
+    assert.equal(studentLayoutProps(tree).activeSection, section);
+    assert.equal(studentLayoutProps(tree).title, section);
+    if (category === 'Announcements') assert.deepEqual(boardProps(tree).entries.map((entry) => entry.id), ['Announcements']);
+    else if (category) assert.equal(nodes(tree).find((node) => node.type === 'SourceCard').props.source.category, category);
+    else assert.match(text(tree), /What TRAIL can help with/);
+    assert.doesNotMatch(text(tree), /Information desk/);
+  }
+  assert.deepEqual(calls, ['University information', 'Offices', 'Procedures', 'Academic calendar', 'Announcements']);
+});
+
+test('Student resource loading, failure and retry keep the shared sidebar frame', async (t) => {
+  const pending = deferred(); let calls = 0;
+  const view = await screen('src/app/information.tsx', 'student', { params: { section: 'University information' }, modules: { '../services/knowledge': {
+    listKnowledge: () => ++calls === 1 ? pending.promise : Promise.resolve([]),
+  } } });
+  t.after(() => view.unmount());
+  let tree = view.render();
+  assert.equal(tree.type, 'StudentResourceLayout');
+  assert.ok(nodes(tree).some((node) => node.type === 'Spinner'));
+  pending.reject(new Error('Synthetic information failure')); await settle(); tree = view.render();
+  assert.equal(studentLayoutProps(tree).activeSection, 'University information');
+  assert.match(text(tree), /Synthetic information failure/);
+  button(tree, 'Try again').onPress(); view.render(); await settle(); tree = view.render();
+  assert.equal(tree.type, 'StudentResourceLayout');
+  assert.match(text(tree), /No reviewed entries available/);
+});
+
+test('shared Student navigation highlights each resource and supports desktop collapse and mobile dismissal', async () => {
+  const resources = [
+    ['University Information', 'University information'], ['Offices and Services', 'Offices'],
+    ['Procedures & Requirements', 'Procedures & requirements'], ['Academic Calendar', 'Academic calendar'],
+    ['Official Announcements', 'Official announcements'], ['About / Help', 'About / Help'],
+  ];
+  for (const width of [1280, 390]) {
+    const view = await screen('src/components/student-resource-layout.tsx', 'student', { width, props: { title: 'University information', activeSection: 'University information', children: 'Synthetic resource' } });
+    let tree = view.render();
+    for (const [label, section] of resources) {
+      view.env.props = { ...view.env.props, title: section, activeSection: section }; tree = view.render();
+      for (const [otherLabel] of resources) assert.equal(button(tree, otherLabel).accessibilityState.selected, otherLabel === label);
+      const before = view.env.pushes.length;
+      button(tree, label).onPress(); tree = view.render();
+      assert.equal(view.env.pushes.length, before);
+    }
+    if (width < 900) {
+      button(tree, 'Open navigation').onPress(); tree = view.render();
+      assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, true);
+      button(tree, 'University Information').onPress(); tree = view.render();
+      assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+      assert.deepEqual(view.env.pushes.at(-1), { pathname: '/information', params: { section: 'University information' } });
+      button(tree, 'Open navigation').onPress(); tree = view.render();
+      button(tree, 'Dismiss navigation').onPress(); tree = view.render();
+      assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+    } else {
+      button(tree, 'Collapse sidebar').onPress(); tree = view.render();
+      assert.ok(nodes(tree).some((node) => node.type === 'SafeAreaView' && Array.isArray(node.props.style) && node.props.style.some((style) => style?.width === 80)));
+      assert.ok(button(tree, 'University Information'));
+      button(tree, 'Expand sidebar').onPress(); tree = view.render();
+      assert.ok(button(tree, 'Collapse sidebar'));
+    }
+    view.unmount();
+  }
+});
+
+test('shared Student frame delegates local account/chat actions and blocks a new chat while an answer is pending', async () => {
+  const panels = []; let delegated = 0; let started = 0;
+  const history = { pendingId: null, start() { started++; } };
+  const view = await screen('src/components/student-resource-layout.tsx', 'student', { props: { title: 'AI Assistant', activePanel: 'assistant', scroll: false, children: 'Synthetic chat', onPanelChange: (panel) => panels.push(panel), onNewChat: () => delegated++ }, modules: {
+    '../services/conversations': { useConversations: () => history },
+  } });
+  let tree = view.render();
+  assert.equal(button(tree, 'AI Assistant').accessibilityState.selected, true);
+  for (const label of ['Profile', 'Settings', 'View chat history', 'AI Assistant']) button(tree, label).onPress();
+  assert.deepEqual(panels, ['profile', 'settings', 'history', 'assistant']);
+  assert.equal(view.env.pushes.length, 0);
+  button(tree, 'Create new chat').onPress();
+  assert.equal(delegated, 1); assert.equal(started, 0);
+  history.pendingId = 'synthetic-pending'; tree = view.render();
+  assert.equal(button(tree, 'Create new chat').disabled, true);
+  button(tree, 'Create new chat').onPress();
+  assert.equal(delegated, 1);
+  assert.equal(nodes(tree).some((node) => node.type === 'ScrollView' && node.props.keyboardShouldPersistTaps === 'handled'), false);
+  view.unmount();
+});
+
+test('My Concerns keeps the shared frame and truthful preview-only wording through preview and edit', async () => {
+  const view = await screen('src/app/ticket.tsx', 'student');
+  let tree = view.render();
+  assert.equal(studentLayoutProps(tree).activeSection, 'My concerns');
+  assert.equal(studentLayoutProps(tree).scroll, false);
+  for (const [label, value] of [['Your name', 'Synthetic tester'], ['Email address', 'tester@example.test'], ['Concern details', 'Synthetic preview only.']]) {
+    nodes(tree).find((node) => node.props.accessibilityLabel === label).props.onChangeText(value); tree = view.render();
+  }
+  button(tree, 'Preview concern →').onPress(); tree = view.render();
+  assert.match(text(tree), /Review your concern/);
+  assert.match(text(tree), /does not send, save, or create a support ticket/);
+  assert.equal(studentLayoutProps(tree).title, 'My concerns');
+  button(tree, 'Edit concern').onPress(); tree = view.render();
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Concern details').props.value, 'Synthetic preview only.');
+  assert.equal(view.env.pushes.length, 0);
+  view.unmount();
+});
+
+test('Student desk accepts only known route panels and keeps ordinary panel navigation working', async () => {
+  const view = await screen('src/components/student-desk.tsx', 'student', { params: { panel: 'history' } });
+  let tree = view.render();
+  assert.ok(nodes(tree).some((node) => node.props.accessibilityRole === 'header' && text(node) === 'Chat History'));
+  studentLayoutProps(tree).onPanelChange('profile'); tree = view.render();
+  assert.ok(nodes(tree).some((node) => node.props.accessibilityRole === 'header' && text(node) === 'Profile'));
+  view.env.params = { panel: 'settings' }; tree = view.render();
+  assert.ok(nodes(tree).some((node) => node.props.accessibilityRole === 'header' && text(node) === 'Settings'));
+  view.env.params = { panel: 'untrusted-value' }; tree = view.render();
+  assert.ok(nodes(tree).some((node) => node.props.accessibilityLabel === 'Ask TRAIL a question'));
+  view.unmount();
+});
+
+test('new announcement derives its Office, previews without saving and saves complete dated metadata explicitly', async () => {
+  const writes = [];
+  const view = await workspace({ props: { initialView: 'announcements' }, sources: [], modules: { '../services/knowledge': {
+    createKnowledgeManagerSource: async (input) => { writes.push(input); return { ...source('announcement'), ...input, announcementStatus: 'Draft' }; },
+  } } });
+  let tree = await ready(view);
+  button(tree, 'New announcement').onPress(); tree = view.render();
+  assert.equal(workspaceField(tree, 'Issuing office').value, 'Synthetic Office');
+  assert.equal(workspaceField(tree, 'Issuing office').editable, false);
+  assert.equal(nodes(tree).some((node) => node.props.label === 'Category'), false);
+  const today = workspaceField(tree, 'Issue date').value;
+  assert.match(today, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(nodes(tree).some((node) => node.props.label === 'Upload PDF or Word'), false);
+  button(tree, 'Academic').onPress(); tree = view.render();
+  for (const [label, value] of [['Announcement title', 'TEST ONLY notice'], ['Announcement message', 'TEST ONLY announcement message.'], ['Official supporting reference URL', 'https://www.ustp.edu.ph/'], ['Effective start', today], ['Effective end', today]]) {
+    workspaceField(tree, label).onChangeText(value); tree = view.render();
+  }
+  button(tree, 'Preview announcement').onPress(); tree = view.render();
+  assert.match(text(tree), /Announcement preview.*not a publication/);
+  assert.match(text(tree), /TEST ONLY announcement message/);
+  assert.equal(writes.length, 0);
+  button(tree, 'Save draft').onPress(); await settle(); tree = view.render();
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].category, 'Announcements');
+  assert.equal(writes[0].announcementTopic, 'academic');
+  assert.equal(writes[0].dateIssued, today);
+  assert.equal(writes[0].effectiveTo, today);
+  assert.equal(button(tree, 'Publish announcement').disabled, false);
+  view.unmount();
+});
+
+test('announcement save rejects missing or impossible dates while preserving content and normal unsaved-change decisions', async () => {
+  let writes = 0;
+  const view = await workspace({ props: { initialView: 'announcements' }, modules: { '../services/knowledge': { createKnowledgeManagerSource: async () => { writes++; return source('created'); } } } });
+  let tree = await ready(view);
+  workspaceField(tree, 'Announcement title').onChangeText('Unsaved announcement draft'); tree = view.render();
+  button(tree, 'New announcement').onPress(); tree = view.render();
+  button(tree, 'Cancel switching').onPress(); tree = view.render();
+  assert.equal(workspaceField(tree, 'Announcement title').value, 'Unsaved announcement draft');
+  button(tree, 'New announcement').onPress(); tree = view.render();
+  button(tree, 'Discard and continue').onPress(); tree = view.render();
+  for (const [label, value] of [['Announcement title', 'TEST notice'], ['Announcement message', 'Retain this private announcement edit.'], ['Official supporting reference URL', 'https://www.ustp.edu.ph/']]) {
+    workspaceField(tree, label).onChangeText(value); tree = view.render();
+  }
+  button(tree, 'Save draft').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Enter issue, effective start and effective end dates/);
+  workspaceField(tree, 'Effective start').onChangeText('2026-02-30'); tree = view.render();
+  workspaceField(tree, 'Effective end').onChangeText('2026-12-31'); tree = view.render();
+  button(tree, 'Save draft').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /actual calendar dates/);
+  assert.equal(writes, 0);
+  assert.equal(workspaceField(tree, 'Announcement message').value, 'Retain this private announcement edit.');
+  view.unmount();
+});
+
+test('announcement withdrawal requires the existing reason and explicit confirmation without deleting history', async () => {
+  const calls = [];
+  const record = { ...source('A'), category: 'Announcements', dateIssued: '2026-12-07', effectiveFrom: '2026-12-07', effectiveTo: '2026-12-08',
+    draftStatus: '', draftVersion: null, activeVersion: 'A-version', isActive: true, verificationStatus: 'verified', announcementStatus: 'Current',
+    publication: { state: 'published', versionId: 'A-version', generation: 'g' } };
+  const view = await workspace({ props: { initialView: 'announcements' }, sources: [record], modules: { '../services/knowledge': {
+    getKnowledgeManagerSource: async () => record,
+    changeKnowledgePublication: async (...args) => { calls.push(args); return { ...record, isActive: false, announcementStatus: 'Withdrawn', publication: { ...record.publication, state: 'unpublished' } }; },
+  } } });
+  let tree = await ready(view);
+  button(tree, 'Open announcement: A').onPress(); await settle(); tree = view.render();
+  button(tree, 'Withdraw announcement').onPress(); tree = view.render();
+  assert.equal(button(tree, 'Confirm unpublication').disabled, true);
+  workspaceField(tree, 'Unpublication reason (required)').onChangeText('TEST correction required'); tree = view.render();
+  button(tree, 'Confirm unpublication').onPress(); await settle(); tree = view.render();
+  assert.deepEqual(calls, [['A', 'unpublish', 1, { reason: 'TEST correction required' }]]);
+  assert.match(text(tree), /Announcement withdrawn/);
+  assert.match(text(tree), /Public announcement status: Withdrawn/);
+  assert.ok(nodes(tree).some((node) => node.props.label === 'View version 1'));
+  view.unmount();
+});
+
+test('student announcements show only current entries newest first and reject a previous session response', async (t) => {
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  const current = (title, issued) => ({ id: title, title, category: 'Announcements', dateIssued: issued, effectiveFrom: today, effectiveTo: today, content: title + ' message' });
+  const pending = deferred(), replacement = deferred(); let calls = 0;
+  const view = await screen('src/app/information.tsx', 'student', { params: { section: 'Announcements' }, modules: { '../services/knowledge': {
+    listKnowledge: () => ++calls === 1 ? Promise.resolve([current('Older notice', '2020-01-01'), current('Current notice', today), { ...current('Expired notice', '2020-01-01'), effectiveTo: '2020-01-02' }, { ...current('Scheduled notice', today), effectiveFrom: '2099-01-01', effectiveTo: '2099-01-02' }]) : calls === 2 ? pending.promise : replacement.promise,
+  } } });
+  t.after(() => view.unmount());
+  let tree = await ready(view);
+  assert.deepEqual(boardProps(tree).entries.map((entry) => entry.title), ['Current notice', 'Older notice']);
+  boardProps(tree).onRefresh(); tree = view.render();
+  view.env.session = { ...view.env.session, token: 'new-student-session' }; view.render();
+  pending.resolve([current('Previous session notice', today)]); await settle(); tree = view.render();
+  assert.deepEqual(boardProps(tree).entries, []);
+  replacement.resolve([current('Replacement session notice', today)]); await settle(); tree = view.render();
+  assert.deepEqual(boardProps(tree).entries.map((entry) => entry.title), ['Replacement session notice']);
+});
+
+test('student announcement errors permit retry and an empty list does not claim no university updates exist', async (t) => {
+  let fail = true;
+  const view = await screen('src/app/information.tsx', 'student', { params: { section: 'Announcements' }, modules: { '../services/knowledge': {
+    listKnowledge: async () => { if (fail) throw new Error('Synthetic service error'); return []; },
+  } } });
+  t.after(() => view.unmount());
+  let tree = await ready(view);
+  assert.match(boardProps(tree).error, /Synthetic service error/);
+  fail = false;
+  boardProps(tree).onRefresh(); tree = view.render(); await settle(); tree = view.render();
+  assert.deepEqual(boardProps(tree).entries, []);
+  assert.equal(boardProps(tree).error, '');
+  view.unmount();
+});
+
+test('document import previews first, preserves metadata and requires explicit use and save', async () => {
+  const writes = [];
+  const view = await workspace({ sources: [], modules: {
+    '../services/document-import': { pickKnowledgeDocument: async () => documentUpload },
+    '../services/knowledge': {
+      previewKnowledgeManagerDocument: async () => ({ document: documentFixture, officeId: 'office-a' }),
+      createKnowledgeManagerSource: async (input) => { writes.push(input); return { ...source('created'), ...input }; },
+    },
+  } });
+  let tree = await ready(view);
+  for (const [label, value] of [['Document title', 'Existing title'], ['Issuing office', 'Official Office'], ['Official supporting reference URL', 'https://www.ustp.edu.ph/'], ['Institutional content', 'Original local text.']]) {
+    workspaceField(tree, label).onChangeText(value); tree = view.render();
+  }
+  button(tree, 'Upload PDF or Word').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /TEST ONLY: synthetic extracted/);
+  assert.equal(workspaceField(tree, 'Institutional content').value, 'Original local text.');
+  assert.equal(writes.length, 0);
+  button(tree, 'Use extracted text').onPress(); tree = view.render();
+  assert.equal(workspaceField(tree, 'Institutional content').value, documentFixture.content);
+  assert.equal(workspaceField(tree, 'Document title').value, 'Existing title');
+  assert.equal(workspaceField(tree, 'Official supporting reference URL').value, 'https://www.ustp.edu.ph/');
+  assert.equal(writes.length, 0);
+  button(tree, 'Save draft').onPress(); await settle(); view.render();
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].content, documentFixture.content);
+  assert.equal(writes[0].sourceType, 'office_verified_information');
+  assert.equal('data' in writes[0], false);
+  view.unmount();
+});
+
+test('picker cancellation, parse failure and discarded preview retain unsaved text', async () => {
+  for (const mode of ['cancel', 'error', 'discard']) {
+    const view = await workspace({ sources: [], modules: {
+      '../services/document-import': { pickKnowledgeDocument: async () => mode === 'cancel' ? null : documentUpload },
+      '../services/knowledge': { previewKnowledgeManagerDocument: async () => {
+        if (mode === 'error') throw new Error('Synthetic unreadable document.');
+        return { document: documentFixture, officeId: 'office-a' };
+      } },
+    } });
+    let tree = await ready(view);
+    workspaceField(tree, 'Institutional content').onChangeText('Retain my private edit.'); tree = view.render();
+    button(tree, 'Upload PDF or Word').onPress(); await settle(); tree = view.render();
+    if (mode === 'discard') { button(tree, 'Discard document preview').onPress(); tree = view.render(); }
+    if (mode === 'error') assert.match(text(tree), /Synthetic unreadable document/);
+    assert.equal(workspaceField(tree, 'Institutional content').value, 'Retain my private edit.');
+    assert.equal(button(tree, 'Upload PDF or Word').disabled, false);
+    assert.equal(nodes(tree).some((node) => node.props.label === 'Use extracted text'), false);
+    view.unmount();
+  }
+});
+
+test('cancelling a pending import releases the editor and late results cannot replace a newer preview', async () => {
+  const pending = deferred(); let calls = 0;
+  const view = await workspace({ modules: {
+    '../services/document-import': { pickKnowledgeDocument: async () => documentUpload },
+    '../services/knowledge': { previewKnowledgeManagerDocument: () => ++calls === 1 ? pending.promise : Promise.resolve({ document: documentFixture, officeId: 'office-a' }) },
+  } });
+  let tree = await ready(view);
+  button(tree, 'Upload PDF or Word').onPress(); await settle(); tree = view.render();
+  assert.equal(button(tree, 'Working…').disabled, true);
+  button(tree, 'Cancel document import').onPress(); tree = view.render();
+  assert.equal(button(tree, 'Upload PDF or Word').disabled, false);
+  button(tree, 'Upload PDF or Word').onPress(); await settle(); tree = view.render();
+  pending.resolve({ document: { ...documentFixture, content: 'Obsolete document content must never be shown.' }, officeId: 'office-a' });
+  await settle(); tree = view.render();
+  assert.doesNotMatch(text(tree), /Obsolete document content/);
+  assert.match(text(tree), /TEST ONLY: synthetic extracted/);
+  view.unmount();
+});
+
+test('Office mismatch and session replacement discard pending document previews', async () => {
+  for (const mode of ['office', 'session', 'unmount']) {
+    const pending = deferred();
+    const view = await workspace({ modules: {
+      '../services/document-import': { pickKnowledgeDocument: async () => documentUpload },
+      '../services/knowledge': { previewKnowledgeManagerDocument: () => pending.promise },
+    } });
+    let tree = await ready(view);
+    button(tree, 'Upload PDF or Word').onPress(); await settle();
+    if (mode === 'session') { view.env.session = { ...view.env.session, token: 'replacement' }; view.render(); }
+    if (mode === 'unmount') view.unmount();
+    pending.resolve({ document: documentFixture, officeId: mode === 'office' ? 'office-b' : 'office-a' });
+    await settle(); tree = view.render();
+    assert.equal(nodes(tree).some((node) => node.props.label === 'Use extracted text'), false);
+    if (mode === 'office') assert.match(text(tree), /Office access changed/);
+    view.unmount();
+  }
+});
 
 test('Student chat handlers preserve answer/citations only for the session that asked the question', async () => {
   const pending = deferred(), appended = [], finished = [];
@@ -166,6 +681,49 @@ test('Student chat handlers discard delayed answers and errors after logout or s
     await sending;
     assert.equal(appended.length, 1); assert.equal(appended[0].sender, 'user');
     assert.deepEqual(finished, ['conversation']); view.unmount();
+  }
+});
+
+test('saved history lists metadata, opens through an authenticated read and requires confirmation before deletion', async () => {
+  const calls = [];
+  const history = { pendingId: null, loading: false, conversations: [{ id: 'saved-chat-one', title: 'Synthetic saved conversation', messageCount: 2, messages: [], revision: 1, updatedAt: '2026-12-07T00:00:00.000Z' }], nextCursor: 'next-page',
+    select: (...args) => calls.push(['select', ...args]), remove: (id) => calls.push(['remove', id]), refresh: () => calls.push(['refresh']), loadMore: () => calls.push(['more']) };
+  const view = await screen('src/components/student-desk.tsx', 'student', { params: { panel: 'history' }, modules: { '../services/conversations': { useConversations: () => history } } });
+  let tree = view.render(); assert.match(text(tree), /2 messages/); assert.doesNotMatch(text(tree), /Your conversations start here/);
+  button(tree, 'Refresh history').onPress(); button(tree, 'Load older chats').onPress();
+  button(tree, 'Delete chat: Synthetic saved conversation').onPress(); tree = view.render();
+  assert.equal(calls.some((call) => call[0] === 'remove'), false); button(tree, 'Cancel').onPress(); tree = view.render();
+  button(tree, 'Delete chat: Synthetic saved conversation').onPress(); tree = view.render(); button(tree, 'Confirm delete').onPress();
+  assert.deepEqual(calls.at(-1), ['remove', 'saved-chat-one']);
+  tree = view.render(); nodes(tree).find((node) => node.type === 'Pressable' && text(node).includes('2 messages')).props.onPress();
+  assert.deepEqual(calls.at(-1), ['select', 'saved-chat-one', true]); assert.equal(studentLayoutProps(view.render()).activePanel, 'assistant'); view.unmount();
+});
+
+test('saved transcript loading and uncertainty block sending and expose a read-only recovery action', async () => {
+  const reopened = [];
+  const history = { activeId: 'saved-chat-one', active: null, pendingId: null, conversations: [], detailLoadingId: 'saved-chat-one', detailError: '', select: (...args) => reopened.push(args) };
+  const view = await screen('src/components/student-desk.tsx', 'student', { params: { question: 'Synthetic unsent question' }, modules: { '../services/conversations': { useConversations: () => history } } });
+  let tree = view.render(); assert.match(text(tree), /Loading saved conversation/); assert.equal(button(tree, 'Send question').disabled, true);
+  history.detailLoadingId = null; history.detailError = 'Saving this exchange was not confirmed.'; tree = view.render();
+  assert.equal(button(tree, 'Send question').disabled, true); button(tree, 'Reopen saved chat').onPress();
+  assert.deepEqual(reopened, [['saved-chat-one', true]]); view.unmount();
+});
+
+test('Student chat accepts the saved canonical exchange once and marks failures unconfirmed', async () => {
+  for (const failure of [false, true]) {
+    const appended = [], accepted = [], requests = []; let uncertain = 0;
+    const canonical = { id: 'saved-chat-one', revision: 3, messages: [{ sender: 'user', text: 'Synthetic question' }, { sender: 'ai', text: 'Synthetic answer' }] };
+    const history = { activeId: 'saved-chat-one', active: { revision: 2, messages: [] }, conversations: [], pendingId: null, begin: () => true,
+      append: (_id, message) => appended.push(message), accept: (item) => accepted.push(item), uncertain: () => { uncertain++; }, finish() {} };
+    const view = await screen('src/components/student-desk.tsx', 'student', { params: { question: 'Synthetic question' }, modules: {
+      '../services/conversations': { useConversations: () => history },
+      '../services/chat': { askTrail: async (...args) => { requests.push(args); if (failure) throw new Error('Synthetic unavailable'); return { answer: 'Synthetic answer', conversation: canonical }; } },
+    } });
+    await button(view.render(), 'Send question').onPress();
+    assert.deepEqual(requests[0][2], { conversationId: 'saved-chat-one', expectedRevision: 2 });
+    if (failure) { assert.equal(uncertain, 1); assert.equal(accepted.length, 0); }
+    else { assert.deepEqual(accepted, [canonical]); assert.equal(appended.length, 1); }
+    view.unmount();
   }
 });
 
@@ -345,8 +903,10 @@ test('Knowledge workspace configures keyboard avoidance, scrolling and accessibl
   for (const [platform, behavior] of [['ios', 'padding'], ['android', 'height'], ['web', undefined]]) {
     const view = await workspace({ platform });
     const tree = await ready(view);
-    assert.equal(tree.type, 'KeyboardAvoidingView');
-    assert.equal(tree.props.behavior, behavior);
+    assert.equal(tree.type, 'KbmWorkspaceLayout');
+    assert.equal(tree.props.scroll, false);
+    const keyboard = nodes(tree).find((node) => node.type === 'KeyboardAvoidingView');
+    assert.equal(keyboard.props.behavior, behavior);
     const scroll = nodes(tree).find((node) => node.type === 'ScrollView');
     assert.equal(scroll.props.keyboardShouldPersistTaps, 'handled');
     const refresh = button(tree, 'Refresh Office and sources');
@@ -637,7 +1197,7 @@ test('Dirty refresh/new draft/back actions warn; route removal is intercepted wi
 });
 
 test('Admin management links preserve real routes and selected Student remains visible under search', async () => {
-  const admin = await screen('src/app/admin-dashboard.tsx', 'admin'); let tree = await ready(admin);
+  const admin = await screen('src/components/admin-workspace-layout.tsx', 'admin', { props: { name: 'Synthetic Administrator', onLogout() {} } }); let tree = await ready(admin);
   for (const [label, route] of [['Student accounts', '/student-management'], ['KB Manager accounts', '/staff-management'], ['Password requests', '/password-requests'], ['University offices', '/office-management'], ['Office assignments', '/office-assignments']]) {
     button(tree, label).onPress(); assert.equal(admin.env.pushes.at(-1), route);
   }
@@ -645,6 +1205,329 @@ test('Admin management links preserve real routes and selected Student remains v
   const selected = await screen('src/app/student-management.tsx', 'admin', { params: { studentId: uuid } }); tree = await ready(selected);
   nodes(tree).find((node) => node.type === 'FormField' && node.props.label === 'Search Students in current list').props.onChangeText('does not match');
   tree = selected.render(); assert.match(text(tree), /Selected Student.*Synthetic Student/s); selected.unmount();
+});
+
+test('KBM Student/Admin-style menu keeps sections selected, replaces routes and marks unfinished sections Planned', async () => {
+  const destinations = [['dashboard', 'Dashboard', '/kb-manager-dashboard'], ['knowledge', 'Knowledge Base', '/knowledge-source-management'], ['announcements', 'Announcements', '/kb-announcements'], ['profile', 'My Profile', { pathname: '/kb-manager-dashboard', params: { panel: 'profile' } }]];
+  for (const width of [1280, 390]) {
+    for (const [section, selected] of destinations) {
+      const view = await screen('src/components/kbm-workspace-layout.tsx', 'knowledge_manager', { width, props: { section, children: 'Synthetic workspace' } });
+      let tree = view.render();
+      assert.equal(button(tree, selected).accessibilityState.selected, true);
+      assert.equal(nodes(tree).some((node) => ['Upload Documents', 'Open announcement workspace'].includes(node.props.accessibilityLabel) || node.props.accessibilityLabel?.startsWith('Activity Logs')), false);
+      button(tree, selected).onPress(); assert.equal(view.env.pushes.length, 0);
+      for (const label of ['Archived Content', 'Settings']) {
+        const planned = button(tree, `${label} — Planned`);
+        assert.equal(planned.disabled, true); assert.equal(planned.onPress, undefined);
+      }
+      for (const [target, label, route] of destinations) {
+        if (target === section) continue;
+        button(tree, label).onPress(); assert.deepEqual(view.env.pushes.at(-1), route);
+      }
+      if (width < 900) {
+        button(tree, 'Open navigation').onPress(); tree = view.render();
+        assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, true);
+        button(tree, 'Close navigation').onPress(); tree = view.render();
+        assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+        button(tree, 'Open navigation').onPress(); tree = view.render();
+        button(tree, 'Dismiss navigation').onPress(); tree = view.render();
+        assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+      } else {
+        button(tree, 'Collapse sidebar').onPress(); tree = view.render();
+        assert.equal(button(tree, selected).accessibilityState.selected, true);
+        assert.ok(button(tree, 'Expand sidebar'));
+        button(tree, 'Expand sidebar').onPress(); tree = view.render();
+        assert.ok(button(tree, 'Collapse sidebar'));
+      }
+      button(tree, 'Logout').onPress(); assert.equal(view.env.session, null); assert.equal(view.env.pushes.at(-1), '/staff-login');
+      view.unmount();
+    }
+  }
+});
+
+test('KBM selection, sidebar and avatar use the same appearance as Student and Admin', async () => {
+  const results = [];
+  for (const [file, role, props, selected] of [
+    ['kbm-workspace-layout', 'knowledge_manager', { section: 'dashboard' }, 'Dashboard'],
+    ['admin-workspace-layout', 'admin', {}, 'Dashboard'],
+    ['student-resource-layout', 'student', { title: 'University information', activeSection: 'University information' }, 'University Information'],
+  ]) {
+    const view = await screen(`src/components/${file}.tsx`, role, { props }); const tree = view.render();
+    const active = button(tree, selected); const selection = styleFor(active.style({ pressed: false }));
+    const sidebar = nodes(tree).find((node) => node.type === 'SafeAreaView');
+    const avatar = nodes(tree).find((node) => node.props.accessibilityLabel?.startsWith('Signed in as') || node.props.accessibilityLabel === 'View profile');
+    results.push([styleFor(sidebar.props.style).backgroundColor, selection.backgroundColor, selection.borderLeftColor, styleFor(avatar.props.style).backgroundColor]);
+    view.unmount();
+  }
+  assert.deepEqual(results[0], results[1]); assert.deepEqual(results[0], results[2]);
+});
+
+test('KBM menu delegates editor navigation and logout before taking any route action', async () => {
+  const calls = [];
+  const view = await screen('src/components/kbm-workspace-layout.tsx', 'knowledge_manager', { props: { section: 'knowledge', onNavigate: (route) => calls.push(route), onLogout: () => calls.push('logout') } });
+  const tree = view.render();
+  button(tree, 'Announcements').onPress(); button(tree, 'Logout').onPress();
+  assert.deepEqual(calls, ['/kb-announcements', 'logout']); assert.deepEqual(view.env.pushes, []); assert.ok(view.env.session); view.unmount();
+});
+
+test('KBM sidebar transitions retain unsaved edits until Cancel or Discard resolves them', async () => {
+  for (const action of ['navigate', 'logout']) {
+    const view = await workspace(); let tree = await editSource(view);
+    const proceed = () => action === 'navigate' ? tree.props.onNavigate('/kb-announcements') : tree.props.onLogout();
+    proceed(); tree = view.render(); assert.match(text(tree), /Unsaved draft changes/); assert.deepEqual(view.env.pushes, []);
+    button(tree, 'Cancel switching').onPress(); tree = view.render();
+    assert.ok(view.env.session); assert.equal(workspaceField(tree, 'Document title').value, 'Edited A');
+    proceed(); tree = view.render(); button(tree, 'Discard and continue').onPress();
+    assert.equal(view.env.pushes.at(-1), action === 'navigate' ? '/kb-announcements' : '/staff-login');
+    assert.equal(Boolean(view.env.session), action !== 'logout'); view.unmount();
+  }
+});
+
+test('KBM sidebar Save and continue stops after failure and navigates once after a successful save', async () => {
+  let fail = true, saves = 0;
+  const view = await workspace({ modules: { '../services/knowledge': { updateKnowledgeManagerSource: async (id, input) => {
+    saves++; if (fail) throw new Error('Synthetic save failure');
+    return { ...source(id), ...input, revision: 2 };
+  } } } });
+  let tree = await editSource(view); tree.props.onNavigate('/kb-announcements'); tree = view.render();
+  button(tree, 'Save and continue').onPress(); await settle(); tree = view.render();
+  assert.equal(saves, 1); assert.deepEqual(view.env.pushes, []); assert.match(text(tree), /Synthetic save failure/);
+  assert.equal(workspaceField(tree, 'Document title').value, 'Edited A');
+  fail = false; button(tree, 'Save and continue').onPress(); await settle();
+  assert.equal(saves, 2); assert.deepEqual(view.env.pushes, ['/kb-announcements']); view.unmount();
+});
+
+test('KBM knowledge and announcement routes keep separate lists and uploading stays inside Knowledge Base', async () => {
+  for (const [file, initialView] of [['knowledge-source-management', 'knowledge'], ['kb-announcements', 'announcements']]) {
+    const alias = await screen(`src/app/${file}.tsx`, 'knowledge_manager');
+    const wrapper = alias.render(); assert.equal(wrapper.type, 'OfficeContentWorkspace'); assert.equal(wrapper.props.initialView, initialView); alias.unmount();
+    const view = await workspace({ props: { initialView }, sources: [source('Document'), { ...source('Announcement'), category: 'Announcements' }] });
+    const tree = await ready(view);
+    assert.equal(tree.type, 'KbmWorkspaceLayout'); assert.equal(tree.props.section, initialView); assert.equal(tree.props.scroll, false);
+    const listed = nodes(tree).filter((node) => /^Open (knowledge source|announcement):/.test(node.props.accessibilityLabel || '')).map((node) => node.props.accessibilityLabel);
+    assert.deepEqual(listed, [initialView === 'announcements' ? 'Open announcement: Announcement' : 'Open knowledge source: Document']);
+    if (initialView === 'announcements') {
+      assert.equal(workspaceField(tree, 'Issuing office').value, 'Synthetic Office');
+      assert.equal(nodes(tree).some((node) => node.props.label === 'Category'), false);
+      assert.doesNotMatch(text(tree), /Source format|Knowledge Source Management/);
+      assert.ok(button(tree, 'New announcement'));
+    } else {
+      assert.equal(workspaceField(tree, 'Category').value, 'University information');
+      assert.equal(nodes(tree).some((node) => node.props.label === 'New announcement'), false);
+    }
+    assert.equal(nodes(tree).some((node) => node.props.label === 'Upload PDF or Word'), initialView !== 'announcements');
+    view.unmount();
+  }
+  const legacy = await screen('src/app/knowledge-document-upload.tsx', 'knowledge_manager');
+  const redirect = legacy.render(); assert.equal(redirect.type, 'Redirect'); assert.equal(redirect.props.href, '/knowledge-source-management'); legacy.unmount();
+});
+
+test('KBM dashboard and read-only profile retain the same frame and current Office identity', async () => {
+  for (const panel of [undefined, 'profile', 'unknown']) {
+    const view = await screen('src/app/kb-manager-dashboard.tsx', 'knowledge_manager', { params: { panel } });
+    const tree = await ready(view);
+    assert.equal(tree.type, 'KbmWorkspaceLayout'); assert.equal(tree.props.section, panel === 'profile' ? 'profile' : 'dashboard');
+    if (panel === 'profile') {
+      const card = nodes(tree).find((node) => node.type === 'StaffProfile');
+      assert.equal(card.props.office, 'Synthetic Office'); assert.equal(card.props.account, 'Knowledge-Base Manager');
+      assert.equal(card.props.name, view.env.session.user.name); assert.equal(tree.props.scroll, false);
+    } else { assert.match(text(tree), /Synthetic Office/); assert.ok(button(tree, 'Open source management')); }
+    view.unmount();
+  }
+});
+
+test('staff profile cards use the Student card layout with read-only safe account fields and responsive spacing', async () => {
+  for (const width of [1280, 390]) {
+    for (const account of ['Administrator', 'Knowledge-Base Manager']) {
+      const view = await screen('src/components/staff-profile.tsx', 'admin', { width, props: { name: 'Synthetic Staff', email: 'staff@example.test', account, ...(account === 'Knowledge-Base Manager' ? { office: 'Synthetic Office' } : {}) } });
+      const tree = view.render(); assert.equal(tree.type, 'ScrollView');
+      const page = styleFor(tree.props.contentContainerStyle); assert.equal(page.maxWidth, 820); assert.equal(page.padding, width < 600 ? 20 : 40);
+      assert.match(text(tree), /My Profile/); assert.match(text(tree), /NAME Synthetic Staff EMAIL staff@example.test ACCOUNT/);
+      assert.ok(text(tree).includes(account)); assert.equal(nodes(tree).some((node) => ['Input', 'FormField', 'Pressable'].includes(node.type)), false);
+      assert.equal(text(tree).includes('ASSIGNED OFFICE'), account === 'Knowledge-Base Manager');
+      const avatar = nodes(tree).find((node) => node.props.accessibilityLabel === 'Synthetic Staff initials');
+      assert.equal(styleFor(avatar.props.style).width, 60); assert.equal(text(avatar), 'SS'); view.unmount();
+    }
+  }
+});
+
+test('Admin profile shows only the current Admin display fields and clears on logout or role change', async () => {
+  const view = await screen('src/app/admin-profile.tsx', 'admin', { session: { token: 'synthetic-private-token', demo: false, user: { id: 'admin-one', role: 'admin', name: 'Synthetic Admin', email: 'admin@example.test' } } });
+  let tree = view.render(); assert.equal(tree.type, 'AdminWorkspaceLayout'); assert.equal(tree.props.activeRoute, '/admin-profile'); assert.equal(tree.props.scroll, false);
+  let card = nodes(tree).find((node) => node.type === 'StaffProfile');
+  assert.deepEqual(card.props, { name: 'Synthetic Admin', email: 'admin@example.test', account: 'Administrator' });
+  view.env.session = { ...view.env.session, user: { ...view.env.session.user, name: 'Replacement Admin', email: 'replacement@example.test' } };
+  tree = view.render(); card = nodes(tree).find((node) => node.type === 'StaffProfile'); assert.equal(card.props.email, 'replacement@example.test');
+  for (const session of [null, { demo: true, user: { role: 'admin' } }, { demo: false, user: { role: 'student' } }, { demo: false, user: { role: 'knowledge_manager' } }]) {
+    view.env.session = session; assert.equal(view.render(), null);
+  }
+  view.unmount();
+});
+
+test('Admin and KBM profile avatars navigate through their existing menu guards', async () => {
+  const admin = await screen('src/components/admin-workspace-layout.tsx', 'admin', { props: { activeRoute: '/admin-profile' } });
+  let tree = admin.render(); button(tree, 'View profile').onPress(); assert.deepEqual(admin.env.pushes, []);
+  admin.env.props = { activeRoute: '/admin-dashboard' }; tree = admin.render(); button(tree, 'View profile').onPress(); assert.equal(admin.env.pushes.at(-1), '/admin-profile'); admin.unmount();
+  const calls = [];
+  const manager = await screen('src/components/kbm-workspace-layout.tsx', 'knowledge_manager', { props: { section: 'knowledge', onNavigate: (route) => calls.push(route) } });
+  tree = manager.render(); button(tree, 'View profile').onPress();
+  assert.deepEqual(calls, [{ pathname: '/kb-manager-dashboard', params: { panel: 'profile' } }]); assert.deepEqual(manager.env.pushes, []); manager.unmount();
+});
+
+test('KBM profile never displays an Office assignment from a previous session', async () => {
+  const view = await screen('src/app/kb-manager-dashboard.tsx', 'knowledge_manager', { params: { panel: 'profile' }, session: { token: 'first', demo: false, user: { role: 'knowledge_manager', name: 'First Manager', email: 'first@example.test' } } });
+  let tree = await ready(view); assert.equal(nodes(tree).find((node) => node.type === 'StaffProfile').props.office, 'Synthetic Office');
+  view.env.session = { token: 'second', demo: false, user: { role: 'knowledge_manager', name: 'Second Manager', email: 'second@example.test' } };
+  tree = view.render(); const card = nodes(tree).find((node) => node.type === 'StaffProfile');
+  assert.equal(card.props.name, 'Second Manager'); assert.equal(card.props.office, 'Loading Office assignment…');
+  view.env.session = null; assert.equal(view.render(), null); view.unmount();
+});
+
+test('KBM workspaces retain navigation during loading, empty lists and recoverable service failures', async () => {
+  for (const initialView of ['knowledge', 'announcements']) {
+    let fail = true;
+    const view = await workspace({ props: { initialView }, modules: { '../services/knowledge': { listKnowledgeManagerSources: async () => {
+      if (fail) throw new Error('Synthetic list failure'); return [];
+    } } } });
+    let tree = view.render(); assert.equal(tree.type, 'KbmWorkspaceLayout'); assert.equal(tree.props.section, initialView);
+    await settle(); tree = view.render(); assert.match(text(tree), /Synthetic list failure/); assert.equal(tree.type, 'KbmWorkspaceLayout');
+    fail = false; button(tree, initialView === 'announcements' ? 'Refresh announcements' : 'Refresh Office and sources').onPress();
+    await settle(); tree = view.render(); assert.equal(tree.type, 'KbmWorkspaceLayout');
+    assert.match(text(tree), initialView === 'announcements' ? /No announcements are stored/ : /No knowledge sources are stored/); view.unmount();
+  }
+});
+
+test('Knowledge Base preserves edits and redirects announcement classification to the separate menu', async () => {
+  const view = await workspace(); let tree = await editSource(view);
+  workspaceField(tree, 'Category').onChangeText(' Announcements '); tree = view.render();
+  assert.equal(workspaceField(tree, 'Category').value, 'Test'); assert.equal(workspaceField(tree, 'Document title').value, 'Edited A');
+  assert.match(text(tree), /Announcements menu.*draft is retained/);
+  assert.equal(nodes(tree).some((node) => node.props.label === 'New announcement'), false); view.unmount();
+});
+
+test('KBM knowledge dashboard counts and previews exclude announcements', async () => {
+  const view = await screen('src/app/kb-manager-dashboard.tsx', 'knowledge_manager', { sources: [source('Document'), { ...source('Announcement'), category: 'Announcements' }] });
+  const tree = await ready(view);
+  assert.equal(nodes(tree).find((node) => node.type === 'MetricCard' && node.props.label === 'Total sources shown').props.value, 1);
+  const previews = nodes(tree).filter((node) => node.props.source).map((node) => node.props.source.id);
+  assert.deepEqual(previews, ['Document']); view.unmount();
+});
+
+test('Admin workspace retains accessible destinations when collapsed and closes mobile navigation on selection or dismissal', async () => {
+  for (const width of [1280, 390]) {
+    let logouts = 0;
+    const view = await screen('src/components/admin-workspace-layout.tsx', 'admin', { width, props: { name: 'Synthetic Administrator', onLogout() { logouts++; } } });
+    let tree = view.render();
+    assert.equal(typeof button(tree, 'Activity Logs').onPress, 'function');
+    assert.equal(button(tree, 'Activity Logs').accessibilityState.selected, false);
+    assert.equal(nodes(tree).some((node) => node.props.accessibilityLabel === 'Manage Student accounts'), false);
+    assert.equal(button(tree, 'Dashboard').accessibilityState.selected, true);
+    assert.equal(button(tree, 'Settings').disabled, true);
+    if (width < 900) {
+      assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+      button(tree, 'Open navigation').onPress(); tree = view.render();
+      assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, true);
+      button(tree, 'University offices').onPress(); tree = view.render();
+      assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+      assert.equal(view.env.pushes.at(-1), '/office-management');
+      button(tree, 'Open navigation').onPress(); tree = view.render(); button(tree, 'Dismiss navigation').onPress(); tree = view.render();
+      assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+      button(tree, 'Open navigation').onPress(); tree = view.render(); button(tree, 'Close navigation').onPress(); tree = view.render();
+      assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+    } else {
+      button(tree, 'Collapse sidebar').onPress(); tree = view.render();
+      assert.equal(button(tree, 'Expand sidebar').accessibilityState.expanded, false);
+      button(tree, 'Student accounts').onPress(); assert.equal(view.env.pushes.at(-1), '/student-management');
+      assert.equal(button(tree, 'Settings').disabled, true);
+      button(tree, 'Expand sidebar').onPress(); tree = view.render(); assert.equal(button(tree, 'Collapse sidebar').accessibilityState.expanded, true);
+    }
+    button(tree, 'Sign out').onPress(); assert.equal(logouts, 1); view.unmount();
+  }
+});
+
+test('every Admin menu destination renders the common frame, keeping its existing form scroller and page content', async () => {
+  for (const [route, heading] of [
+    ['/admin-dashboard', 'Welcome back, Admin!'], ['/student-management', 'Student Account Management'], ['/staff-management', 'Knowledge-Base Manager Accounts'],
+    ['/password-requests', 'Password Reset Requests'], ['/office-management', 'University Office Management'], ['/office-assignments', 'Office Assignments'],
+  ]) {
+    const view = await screen(`src/app${route}.tsx`, 'admin');
+    const tree = await ready(view), frame = nodes(tree).find((node) => node.type === 'AdminWorkspaceLayout');
+    assert.ok(frame, 'Missing shared menu frame on ' + route);
+    assert.equal(frame.props.activeRoute || '/admin-dashboard', route);
+    assert.ok(text(tree).includes(heading));
+    if (route !== '/admin-dashboard') {
+      assert.equal(frame.props.scroll, false);
+      assert.equal(nodes(tree).filter((node) => node.type === 'ScrollView').length, 1);
+      assert.doesNotMatch(text(tree), /Administrator Workspace|TRAIL AI DESK/);
+    }
+    view.unmount();
+  }
+});
+
+test('Admin menu highlights each real section, returns to Dashboard and replaces departing pages without reopening the selected form', async () => {
+  const destinations = [['Dashboard', '/admin-dashboard'], ['Student accounts', '/student-management'], ['KB Manager accounts', '/staff-management'], ['Password requests', '/password-requests'], ['University offices', '/office-management'], ['Office assignments', '/office-assignments'], ['Activity Logs', '/admin-activity-logs'], ['My Profile', '/admin-profile']];
+  for (const [label, route] of destinations) {
+    const calls = [];
+    const view = await screen('src/components/admin-workspace-layout.tsx', 'admin', { width: 390, props: { activeRoute: route, children: 'Synthetic workspace content', scroll: false }, modules: {
+      'expo-router': { router: { replace: (path) => calls.push(['replace', path]), push: (path) => calls.push(['push', path]) } },
+    } });
+    let tree = view.render(); assert.equal(button(tree, label).accessibilityState.selected, true);
+    for (const [otherLabel, otherRoute] of destinations) if (otherRoute !== route) assert.equal(button(tree, otherLabel).accessibilityState.selected, false);
+    assert.ok(text(tree).includes(label)); assert.ok(text(tree).includes('Synthetic workspace content'));
+    button(tree, 'Open navigation').onPress(); tree = view.render(); button(tree, label).onPress(); tree = view.render();
+    assert.equal(calls.length, 0); assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+    const [nextLabel, nextRoute] = destinations.find(([, next]) => next !== route);
+    button(tree, 'Open navigation').onPress(); tree = view.render(); button(tree, nextLabel).onPress(); tree = view.render();
+    assert.deepEqual(calls.at(-1), ['replace', nextRoute]); assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+    button(tree, 'Sign out').onPress(); assert.equal(view.env.session, null); assert.deepEqual(calls.at(-1), ['replace', '/staff-login']);
+    assert.equal(button(tree, 'Settings').disabled, true); view.unmount();
+  }
+});
+
+test('Student management retains one-time credential clearing when using its relocated Back to dashboard action', async () => {
+  const view = await screen('src/app/student-management.tsx', 'admin', { modules: {
+    '../services/students': { createStudent: async () => ({ user: { ...student, role: 'student' }, initialPassword: 'synthetic-test-only-value' }) },
+  } });
+  let tree = await ready(view);
+  for (const [label, value] of [['Full Name', 'Synthetic Student'], ['Student ID Number', 'synthetic-123'], ['Institutional Email', 'student@example.test']]) {
+    nodes(tree).find((node) => node.type === 'FormField' && node.props.label === label).props.onChangeText(value);
+  }
+  tree = view.render(); button(tree, 'Create Student Account').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Student credentials — shown once/);
+  button(tree, 'Back to dashboard').onPress(); tree = view.render();
+  assert.doesNotMatch(text(tree), /Student credentials — shown once/); assert.equal(view.env.pushes.at(-1), '/admin-dashboard'); view.unmount();
+});
+
+test('restyled Admin dashboard preserves account filters, search, real counts, management routes and logout', async () => {
+  const accounts = [{ ...student, id: 'student-one', name: 'Synthetic Alpha' }, { ...student, id: 'student-two', name: 'Synthetic Beta' }];
+  const manager = { id: 'manager-one', role: 'knowledge_manager', name: 'Synthetic Manager', email: 'manager@example.test', active: true };
+  const view = await screen('src/app/admin-dashboard.tsx', 'admin', { modules: {
+    '../services/students': { listStudents: async () => accounts },
+    '../services/staff': { listKnowledgeManagers: async () => [manager] },
+    '../services/password-requests': { listPasswordResetRequests: async () => ({ pendingCount: 2 }) },
+  } });
+  let tree = await ready(view);
+  const metrics = nodes(tree).filter((node) => node.type === 'MetricCard'); assert.deepEqual(metrics.map((node) => node.props.value), [2, 1, 2]);
+  const search = nodes(tree).find((node) => node.type === 'Input'); search.props.onChangeText('Alpha'); tree = view.render(); assert.match(text(tree), /Showing 1 of 1 matching accounts/);
+  button(tree, 'Manage students').onPress(); assert.equal(view.env.pushes.at(-1), '/student-management');
+  search.props.onChangeText(''); button(tree, 'KB Managers').onPress(); tree = view.render();
+  assert.match(text(tree), /Showing 1 of 1 accounts/); button(tree, 'Manage KB managers').onPress(); assert.equal(view.env.pushes.at(-1), '/staff-management');
+  const layout = nodes(tree).find((node) => node.type === 'AdminWorkspaceLayout'); layout.props.onLogout();
+  assert.equal(view.env.session, null); assert.equal(view.env.pushes.at(-1), '/staff-login'); view.unmount();
+});
+
+test('Admin dashboard keeps partial failures truthful and reloads them through its existing retry action', async () => {
+  let fail = true;
+  const view = await screen('src/app/admin-dashboard.tsx', 'admin', { modules: {
+    '../services/students': { listStudents: async () => { if (fail) throw new Error('Synthetic list failure'); return [student]; } },
+    '../services/password-requests': { listPasswordResetRequests: async () => ({ pendingCount: 0 }) },
+  } });
+  let tree = await ready(view);
+  assert.equal(nodes(tree).find((node) => node.type === 'MetricCard').props.value, null);
+  const error = nodes(tree).find((node) => node.type === 'DashboardError'); assert.match(error.props.message, /Student accounts could not be loaded/);
+  assert.match(text(tree), /account list is unavailable/); fail = false; error.props.onRetry(); tree = await ready(view);
+  assert.equal(nodes(tree).find((node) => node.type === 'MetricCard').props.value, 1);
+  assert.equal(nodes(tree).some((node) => node.type === 'DashboardError'), false); view.unmount();
 });
 
 test('Assignment alternatives exclude the current Office, clear on Manager change and retain confirmations', async () => {
@@ -721,13 +1604,21 @@ test('Manager lifecycle confirmation stays inside the selected row and disables 
   view.unmount();
 });
 
-test('Student resources, settings and logout retain the chat-focused navigation', async () => {
-  const view = await screen('src/components/student-desk.tsx', 'student', { width: 1200 }); let tree = view.render();
-  button(tree, 'Offices and Services').onPress();
-  assert.deepEqual(view.env.pushes.at(-1), { pathname: '/information', params: { section: 'Offices' } });
-  button(tree, 'My Concerns').onPress(); assert.equal(view.env.pushes.at(-1), '/ticket');
-  button(tree, 'Settings').onPress(); tree = view.render(); assert.match(text(tree), /sign-in is restored only after/);
-  button(tree, 'Logout').onPress(); assert.equal(view.env.session, null); assert.equal(view.env.pushes.at(-1), '/');
+test('Student desk shared navigation preserves Settings and starts a fresh chat with a cleared composer', async () => {
+  let started = 0;
+  const view = await screen('src/components/student-desk.tsx', 'student', { width: 1200, params: { question: 'Synthetic unsent message' }, modules: {
+    '../services/conversations': { useConversations: () => ({ active: null, conversations: [], pendingId: null, start() { started++; } }) },
+  } });
+  let tree = view.render();
+  assert.equal(studentLayoutProps(tree).scroll, false);
+  assert.equal(studentLayoutProps(tree).activePanel, 'assistant');
+  studentLayoutProps(tree).onPanelChange('settings'); tree = view.render();
+  assert.equal(studentLayoutProps(tree).activePanel, 'settings');
+  assert.match(text(tree), /Logout clears this screen without deleting saved chats/);
+  studentLayoutProps(tree).onNewChat(); tree = view.render();
+  assert.equal(studentLayoutProps(tree).activePanel, 'assistant');
+  assert.equal(started, 1);
+  assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Ask TRAIL a question').props.value, '');
   view.unmount();
 });
 

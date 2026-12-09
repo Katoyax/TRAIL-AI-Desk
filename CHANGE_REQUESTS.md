@@ -1,5 +1,51 @@
 # TRAIL AI Desk — Change Requests and Approval Control
 
+## Owner-approved Admin activity log and progress push (2026-12-09)
+
+Owner accepted the scoped proposal with "lets do it": capture Admin account management, password assistance, university office and office assignment actions, excluding knowledge/announcements, with a protected viewer. Executed local implementation adds the dedicated journal/index definitions, intent/result hooks, read-only API/page, validated filters/pagination, isolated verification and materially affected documentation. No institutional approval changes, historic log fabrication, live database/provider execution or automatic retention policy are authorized. Earlier menu-only statements remain historical and are superseded for this feature.
+
+The owner's subsequent "let's push our current progress" explicitly authorizes Git inspection, fetch, commit and push of accumulated project progress on the current feature branch. Credentials, local environment files and generated build/dependency files remain excluded. Actual command results and verification limitations are recorded in TESTING.md; push success is reported only after remote confirmation. No automatic phase acceptance or next feature work is included.
+
+## Owner-authorized Activity Logs menu move (2026-12-07)
+
+Owner requested Activity Logs removed from KBM and added to Admin. Executed local scope: move the existing Planned/disabled menu entry, update affected navigation expectations and synchronize documentation. Building a working audit-event service, collection, access policy or log viewer is not part of this sidebar move. Student UI, real menu routes, backend permissions, governance and phase status remain unchanged. No Git synchronization or live database/provider operation is included. See TESTING.md for current verification and limitations.
+
+## Owner clarification — Student sidebar scrollbar (2026-12-07)
+
+Owner supplied the Student sidebar after reporting that the white track remained. This authorizes extending the existing staff scrollbar treatment to Student navigation only, superseding the earlier Student-unchanged restriction for this narrow appearance change. Local scope: one scroller ID, existing CSS selector expansion, focused static verification and affected documentation. Other Student design/actions, backend/governance and phase state remain unchanged. Actual results and pending visual acceptance are recorded in TESTING.md.
+
+## Owner-authorized staff scrollbar appearance (2026-12-07)
+
+Owner supplied the white sidebar scrollbar track screenshot and requested a floating appearance without its white background. Local scope: scoped Admin/KBM navigation IDs, web CSS for a thin thumb/transparent track with accessibility fallback, static checks and affected references. Existing Student appearance, scrolling/navigation handlers, backend/data behavior and phase status remain unchanged. No custom scrolling feature, live database operation or Git synchronization is included. TESTING.md records actual checks and remaining rendered review.
+
+## Owner-approved staff profiles (2026-12-07)
+
+Owner approved the proposed read-only Admin profile and requested Student-style design for Admin/KBM profiles. Executed local scope: shared staff profile card, protected Admin profile route, ACCOUNT menu/selected state, header-avatar profile actions, KBM profile restyling with existing Office display, focused checks and affected documentation. Existing Student UI, staff business actions, backend/data permissions and source governance remain unchanged. No profile editing, password change, database work, Git synchronization, dependency installation or phase advancement is included. Owner rendered review remains pending; actual evidence is in TESTING.md.
+
+## Owner-authorized sidebar simplification (2026-12-07)
+
+Owner requested removal of one duplicate KBM knowledge/upload menu destination and the top yellow KBM/Admin buttons, explicitly preserving Student UI. Executed locally: consolidate import under Knowledge Base, redirect the old upload URL, remove both top shortcuts/unused styles, adapt existing navigation checks and synchronize affected references. Regular menu links, Announcements separation and existing guards/unsaved protections remain. No Student source edit, database work, Git synchronization, dependency installation or phase advancement was authorized or performed. See TESTING.md for actual evidence and remaining visual review.
+
+## Owner correction — Student/Admin-style KBM and separate announcements (2026-12-07)
+
+**Request/approval:** Owner clarified that the screenshot supplies menu items only, requested matching Student/Admin design, consistent navigation and a separate announcement workspace. **Executed local scope:** KBM common-frame restyling/collapse; removal of unused KBM theme tokens; shared guarded controller outside route files; three distinct knowledge/upload/announcement adapters; separate lists/forms/creation; knowledge-only dashboard counts/preview; focused regression checks and documentation. **Preserved:** current session/Office/backend boundaries, unsaved decisions, source provenance, review/publication behavior and collections. **Not performed:** Git synchronization, live database work, migration, provider call, package installation, new Archive/activity/settings services or phase advancement. Current verification and pending visual acceptance are recorded in TESTING.md. Earlier screenshot-theme interpretation is superseded, not owner-accepted design.
+
+## Historical KBM reference interpretation — superseded (2026-12-07)
+
+**Request/approval:** Owner selected the supplied dark KBM Portal screenshot and asked to implement it. **Executed local scope:** shared frame across dashboard/editor views, grouped menu/selected states, protected upload/announcement adapters, read-only profile, unsaved navigation/logout protection, responsive drawer, isolated UI checks and affected documentation. **Limits:** Archive, Activity Logs and Settings remain Planned/disabled; no backend/service/database change, dependency installation, Git synchronization or phase advancement. Student/Admin design and institutional governance remain unchanged. Rendered owner acceptance is pending; see TESTING.md.
+
+## Owner-authorized correction — retain the Admin menu (2026-12-07)
+
+**Request/approval:** Owner reported that opening another Admin menu tab removes the menu and asked for consistency. **Executed scope:** shared frame on the five management destinations, selected-section/breadcrumb support, complete Dashboard return/default logout, content-scroller integration, removal of duplicate chrome, preserved Back/credential clearing, matching native status-bar appearance, regression checks and affected documentation. This expands the preceding dashboard-only visual batch under the owner's new request. **Limits:** no backend/service/database/credential change, external synchronization, dependency installation or phase advancement. Rendered owner acceptance remains pending; see TESTING.md.
+
+## Owner-authorized UI alignment — Admin dashboard (2026-12-07)
+
+**Request/approval:** Owner supplied the Admin dashboard screenshot and asked to match its color/design to the Student UI. **Executed local scope:** shared existing chrome colors; Admin sidebar/header/drawer/collapse presentation; dashboard cards/search/rows/actions; optional metric presentation; native status-bar appearance; relevant isolated checks and documentation. **Preserved:** existing protected routes, Admin data services, role/session checks and management actions. **Acceptance:** local checks passed; owner rendered review remains pending. No Git synchronization, live accounts/database work, provider call, dependency installation or phase advancement was performed. TESTING.md records commands, results and the bounded next checkpoint.
+
+## Owner-authorized local change — persistent Student history (2026-12-07)
+
+**Request/approval:** Owner explicitly asked to create the chat-history collection and preserve conversations after logout. **Executed scope:** private conversation storage/index definitions; Student-owned list/detail/delete APIs; server-confirmed chat saves; account-specific frontend restoration, paging, loading/error recovery and deletion confirmation; isolated regression checks and materially affected documentation. **Boundaries:** no Git synchronization, live database work, provider calls, dependency installation, source publication or phase advancement. No recovery/migration of already-lost memory-only chats is promised. **Acceptance:** local implementation and synthetic verification only; owner logout/relogin/reload and Atlas confirmation remain pending. Current test evidence and one bounded next checkpoint are in TESTING.md.
+
 **Project:** TRAIL AI Desk  
 **Institution:** University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro Campus  
 **Document status:** Living change-control reference — recovered from the P00-E4 backup and modernized through an owner-authorized documentation batch  
@@ -14,6 +60,18 @@
 **Testing reference:** `TESTING.md`  
 **Defect reference:** `BUGS.md`  
 **Security reference:** `SECURITY_PRIVACY.md`
+
+## Dedicated announcement collection — approved local update (2026-12-07)
+
+Owner selected a dedicated announcements collection inside trail_db. Implemented separate source storage for new manual KBM announcements, combined existing API/Manager/public reads, collection-aware lifecycle routing, conflict rejection and startup index definitions. Shared immutable versions/chunks and existing Office, provenance, date and publication protections remain. This supersedes the shared-source storage decision only; no API/UI redesign, separate database, provider processing, phase advancement or live migration is included. Existing records remain supported in their original collection. TESTING.md distinguishes isolated success from the unresolved live empty-list report.
+
+## Manual KBM announcements and Student layout — approved local update (2026-12-07)
+
+Owner requested manual announcement authoring and supplied a Student card/sidebar layout. Implemented the accepted proposal: typed announcement fields without document import, a required supported topic on new saves, and responsive Student search/month/detail presentation. Existing Office scope, saved-version release, provenance, expiry, withdrawal/history and ordinary document import remain. No package, migration, real content publication or new approval workflow is introduced. This supersedes the earlier announcement presentation/import details, preserving their history. Verification is local and isolated, with current limitations in TESTING.md; no phase advancement is authorized or claimed.
+
+## Office announcement workflow — approved local implementation (2026-12-07)
+
+Owner requested announcement creation and approved the proposed Office-scoped draft/preview/publish/withdraw/student-view workflow. This bounded change reuses existing manual sources, Office authority, source versions and publication/revocation rules; adds Office-derived issuer and required Asia/Manila issue/effective dates; and extends the existing Student announcement list. Source and isolated checks are implemented, with evidence/limits in TESTING.md. Original SRS clauses are not rewritten. Existing manual-publication override is reused without adding a new approval mechanism or extending it to a new source format. No live acceptance or phase decision is inferred. Original-file storage, notifications and institutional publication remain outside the authorized batch.
 
 ## 1. Purpose and scope
 

@@ -39,7 +39,7 @@ export default function RootLayout() {
         <title>TRAIL AI Desk | USTP</title>
         <meta name="description" content="Your USTP university information companion. Be certain. Choose TRAIL." />
       </Head>
-      <StatusBar style={['/dashboard', '/ai-desk'].includes(pathname) ? 'dark' : 'light'} />
+      <StatusBar style={['/dashboard', '/ai-desk', '/information', '/ticket', '/admin-dashboard', '/admin-profile', '/admin-activity-logs', '/student-management', '/staff-management', '/password-requests', '/office-management', '/office-assignments', '/kb-manager-dashboard', '/knowledge-source-management', '/knowledge-document-upload', '/kb-announcements'].includes(pathname) ? 'dark' : 'light'} />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -71,6 +71,8 @@ export default function RootLayout() {
         <Stack.Protected guard={session?.user.role === 'admin' && !session.demo}>
           <Stack.Screen name="admin" />
           <Stack.Screen name="admin-dashboard" />
+          <Stack.Screen name="admin-profile" />
+          <Stack.Screen name="admin-activity-logs" />
           <Stack.Screen name="student-management" />
           <Stack.Screen name="password-requests" />
           <Stack.Screen name="staff-management" />
@@ -84,6 +86,8 @@ export default function RootLayout() {
         )}>
           <Stack.Screen name="kb-manager-dashboard" />
           <Stack.Screen name="knowledge-source-management" />
+          <Stack.Screen name="knowledge-document-upload" />
+          <Stack.Screen name="kb-announcements" />
         </Stack.Protected>
       </Stack>
     </>

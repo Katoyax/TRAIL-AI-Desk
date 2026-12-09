@@ -1,5 +1,568 @@
 # TRAIL AI Desk — Testing, Quality Assurance, and Acceptance Reference
 
+## Admin activity journal and progress synchronization (2026-12-09)
+
+**Approved checkpoint/scope:** Owner approved a working Admin activity log for account management, password assistance, university offices and Office assignments, excluding knowledge/announcements. The later request explicitly authorizes committing/pushing accumulated progress to the current feature branch. This batch finishes that implementation and its local verification; it does not advance a phase or claim owner acceptance.
+
+**Inspected/changed for activity logging:** Consulted AGENTS.md/CODE_STYLE.md and relevant API, DATABASE, IMPLEMENTATION, SECURITY_PRIVACY, DESIGN, APP_FLOW, DECISIONS and traceability references. Exact Expo v57 documentation was consulted before frontend edits. Bounded Get-Content/rg reads inspected the existing Admin routes, service result shapes, stores, startup, shared frame, session API and isolated fixtures.
+
+- `server/src/db/activity-log-store.mjs:42`: dedicated indexes; `:51` intent/result service; `:97` exact validated filters, projections and 20-row compound pagination. Sensitive data exclusion and non-atomic failure semantics are described in DATABASE.md/SECURITY_PRIVACY.md.
+- `server/src/app.mjs:54`, `:110`: injectable real journal, backend Admin-only read route and capture wrappers around existing scoped business operations. Initial persistence failure blocks work; finalization failure preserves the operation response. No knowledge/announcement capture is introduced.
+- `server/src/db/mongo.mjs:117`: new journal indexes requested during normal initialization. No live connection/index creation was performed by these checks.
+- `src/services/activity-logs.ts:27`, `src/app/admin-activity-logs.tsx:16`, `src/components/admin-activity-record.tsx:27`: current-session read service, common-frame viewer, filters, cancellation, pagination and safe expandable references with Manila timestamps.
+- `src/components/admin-workspace-layout.tsx:18`, `src/app/_layout.tsx:75`: enabled Activity Logs destination under the existing real Admin protected routes. KBM/Student navigation is unchanged by this feature.
+- `server/test/activity-logs.test.mjs`, `activity-client.test.mjs`, `helpers/memory-activity.mjs`, existing auth/offices/assignments HTTP fixtures, memory-knowledge helper, run.mjs and ui-interactions tests: journal privacy/authorization/fault behavior, real route result capture, exact filter/date validation, tied-timestamp pagination, current-session client protection and UI interactions. Synthetic stores never become a production fallback.
+- `server/test/acceptance-harness.test.mjs:197`: fixes an existing test-only child-process cwd that resolved server/server/acceptance when invoked through npm --prefix server. BUGS.md records the observed failure and supported cause. The original import/network-interception assertion remains intact.
+- API, DATABASE, IMPLEMENTATION, SECURITY_PRIVACY, DESIGN, APP_FLOW, DECISIONS, CHANGE_REQUESTS, REQUIREMENTS_TRACEABILITY, README, BUGS and this report synchronize the feature, preserve historical sections and identify live/rendered/retention limits.
+
+**Commands and observed results, in work order:** Initial isolated journal tests passed 12/13, with one HTTP fixture missing findOneAndUpdate; the test double was completed without weakening its assertion. Initial typecheck found invalid typography-token names and nullable state access; those were corrected. The first lint reported two React effect/ref errors and one cleanup warning; current code keys rendered data by session/filter/refresh state, starts asynchronous reads safely and aborts the captured request on cleanup. A focused journal/UI run passed 120/120 before these final lint corrections.
+
+The first full backend command returned 328/332 passing, exit 1, due to four sandbox child-process EPERM failures. The authorized rerun outside the sandbox returned 331/332, exit 1, exposing the pre-existing cwd test defect above. After its focused fix and three additional real-client tests, the complete final checks below were executed. Intermediate process handles lost across the resumed turn were not counted as completed checks; their commands were rerun for current results.
+
+| Final command | Observed result |
+|---|---|
+| `npm.cmd --prefix server test` (approved subprocess access) | PASS: 335 tests, 335 passed, 0 failed/cancelled/skipped; exit 0 |
+| `node --test --test-isolation=none --test-reporter=spec server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs server/test/announcement-dates-ui.test.mjs server/test/document-import-ui.test.mjs server/test/conversation-client.test.mjs server/test/chat-client.test.mjs` | PASS: 130 tests, 130 passed, 0 failed/cancelled/skipped; exit 0 |
+| `npm.cmd run typecheck` | PASS; exit 0 |
+| `npm.cmd run lint` | PASS: no warnings/errors; exit 0 |
+| `npm.cmd run export:web` | PASS: 25 static routes including admin-activity-logs; exit 0; output dist/trail-web |
+| `git diff --check` | PASS: no whitespace diagnostics; exit 0 |
+
+Some bounded source/test output chunks were truncated; final counts and exit codes were inspected. Tests use fictional identities, isolated memory stores, synthetic local HTTP servers and provider stubs. Node emitted its existing experimental TypeScript-stripping diagnostic; an earlier export emitted NO_COLOR/FORCE_COLOR diagnostic. These are not live database or rendered browser tests. No new dependency installation, real account action, live MongoDB/provider call, migration, backfill, source-governance change or unauthorized operation occurred.
+
+**Git preparation:** Inspected git status, current branch, remote and recent commits. origin resolves to the owner's GitHub repository and feature/my-trail-updates matched its fetched remote (0 ahead/0 behind before the new commit). Initial sandbox fetch was denied writing FETCH_HEAD; approved fetch completed with exit 0. A bounded secret-pattern scan examined 78 candidate changed/new files and found zero candidates; tracked-file inspection found no .env/private-key file selected. Local environment files, build output and node_modules remain ignored. Staging/commit/push verification is reported in the completion message after execution; this section does not fabricate a prior push.
+
+**Evidence/remaining limits:** Code and isolated tests support scoped FR-003/NFR-007 access, NFR-009 minimization and consistent UI behavior, not complete SRS/D-010 acceptance. Intent/result writes are separate from business mutations; a crash or acknowledgment loss can leave unconfirmed results. Completed means service success, including no-op requests; rejected means a returned 4xx and does not prove rollback or delivery. No historical actions are backfilled. Physical collection/index creation, live restart durability, rendered browser/native accessibility, retention policy and tamper-resistant operational storage remain Not Yet Verified or unresolved.
+
+**Next checkpoint - not executed:** Owner review of the new Admin Activity Logs page and one explicitly authorized synthetic action against their running system, followed by checking its journal entry. No automatic next feature, database acceptance run or phase advancement is authorized.
+
+## Activity Logs menu moved from KBM to Admin (2026-12-07)
+
+**Approved scope:** Owner requested removal of Activity Logs from KBM and addition to Admin amid the sidebar work. Bounded inspection found the existing Planned KBM item, with no connected log page in the inspected UI/server references. Moved that existing placeholder while retaining its truthful Planned/disabled status; no live audit service or phase advancement is claimed.
+
+**Inspected/changed:** Consulted AGENTS.md, relevant CODE_STYLE/DESIGN/APP_FLOW references, staff frames, current UI fixtures and bounded `activity`/`audit` filenames and Activity Logs references in `src`/`server/src`. Consulted exact Expo v57 documentation before editing.
+
+- `src/components/kbm-workspace-layout.tsx`: removes only the planned Activity Logs item; Archived Content, Settings and real destinations remain.
+- `src/components/admin-workspace-layout.tsx:50`: adds disabled Activity Logs with history icon and Planned label under ADMINISTRATION. It keeps its accessible label in collapsed navigation and has no action handler.
+- `server/test/ui-interactions.test.mjs:1136`, `:1340`: existing checks now require Activity Logs absent from KBM and present/disabled without a handler in Admin; no new test cases were added.
+- DESIGN.md, APP_FLOW.md, IMPLEMENTATION.md, CHANGE_REQUESTS.md and this report synchronize the requested menu placement and preserve prior history. Student UI and scrollbar rules remain unchanged.
+
+After bounded `Get-Content`/`rg` reads, versioned documentation lookup and local patches, executed these checks on the completed implementation:
+
+| Command | Observed outcome |
+|---|---|
+| `node --test --test-isolation=none --test-reporter=spec server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs` | PASS: 101 tests, 101 passed, 0 failed/skipped; exit 0 |
+| `npm.cmd run typecheck` | PASS; exit 0 |
+| `npm.cmd run lint` | PASS: no warnings/errors; exit 0 |
+| `npm.cmd run export:web` | PASS: 24 static routes; exit 0; output `dist/trail-web` |
+
+Tests use synthetic sessions/services in one process. One test-output chunk was truncated; final counts, no-failure totals and exit status were inspected. Export emitted only the existing NO_COLOR/FORCE_COLOR diagnostic. No Git operation, dependency installation, backend/data permission change, log collection/event capture, live database/provider operation, real-account mutation, unauthorized action or phase advancement occurred. Existing source audit/provenance and SRS baseline remain unchanged.
+
+**Next checkpoint — not executed:** owner refresh/review of both sidebars. Activity Logs is a planned Admin feature; an actual secure log service/viewer needs its own implementation scope. Rendered browser/native acceptance remains Not Yet Verified by this batch.
+
+## Include Student sidebar in transparent-track styling (2026-12-07)
+
+**Approved scope/cause:** Owner's follow-up screenshot shows the Student sidebar. The preceding change targeted only Admin/KBM IDs under the earlier instruction to preserve Student appearance, so it could not affect this scroller. This request authorizes the same narrow scrollbar styling on Student navigation. No broader Student layout/action change or phase advancement.
+
+**Inspected/changed:** Consulted AGENTS.md, relevant CODE_STYLE/DESIGN/implementation references, StudentResourceLayout, existing scrollbar CSS and the installed React Native Web adapter. Consulted the exact Expo v57 reference before the component edit. Initial combined inspection output was partly truncated; relevant selector/scroller/adapter sections were inspected directly. No environment contents or live records were read.
+
+- `src/components/student-resource-layout.tsx:73`: adds `id="trail-student-navigation"` to the existing navigation ScrollView only.
+- `src/global.css:16`: includes that ID in every existing standard/hover/WebKit/forced-colors scrollbar selector. Student layout, menu/buttons, content scrollers and scroll handlers are unchanged.
+- DESIGN.md, IMPLEMENTATION.md, BUGS.md, CHANGE_REQUESTS.md and this report record the clarified scope and source cause, preserving the previous staff-only report as history.
+
+**Executed checks:** After bounded `Get-Content`/`rg` reads, documentation lookup and local edits, ran:
+
+| Command | Observed outcome |
+|---|---|
+| `npm.cmd run typecheck` | PASS; exit 0 |
+| `npm.cmd run lint` | PASS: no warnings/errors; exit 0 |
+| `npm.cmd run export:web` | PASS: 24 static routes; exit 0; output `dist/trail-web` |
+
+Read-only adapter inspection confirmed standard IDs map to DOM IDs on the existing scroll node; a bounded `rg -o` check found the Student selector in generated CSS `global-ab5dd126bf4948684433c7afd75e5a4d.css`. Export emitted only the existing NO_COLOR/FORCE_COLOR diagnostic. No unit/interaction tests were added or rerun for this CSS/ID-only extension; previous test counts remain historical. No browser automation capability was exposed by discovery, so post-change screenshot/OS rendering is Not Yet Verified.
+
+No Git operation, package installation, live database/provider operation, real-account mutation, unauthorized action, backend/governance change or SRS baseline amendment was performed. **Next checkpoint — not executed:** owner hard-refresh (Ctrl+Shift+R) and visual review of the Student sidebar thumb/track and scrolling in a short viewport. High-contrast mode may intentionally use system scrollbar colors.
+
+## Transparent staff sidebar scrollbar track (2026-12-07)
+
+**Approved scope:** Owner requested a floating-looking sidebar scrollbar without the white track shown in the screenshot. Applied only to Admin/KBM navigation, preserving the earlier instruction to leave Student appearance unchanged. No phase advancement.
+
+**Inspected/changed:** Consulted AGENTS.md, relevant CODE_STYLE/DESIGN/APP_FLOW/implementation/testing references, `src/global.css`, staff navigation ScrollViews and the installed React Native Web DOM adapter. Consulted the exact Expo v57 reference and MDN scrollbar-color / WebKit scrollbar references. The adapter supports `id`; an initial nativeID identifier was replaced with the non-deprecated `id` prop before final verification. Some combined read output was truncated; the relevant CSS and selector/adapter lines were inspected. No browser automation capability was exposed by tool discovery.
+
+- `src/components/admin-workspace-layout.tsx:45`, `src/components/kbm-workspace-layout.tsx:76`: scoped IDs on the existing navigation scrollers only.
+- `src/global.css:15`: thin scrollbar with transparent track, visible muted thumb, brighter hover/focus feedback, legacy WebKit fallback without arrow buttons and forced-colors system override. The scroller itself and its native scrolling behavior remain; no custom drag/wheel code was added.
+- DESIGN.md, IMPLEMENTATION.md, CHANGE_REQUESTS.md and this report record the requested presentation and evidence limits. Student components/content scrollbars were not modified.
+
+**Commands/results:** Bounded `Get-Content`/`rg` reads and documentation lookup, local edits, then `npm.cmd run typecheck`, `npm.cmd run lint` and `npm.cmd run export:web`; all initially passed. After inspecting the installed adapter and switching from nativeID to id, repeated the affected checks on the final implementation:
+
+| Command | Observed outcome |
+|---|---|
+| `npm.cmd run typecheck` | PASS; exit 0 |
+| `npm.cmd run lint` | PASS: no warnings/errors; exit 0 |
+| `npm.cmd run export:web` | PASS: 24 static routes and generated stylesheet; exit 0; output `dist/trail-web` |
+
+Export emitted only the existing NO_COLOR/FORCE_COLOR diagnostic. No unit/interaction tests were added or run for this presentation-only change; earlier 101/101 results below remain historical. No Git operation, dependency installation, live database/provider operation, real-account mutation, unauthorized action, backend/governance change or phase advancement was performed. SRS baseline remains unchanged; static evidence does not establish rendered NFR acceptance.
+
+**Next checkpoint — not executed:** owner browser review of Admin/KBM sidebar scrolling, including hover/keyboard focus and a short viewport. Browser/OS scrollbar geometry and high-contrast/native visual acceptance remain Not Yet Verified. Student and main-content scrollbar appearance is outside this change.
+
+## Read-only Admin profile and Student-style staff cards (2026-12-07)
+
+**Approved scope:** Owner approved the proposed read-only Admin profile and requested Student-style design for Admin/KBM profiles. Implemented current-account display, shared card styling, navigation and affected verification/docs. No phase advancement.
+
+**Inspected:** AGENTS.md, CODE_STYLE.md, relevant DESIGN/APP_FLOW/IMPLEMENTATION/security/testing/traceability references, Student profile markup/styles, staff frames, KBM profile/Office state, session types, protected route registration and synthetic UI fixtures. Consulted the exact [Expo v57 reference](https://docs.expo.dev/versions/v57.0.0/) and [versioned Router reference](https://docs.expo.dev/versions/v57.0.0/sdk/router.md) before frontend changes. Some combined inspection output was truncated; required profile markup/styles and guards were inspected. A guessed session-state filename did not exist; observed auth.ts exports were used instead. No environment contents or live records were read. Tool discovery exposed no browser automation capability.
+
+**Changed paths/reasons:**
+
+- `src/components/staff-profile.tsx:14`: shared read-only safe-field card, matching inspected Student heading, dimensions, spacing, pale initials avatar and labeled account details. Optional Office display is KBM-only. One owned scroller with responsive padding; no edit/password action or account mutation.
+- `src/app/admin-profile.tsx:6`: current Admin name/email/account label inside AdminWorkspaceLayout; returns null for missing/demo/non-Admin sessions. No account selector or token prop is passed to the card.
+- `src/components/admin-workspace-layout.tsx:18`, `:52`, `:81`: My Profile destination under ACCOUNT above Settings, correct selected state/breadcrumb and header-avatar navigation. Existing management links, collapse/drawer and logout remain.
+- `src/components/kbm-workspace-layout.tsx:111`: header-avatar profile action delegates through existing navigation handling, including unsaved editor decisions. Extended hit area preserves the existing avatar appearance.
+- `src/app/kb-manager-dashboard.tsx:98`: Student-style StaffProfile replaces the plain profile panel; existing token-scoped Office loading/unavailable/unassigned handling remains. Frame uses `scroll=false` so the profile owns the only content scroller.
+- `src/app/_layout.tsx:42`, `:74`: registers Admin profile inside the unchanged eligible-Admin group and matches its light-header status bar. No existing role guard was weakened.
+- `server/test/ui-interactions.test.mjs:1258`, `:1273`, `:1286`, `:1296`: four new checks cover safe read-only fields/responsive layout, current-session replacement and rejection of wrong/demo/missing roles, header-avatar routing and old-token Office exclusion. Existing profile/menu checks were updated to inspect the shared card and seven Admin destinations.
+- DESIGN.md, APP_FLOW.md, IMPLEMENTATION.md, SECURITY_PRIVACY.md, CHANGE_REQUESTS.md, REQUIREMENTS_TRACEABILITY.md and this file record the approved scope/evidence. Student implementation files remain unchanged.
+
+**Commands/results:** Bounded `Get-Content`/`rg` reads, versioned Expo documentation lookup and local patches; an initial `npm.cmd run typecheck` passed. On the final implementation, ran:
+
+| Command | Observed outcome |
+|---|---|
+| `node --test --test-isolation=none --test-reporter=spec server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs` | PASS: 101 tests, 101 passed, 0 failed/skipped; exit 0 |
+| `npm.cmd run typecheck` | PASS; exit 0 |
+| `npm.cmd run lint` | PASS: no warnings/errors; exit 0 |
+| `npm.cmd run export:web` | PASS: 24 static routes including `/admin-profile`; exit 0; output `dist/trail-web` |
+
+Export emitted only the existing NO_COLOR/FORCE_COLOR diagnostic. Tests use synthetic services/sessions and isolated hooks/JSX in one process, not browser rendering or live authorization certification. Final totals/completions were inspected. No Git, dependency installation, backend/database operation, migration, external AI call, real-account mutation, unauthorized action or phase advancement was performed. Existing source governance and SRS baseline remain unchanged; NFR-001/NFR-002 evidence is partial.
+
+**Next checkpoint — not executed:** owner browser review of Admin My Profile and KBM My Profile at desktop/mobile widths, using both menu and header avatar, and confirming the surrounding sidebar remains available. Rendered/native accessibility and complete SRS acceptance remain Not Yet Verified. Staff profiles are read-only; profile editing/password changes are outside this checkpoint.
+
+## KBM/Admin sidebar simplification (2026-12-07)
+
+**Approved scope:** Remove a duplicate KBM Knowledge Base/Upload Documents destination and the top yellow KBM/Admin sidebar buttons. Owner explicitly required Student UI to remain unchanged. No phase advancement.
+
+**Inspected:** AGENTS.md, relevant CODE_STYLE/DESIGN/APP_FLOW and implementation/testing references, KBM/Admin frames, upload route, shared Office editor, protected route registration and current UI fixtures. Consulted the exact Expo v57 and versioned Router references before frontend editing. Some combined inspection output was truncated; affected sections and references were inspected separately. No environment contents or live user records were read.
+
+**Changed paths:**
+
+- `src/components/kbm-workspace-layout.tsx:11`, `:27`: removes Upload Documents from the section type/menu and removes the top yellow announcement shortcut/unused styles. Profile menu rendering uses its section rather than a numeric destination index. Knowledge Base, Announcements, Dashboard and My Profile remain connected, with the same frame/selection/drawer/collapse/logout behavior.
+- `src/components/admin-workspace-layout.tsx:23`: removes only the top yellow Manage Students shortcut and its unused styles. Regular Student accounts and other management menu links remain.
+- `src/app/knowledge-document-upload.tsx:4`: redirects older protected upload URLs to Knowledge Base, avoiding a duplicate page.
+- `src/components/office-content-workspace.tsx:60`: removes the duplicate upload view/title variant; PDF/Word import remains in the knowledge editor. Announcement separation and existing draft/source/version protections remain.
+- `server/test/ui-interactions.test.mjs`: adapts existing menu expectations, verifies removed shortcuts/duplicate menu are absent, checks the legacy redirect, retains upload access under Knowledge Base and exercises remaining menu/unsaved actions. No new test cases were needed.
+- DESIGN.md, APP_FLOW.md, IMPLEMENTATION.md, CHANGE_REQUESTS.md, REQUIREMENTS_TRACEABILITY.md and this file synchronize the simplified navigation and preserve earlier reports as history.
+
+**Commands/results:** After bounded `Get-Content`/`rg` reads, versioned documentation lookup and local edits, ran the following checks concurrently on the completed implementation:
+
+| Command | Observed outcome |
+|---|---|
+| `node --test --test-isolation=none --test-reporter=spec server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs` | PASS: 97 tests, 97 passed, 0 failed/skipped; exit 0 |
+| `npm.cmd run typecheck` | PASS; exit 0 |
+| `npm.cmd run lint` | PASS: no warnings/errors; exit 0 |
+| `npm.cmd run export:web` | PASS: 23 static routes, including the legacy redirect; exit 0; output `dist/trail-web` |
+
+Export emitted the existing NO_COLOR/FORCE_COLOR diagnostic only. Tests used synthetic services/sessions in one process; no live database/provider access occurred. Student implementation files were not modified. No Git operation, package installation, backend/database change, migration, unauthorized action or phase advancement was performed. SRS/governance/role boundaries remain unchanged; this refines partial NFR-001/NFR-002 presentation evidence only.
+
+**Next checkpoint — not executed:** owner refresh/review of KBM and Admin menus, and a disposable PDF/Word import through Knowledge Base. Browser/native rendered acceptance and live database behavior remain Not Yet Verified by this batch.
+
+## KBM owner correction — consistent design and separate announcements (2026-12-07)
+
+**Approved scope:** The owner clarified that the screenshot supplies menu items only. Correct KBM to the existing Student/Admin design, keep navigation across menu pages, and separate announcements from knowledge management. This is local UI execution and verification, without phase advancement.
+
+**Inspected:** AGENTS.md, CODE_STYLE.md, relevant DESIGN/APP_FLOW/IMPLEMENTATION/BUGS/testing/traceability/change/decision references, the three role navigation frames, KBM dashboard/editor/routes, source service types and synthetic UI fixtures. Bounded persistence/response inspection confirmed existing dedicated announcement routing and the content-free pending-cleanup projection; no backend or database edit was made. Consulted the exact [Expo v57 reference](https://docs.expo.dev/versions/v57.0.0/) and [versioned Router reference](https://docs.expo.dev/versions/v57.0.0/sdk/router/) before frontend changes. Tool discovery exposed no browser automation capability.
+
+**Changed paths/reasons:**
+
+- `src/components/kbm-workspace-layout.tsx:28`: Student/Admin palette, USTP logo, dimensions, orange selection/action, yellow identity avatar, common header, desktop collapse and mobile drawer; retained the owner's menu items and unsaved-navigation/logout delegation. All working destinations use this frame, including loading/empty/error states.
+- `src/constants/brand.ts`: removed six unused KBM-only theme tokens; Student/Admin tokens and frame implementations remain unchanged.
+- `src/components/office-content-workspace.tsx:60`: moves the existing source/version/document/Trash/publication controller outside route files so announcements no longer import a knowledge route. Preserves Office/session/request/unsaved protections. Lines `:206`, `:306`, `:588`, `:636` separate category edits, wrong-kind detail responses, categorized source lists and creation actions. Announcement-specific list/search/form/empty wording replaces knowledge-source wording. Ordinary views exclude announcements; the announcement view has no Category or document import control. Content-free pending-cleanup records retain their existing Knowledge Base maintenance path because the API deliberately redacts their category; this UI batch does not recover or expose erased metadata.
+- `src/app/knowledge-source-management.tsx:4`, `src/app/knowledge-document-upload.tsx:4`, `src/app/kb-announcements.tsx:4`: three fixed-view route adapters around the shared guarded controller; the existing protected registration remains unchanged.
+- `src/app/kb-manager-dashboard.tsx:83`, `:112`: knowledge preview/counts exclude announcements. Profile and dashboard retain the frame.
+- `server/test/ui-interactions.test.mjs:1165`, `:1217`, `:1252`, `:1266`, `:1274`: adds/extends checks for matching role styling, collapse/selection/menu actions, distinct routes/forms/lists, frame presence during loading/failure/empty states, reserved category handling and knowledge-only counts. Existing manual announcement save/date/preview/withdrawal tests now enter the dedicated announcement view; existing version, upload, Trash, retry and unsaved tests exercise the moved controller.
+- DESIGN.md, APP_FLOW.md, IMPLEMENTATION.md, BUGS.md, REQUIREMENTS_TRACEABILITY.md, CHANGE_REQUESTS.md and this file record the correction; earlier theme interpretation is retained as superseded history, not owner acceptance.
+
+**Executed commands, in order:** bounded `Get-Content` and `rg` inspections plus local patches; versioned Expo documentation lookup; `npm.cmd run typecheck` passed after refactoring. `node --test --test-isolation=none --test-reporter=spec server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs` first ran 97 checks with 96 passing: the new appearance check assumed Student uses a passive Signed-in avatar label, but Student actually has a View profile button. The fixture locator was corrected without changing Student behavior. Final checks:
+
+| Command | Observed outcome |
+|---|---|
+| `node --test --test-isolation=none --test-reporter=spec server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs` | PASS: 97 tests, 97 passed, 0 failed/skipped; exit 0 |
+| `npm.cmd run typecheck` | PASS; exit 0 |
+| `npm.cmd run lint` | PASS: no warnings/errors; exit 0 |
+| `npm.cmd run export:web` | PASS: 23 static routes; exit 0; output `dist/trail-web` |
+
+The Node runner uses a single process with synthetic sessions/services, without database/provider access. No elevated worker launch was needed for this command. Some inspection output was truncated; critical controller moves used a complete read, and final test/command completions were inspected. Initial Windows wildcard/missing-path `rg` lookups were corrected using observed paths and directory globs. Export emitted only the existing NO_COLOR/FORCE_COLOR diagnostic.
+
+**Limits/alignment:** UI and synthetic evidence support partial NFR-001/NFR-002 coverage. No SRS baseline, role/Office boundary, source approval/publication authority, storage schema or collection routing changed. No Git operation, dependency installation, live database operation, migration, AI-provider call, real-account mutation, unauthorized action or phase advancement was performed. Archive, Activity Logs and Settings remain Planned/disabled. Live persistence and rendered/browser/native accessibility remain Not Yet Verified.
+
+**Next checkpoint — not executed:** owner browser review of KBM Dashboard, Knowledge Base, Upload Documents, Announcements and My Profile; check menu selection on desktop/mobile and Cancel/Discard/Save with a disposable unsaved draft. Existing announcements should be reviewed through their dedicated menu; no live record was moved or deleted by this batch.
+
+## Historical screenshot-theme checkpoint — superseded (2026-12-07)
+
+**Approved scope:** Implement the owner's supplied dark KBM Portal reference across KBM work, with existing workflow links, truthful Planned entries, necessary navigation protection and affected documentation. No phase advancement or live service readiness is claimed.
+
+**Inspection:** Consulted AGENTS.md, CODE_STYLE.md, relevant design/flow/implementation/requirements/decision/testing references, existing KBM dashboard/editor, shared navigation patterns, root protected routes, palette and UI fixtures. Consulted the exact [Expo v57 reference](https://docs.expo.dev/versions/v57.0.0/) and [versioned Router reference](https://docs.expo.dev/versions/v57.0.0/sdk/router.md) before editing. Bounded tool discovery exposed no browser automation capability.
+
+**Changed paths and reasons:**
+
+- `src/components/kbm-workspace-layout.tsx:21`: common reference menu, grouped main/account links, selected state, mobile drawer, header and editor navigation/logout delegation. Archive/activity/settings remain Planned/disabled.
+- `src/app/kb-manager-dashboard.tsx:40`, `:96`, `:107`: replaces duplicated chrome with the frame and adds a read-only current account/Office profile; existing source data/preview behavior remains.
+- `src/app/knowledge-source-management.tsx:60`, `:175`, `:582`, `:585`: reuses the existing editor for protected upload/announcement entry views, initializes announcement defaults after Office verification, filters displayed source types locally and guards menu navigation/logout with Save / Discard / Cancel. Keyboard handling and the original page scroller remain inside the frame.
+- `src/app/knowledge-document-upload.tsx:4`, `src/app/kb-announcements.tsx:4`: thin adapters for existing workflows; no new processing or persistence service.
+- `src/app/_layout.tsx`: registers both adapters under the unchanged eligible-KBM guard and matches the status-bar foreground to the shared light header. `src/constants/brand.ts:27`: KBM-only palette tokens leave Student/Admin design unchanged.
+- `server/test/ui-interactions.test.mjs:1127`, `:1166`, `:1179` and subsequent KBM checks: six new isolated tests cover menu routing/selection/drawer/logout, disabled placeholders, callback delegation, Cancel/Discard, failed/successful Save and continue, adapter filtering and read-only profile identity. The existing keyboard check now locates its container within the shared frame.
+- DESIGN.md, APP_FLOW.md, IMPLEMENTATION.md, BUGS.md, REQUIREMENTS_TRACEABILITY.md, CHANGE_REQUESTS.md and this file record scope and evidence limits while preserving historical reports.
+
+**Commands and findings, in order:** Bounded `Get-Content`/`rg` inspection and local edits; initial `npm.cmd run typecheck` exposed a nullable Office check, corrected locally. Initial `node --test server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs` could not spawn sandbox workers (`EPERM`, exit 1). Its approved elevated retry ran 86/87 successfully and exposed an obsolete root-container assertion; the test was updated for the frame. After adding checks the next run reached 91/92: a new assertion expected `Changed A`, while its fixture uses `Edited A`; corrected without changing product behavior. Initial lint exited 0 with a missing hook dependency warning, then the dependency was corrected. Initial export passed with 23 routes.
+
+Final checks on the completed implementation:
+
+| Command | Observed result |
+|---|---|
+| `node --test --test-reporter=spec server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs` (approved worker escalation) | PASS: 93 tests, 93 passed, 0 failed/skipped; exit 0 |
+| `npm.cmd run typecheck` | PASS; exit 0 |
+| `npm.cmd run lint` | PASS: no final warnings/errors; exit 0 |
+| `npm.cmd run export:web` | PASS: 23 static routes including both adapters; exit 0; output `dist/trail-web` |
+
+Some intermediate tool output was truncated; final totals, failures and command completion results were inspected. Export emitted the existing NO_COLOR/FORCE_COLOR diagnostic. The UI checks use synthetic sessions/services and isolated hooks/JSX, not a browser renderer. No Git operation, package installation, live MongoDB operation, external AI call, real-account mutation or unauthorized operation was performed. Backend persistence and source approval/publication rules were unchanged. NFR-001/NFR-002 evidence remains partial, with no SRS baseline amendment.
+
+**Next checkpoint — not executed:** owner visual review of Dashboard and its four working destinations at desktop/mobile widths, including a disposable unsaved draft's Cancel/Discard/Save navigation. Rendered/native accessibility, live database behavior and complete SRS acceptance remain Not Yet Verified. This checkpoint does not implement Archive, Activity Logs, Settings or profile editing.
+
+## Admin menu retained across all management destinations (2026-12-07)
+
+**Approved checkpoint/scope:** Owner reported that the newly styled Admin menu disappeared after opening another menu destination and requested consistency. Expanded the existing shared frame to Student accounts, KB Manager accounts, password requests, University offices and Office assignments, in addition to Dashboard. Added selected-section/breadcrumb handling, preserved page scrollers and existing credential-clearing Back actions, removed duplicate chrome, and updated affected UI documentation. No phase advancement is claimed.
+
+### Source cause and changed paths
+
+Inspected AGENTS.md, CODE_STYLE.md, relevant DESIGN/APP_FLOW/BUGS/TESTING/traceability references, the Admin frame, root route guards, the five destination pages, their navigation/credential-cleanup handlers and current UI fixtures. The preceding batch wrapped only AdminDashboardScreen; the destinations still used standalone headers or partial Office menus. Consulted the exact [Expo v57 reference](https://docs.expo.dev/versions/v57.0.0/) and [Router reference](https://docs.expo.dev/versions/v57.0.0/sdk/router.md) before editing. Bounded tool discovery found no browser automation capability; no live rendered review was performed.
+
+- `src/components/admin-workspace-layout.tsx:20`, `:23`, `:35`, `:37`, `:49`, `:81`: activeRoute and optional session identity/logout defaults; all six real destinations with current-section selection and matching breadcrumb; router.replace for sidebar transitions; choosing the current section only closes the drawer; optional content scroller avoids nesting page scrollers. Settings remains Planned/disabled. Header, account identity, desktop collapse and mobile drawer are shared.
+- `src/app/student-management.tsx:299`, `:301`; `staff-management.tsx:164`, `:166`; `password-requests.tsx:213`, `:215`: use the common frame with the actual route and scroll=false; keep each existing page scroller and move its original Back action into the page. Credential-clearing handlers and business/data/confirmation behavior remain. The Staff assignment link now uses the secondary treatment on its light content surface.
+- `src/app/office-management.tsx:106`, `office-assignments.tsx:77`: replace separate partial rails/headers with the complete shared menu, retaining all Office/assignment forms, warnings, access checks, confirmations and data behavior. Removed unused chrome imports/styles and aligned bounded content widths.
+- `src/app/_layout.tsx:42`: light-header status-bar foreground for all six Admin menu routes. Stack.Protected guards and session-restoration routing remain unchanged.
+- `server/test/ui-interactions.test.mjs:1152`, `:1171`, `:1191`: three new synthetic checks cover common-frame presence/content/single scroller for every destination, all selected menu items and real replace/logout/current-item behavior, and one-time Student credential clearing through the relocated Back action. Existing management/search/lifecycle/assignment checks continue to run.
+- DESIGN.md, APP_FLOW.md, IMPLEMENTATION.md, BUGS.md, REQUIREMENTS_TRACEABILITY.md, CHANGE_REQUESTS.md and this file record the corrected scope, supported cause and evidence while preserving earlier dashboard-only reports as history. AdminDashboardScreen itself already used the frame and needed no additional implementation change.
+
+### Executed commands and outcomes
+
+Read-only inspection used `rg`, `rg --files`, bounded UTF-8 `Get-Content` and `Select-Object`; inspected reads exited 0. Several combined outputs were truncated, so relevant source blocks were reread separately. apply_patch applied the UI/documentation changes, including bounded page-shell replacements without rewriting form/data logic. No Git command, formatter or package installation ran.
+
+Initial `npm.cmd run typecheck` passed (exit 0). Initial `npm.cmd run lint` exited 0 with one unused Pressable import warning after removing the old Office rail; that import was removed. The first UI command could not start sandboxed workers (`spawn EPERM`, exit 1), so the identical command ran with approved escalation. That run passed 86/87; the new credential check used the nonexistent label Registered Email rather than the actual Institutional Email. Corrected only that test selector, then reran the UI suite. Final checks:
+
+| Command from project root | Actual result |
+|---|---|
+| `npm.cmd run typecheck` | PASS, exit 0 |
+| `npm.cmd run lint` | PASS, exit 0, no remaining reported warning |
+| `npm.cmd run export:web` | PASS, exit 0; 21 static routes exported to `dist/trail-web` |
+| `node --test server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs` | PASS 87/87, exit 0; synthetic accounts, services and platform primitives |
+
+Some long logs were truncated, but final counts/exit codes were observed. Export emitted NO_COLOR/FORCE_COLOR precedence warnings without failing. The final test-only selector correction did not modify production code after type/lint/export checks. No backend regression suite was run for this UI-only correction; earlier backend counts remain historical. Static export proves bundling, not a live authenticated render.
+
+### Boundaries, remaining evidence and next checkpoint — not executed
+
+Adds partial implementation evidence for NFR-001/NFR-002 navigation consistency without changing original SRS IDs/wording, backend roles, account/Office mutations, institutional governance or database/provider behavior. No live account operation, MongoDB read/write, provider call, credential/environment edit, Git synchronization, dependency change or phase advancement was performed. Writes were limited to the listed UI/test/documentation paths and generated web output. Actual browser/native layout, keyboard focus and assistive-technology acceptance remain NOT TESTED; no live persistence claim follows from these synthetic checks.
+
+**One bounded next checkpoint:** Owner refreshes the Admin app, opens each of the six menu destinations, confirms the shared sidebar/header and current-item highlight, then narrows the window to check drawer opening/closing. This rendered acceptance remains pending and was not executed here. Stop for owner review rather than advancing phases automatically.
+
+## Admin dashboard aligned with Student design (2026-12-07)
+
+**Approved checkpoint/scope:** Owner asked to match the shown Admin dashboard's colors and design to the Student UI. Implemented its visual frame, shared color tokens, cards/search/rows/actions and responsive navigation, preserving existing account-management services and protected destinations. This is an owner-authorized local UI batch; it does not advance the project phase.
+
+### Inspected/changed files and reasons
+
+Consulted AGENTS.md, CODE_STYLE.md, DESIGN.md, APP_FLOW.md, relevant BUGS/traceability/testing references, the Admin and Student frames, shared dashboard/brand/typography/icon/text components, root routing and current handler fixtures. Bounded inspection also checked existing management-page headers to keep scope on the supplied dashboard. No nested AGENTS.md was found by the bounded file search. Consulted the exact [Expo v57 reference](https://docs.expo.dev/versions/v57.0.0/) and [Router reference](https://docs.expo.dev/versions/v57.0.0/sdk/router.md) before frontend changes. Tool discovery found no browser automation capability; no rendered screenshot or authenticated browser check was performed.
+
+- `src/components/admin-workspace-layout.tsx:21`: new presentation component with the Student palette, white header, real initials, Admin destinations, disabled Planned Settings, desktop sidebar collapse and narrow-screen dismissible drawer. Logout delegates to the existing handler.
+- `src/app/admin-dashboard.tsx:101`, `:108`, `:135`, `:182`: delegate the old shell to that frame; update metric/heading/search/row/panel/action presentation. Its data effect, token checks, search/filter calculations, bounded preview, route choices, counts, retry and logout remain in place.
+- `src/constants/brand.ts:21`, `src/components/student-resource-layout.tsx:59`, `:117`: name the existing Student chrome colors once and reuse them in both frames. Student values and handlers are unchanged.
+- `src/components/dashboard-ui.tsx:17`, `:78`, `:154`: optional metric icon and style props; preserve missing-count dash and loading feedback, with default callers still supported.
+- `src/app/_layout.tsx:42`: dark native status-bar foreground for the Admin dashboard's light header, preserving protected-route guards.
+- `server/test/ui-interactions.test.mjs:68`, `:1112`, `:1123`, `:1152`, `:1170`: mock the new frame only when testing the dashboard parent; independently execute the real frame. Retained route checks and added three synthetic cases covering desktop/mobile navigation, disabled controls, account filters/search/counts/routes/logout, and partial-error retry.
+- DESIGN.md, APP_FLOW.md, IMPLEMENTATION.md, BUGS.md, REQUIREMENTS_TRACEABILITY.md, CHANGE_REQUESTS.md and this file record the approved UI change, supported cause, evidence and remaining review. Earlier reports remain historical.
+
+### Executed commands and observed results
+
+Inspected with bounded `rg`, `rg --files`, UTF-8 `Get-Content` and `Select-Object` from the project root; reads exited 0. Some combined output was truncated and critical sections were read separately. One orchestration call failed to print its read results because of a result-formatting mistake; those bounded reads were repeated correctly. Edits used apply_patch, including a bounded Admin JSX/style replacement and exact Student color-token substitutions. No formatter, package installation or Git command ran.
+
+In order, `npm.cmd run typecheck` passed, `npm.cmd run lint` passed, and the initial UI test command could not start workers under sandboxing (`spawn EPERM`, exit 1). The identical UI command then ran with approved escalation. Static export followed. Final observed results:
+
+| Command | Actual result |
+|---|---|
+| `npm.cmd run typecheck` | PASS, exit 0 |
+| `npm.cmd run lint` | PASS, exit 0 |
+| `node --test server/test/ui-controls.test.mjs server/test/ui-interactions.test.mjs` | PASS 84/84, exit 0; synthetic account/service and platform primitives |
+| `npm.cmd run export:web` | PASS, exit 0; 21 static routes exported to `dist/trail-web` |
+
+Export initially reported an incompatible Metro cache serialization and automatically completed a full crawl; no cache deletion or repair command was needed. It also emitted NO_COLOR/FORCE_COLOR precedence warnings without failing. Some passing logs were truncated by output budgets; final totals and exit codes were observed. No test assertion failed in the escalated run. Static export verifies bundling, not the rendered authenticated dashboard.
+
+### Alignment, limits and next checkpoint — not executed
+
+This adds partial evidence for NFR-001/NFR-002 navigation/readability. Backend role authorization, account mutations, source governance, MongoDB, announcements and chat persistence were not changed. Backend regression tests were not rerun for this UI-only batch; older backend counts elsewhere are historical, not new results. Live Atlas, live Admin account operations, external AI and rendered browser/native accessibility were NOT TESTED. No credential/environment edit, live database operation, Git synchronization, dependency change or phase advancement was performed; writes were restricted to the listed UI/test/documentation paths and generated web output.
+
+**One bounded next checkpoint:** Owner refreshes `/admin-dashboard`, checks the Student-matching colors/cards and desktop collapse, narrows the window to check the drawer, and confirms the existing search/management links are convenient. This rendered acceptance is pending and was not performed here. Stop for owner review rather than advancing phases.
+
+## Private persistent Student chat history (2026-12-07)
+
+**Approved checkpoint/scope:** Owner requested a separate chat-history collection and retaining conversations after logout. Implemented private Student-owned conversation storage/index definitions, history API routes, server-confirmed chat saves, account-specific frontend restoration, paging/error recovery and explicit per-chat deletion, plus isolated checks and affected documentation. No phase/checkpoint advancement or live database acceptance is claimed.
+
+### Files and evidence
+
+Consulted the supplied/local AGENTS.md, CODE_STYLE.md, relevant DATABASE/API/SECURITY_PRIVACY/IMPLEMENTATION, APP_FLOW/DESIGN, planning/requirements/decisions/change-control/bug/testing references and existing chat/auth/session/test code. Consulted the exact [Expo v57 reference](https://docs.expo.dev/versions/v57.0.0/) before frontend edits. Bounded reads were used; some combined output was truncated and critical implementation sections were reread separately. The request authorized this implementation batch, not a live Atlas operation.
+
+- `server/src/db/conversation-store.mjs:14`: new private collection adapter; owned reads, projected paginated metadata, revision validation, atomic complete-exchange saves, bounded embedded messages and explicit owner deletion. MongoDB errors have no memory fallback.
+- `server/src/db/mongo.mjs:110`: startup definitions for the owner/ID unique index and owner/update-time/ID list index. Index initialization is code/injected-client evidence, not proof of a physical Atlas collection in this session.
+- `server/src/app.mjs:249`, `:272`: eligible Student history routes; optional persistent chat identity/revision; saved owner context, scope-refusal continuity and save-before-success for all successful response branches. Legacy requests retain their existing nonpersistent contract. An already accepted request may finish saving after logout; later revoked-token reads fail.
+- `src/services/conversations.ts:15`, `:106`: per-session API restoration shared across subscribers, selected transcript reads, stale-session/selection guards, confirmed canonical state, paging, refresh invalidation and deletion. Refresh resets pages but preserves concurrent saves/unsaved drafts; uncertainty blocks sends until an explicit read or a new chat.
+- `src/services/chat-api.mjs:2`, `chat-api.d.mts`, `chat.ts:23`: send conversation ID/revision instead of client transcript snapshots for persistent chats; verify save confirmation. Demo remains offline.
+- `src/components/student-desk.tsx:64`, `:89`, `:97`: accept canonical saved exchanges, block unavailable details, show persistent-history/privacy wording, metadata counts, refresh/paging and confirmed deletion in the existing shared frame. Earlier memory-only conversations cannot be recovered.
+- `server/test/conversations.test.mjs:39`: 12 synthetic storage/API/transport cases cover logout/new-session restoration, Student role/session eligibility, other-account isolation, own context, scope/no-evidence responses, DB/provider failures, concurrency, deletion races, pagination, limits and accepted in-flight logout. No live provider or database is used.
+- `server/test/conversation-client.test.mjs:28`: actual store exercised through isolated hooks/API mocks for deduplicated loading, logout/relogin, account/selection isolation, errors, uncertain saves, deletion, demo, paging, concurrent saves and refresh of deleted/newer records.
+- `server/test/chat-client.test.mjs:79`, `ui-interactions.test.mjs:601`, `:616`, `:626`: actual client/handler coverage for saved identity, missing confirmation, metadata-only list entries, detail-loading blocks, deletion confirmation and canonical exchange acceptance. Updated the old Settings expectation to the newly authorized persistence behavior.
+- `server/test/helpers/memory-knowledge.mjs`: test-only comparison/compound-sort support and conversation uniqueness modeling; `server/test/run.mjs:25`: includes conversation API/store regressions in the isolated backend suite.
+- DATABASE.md, API.md, SECURITY_PRIVACY.md, IMPLEMENTATION.md, APP_FLOW.md, DESIGN.md, RAG_KNOWLEDGE_BASE.md, README.md, BUGS.md, DECISIONS.md, CHANGE_REQUESTS.md, REQUIREMENTS_TRACEABILITY.md and this file record scope, contracts, evidence and limitations while preserving prior reports. The obsolete conversation ERD mapping is explicitly marked superseded.
+
+### Commands, outcomes and corrections
+
+Read-only inspection used `rg`, `rg --files`, bounded `Get-Content` and `Select-Object` from the project root. Relevant reads succeeded; one discovery command referenced nonexistent `test`/`tests` directories and returned exit 1, then the actual `server/test` paths were inspected. Some output was truncated by tool budgets. Edits used apply_patch; rejected duplicate-target/encoding-sensitive patch attempts were corrected with an update patch and explicit UTF-8 reads. Environment files were not edited or printed.
+
+The first `node --test server/test/chat-client.test.mjs server/test/ui-interactions.test.mjs server/test/ui-controls.test.mjs` could not start workers under the sandbox (`spawn EPERM`, exit 1). The same command reran with approved escalation: 83/84 passed, with one obsolete Settings-copy expectation failing. That expectation was updated. Later synthetic runs passed 93/93 and 97/97 as cases were added, followed by the final run below. No real network outage or database failure is inferred from the sandbox rejection.
+
+The targeted `node --test server/test/conversations.test.mjs` initially passed 11/11 (exit 0). The full `node server/test/run.mjs` then passed 318/318 (exit 0). After adding the accepted in-flight logout case and preserving refusal follow-up context, the final backend run passed 319/319. Frontend refresh refinements afterward were verified by the final frontend/type/lint/export checks below; backend production code was unchanged after its final run.
+
+| Final executed command, from repository root | Observed result |
+|---|---|
+| `node server/test/run.mjs` | PASS 319/319, exit 0; isolated fixtures, including mocked MongoDB startup/acceptance paths |
+| `npm.cmd run typecheck` | PASS, exit 0 |
+| `npm.cmd run lint` | PASS, exit 0 |
+| `node --test server/test/conversation-client.test.mjs server/test/chat-client.test.mjs server/test/ui-interactions.test.mjs server/test/ui-controls.test.mjs` | PASS 98/98, exit 0 |
+| `npm.cmd run export:web` | PASS, exit 0; 21 static routes exported to `dist/trail-web` |
+
+Typecheck/lint/export also passed earlier during the batch. Final checks above are the relevant current evidence. Test commands requiring worker/subprocess permissions used approved escalation. Backend output contained the existing experimental TypeScript-strip warning; export reported NO_COLOR/FORCE_COLOR precedence warnings without failing. Some long passing logs were truncated, but final pass/fail totals and exit codes were observed. Static export does not prove rendered authenticated screens, browser/device behavior or a working live deployment.
+
+### Limits and next checkpoint — not executed
+
+This adds partial implementation evidence for FR-006, FR-009, FR-010 and FR-012, preserving source governance and private ownership; it does not amend the SRS or establish full acceptance. Each thread allows at most 100 messages/1 MiB. Completed exchanges persist; failed generations/unconfirmed local edits have no persistence guarantee. Historical citations remain snapshots, not current approval evidence. Formal retention/backups remain an open owner policy; no TTL deadline is introduced.
+
+No Git operation, package installation, credential/configuration edit, live MongoDB read/write/index operation, migration, external AI/embedding call, institutional publication or phase advancement was performed. Actual Atlas connectivity/durability and rendered web/native checks are NOT TESTED; the isolated HTTP tests use loopback servers and synthetic data. No unrelated source edits were intended or needed.
+
+**One bounded next checkpoint:** Owner restarts the backend (`npm.cmd --prefix server run dev`), refreshes the app, signs in as a real Student, asks one new general question, logs out, signs in as the same Student and opens Chat History. Confirm that conversation is present, reload once and confirm again; refresh Atlas `trail_db.conversations` to inspect the saved exchange. This requires the owner's configured live connection and was not executed here. Demo chats and previously discarded memory-only chats are excluded. Stop for the owner's acceptance decision rather than advancing phases automatically.
+
+## Consistent Student sidebar and header (2026-12-07)
+
+**Approved checkpoint and exact scope:** Owner requested a UI fix so the sidebar remains consistent when switching Student tabs, specifically University Information. Implemented one shared frame for the six resource sections, chat/history/profile/settings and My Concerns preview, with correct active state, desktop collapse and narrow-screen drawer. Updated affected navigation/design/implementation/bug/traceability/testing references. No backend/data, approval, concern-submission or phase change was made.
+
+### Inspected/changed paths and purpose
+
+Consulted AGENTS.md, CODE_STYLE.md, DESIGN.md, APP_FLOW.md, BUGS.md, existing testing/implementation/traceability references, current resource/desk/concern/root routes and handler fixtures. Checked legacy dashboard/ai-desk/explore aliases and existing root Student role/password/session protections. Read the exact [Expo v57 reference](https://docs.expo.dev/versions/v57.0.0/) and [versioned Router reference](https://docs.expo.dev/versions/v57.0.0/sdk/router/) before frontend edits. No browser automation tool was available in the session tool discovery.
+
+- `src/components/student-resource-layout.tsx:33`, `:44`, `:51`, `:63`, `:76`, `:104`, `:110`: shared frame, active resource/panel state, current-desk callbacks, six resource links plus concerns/assistant/account actions, common desktop rail/mobile drawer, safe-area header and optional content scrolling.
+- `src/app/information.tsx:61`: always use this frame, including loading/error/empty/help states, while retaining category/session/date request logic and announcement board. Removed the standalone header/category strip and its unused styles.
+- `src/components/student-desk.tsx:34`, `:78`: reuse the common frame, preserve local chat/account handlers, pending guards, composer clearing, scroll/keyboard behavior and citations. Removed its duplicate sidebar/header and associated styles; retained hover feedback used by chat/history controls.
+- `src/app/ticket.tsx:13`, `:43`: reuse the frame around the current keyboard-aware temporary preview/edit UI. Removed its duplicate header; kept truthful non-submission wording, form validation and local-only state.
+- `src/app/_layout.tsx:42`: native dark status-bar text for information/concern routes with the shared light header. Existing protected-route/session guards are unchanged.
+- `server/test/ui-interactions.test.mjs:72`, `:155`, `:239`, `:265`, `:282`, `:318`, `:339`, `:1153`: mock the shared frame boundary when checking parent handlers; independently execute the real frame's handlers. Five new cases cover all resource sections/data, loading/retry retention, resource selection, responsive actions, delegated/pending chat behavior and concern preview continuity. Existing desk navigation tests now exercise its frame callbacks; real resource routing/logout remain tested on the shared frame.
+- DESIGN.md, APP_FLOW.md, IMPLEMENTATION.md, REQUIREMENTS_TRACEABILITY.md, BUGS.md and this file: record the confirmed cause, new presentation, current evidence and outstanding rendered acceptance while retaining historical entries.
+
+### Executed commands and actual results
+
+Read-only inspection used bounded `Get-Content`, `Select-Object` and `rg` / `rg --files`; most commands returned exit 0, and some combined output was truncated by tool budgets. One initial Windows rg glob did not resolve `server/test/*.mjs`; bounded directory/file reads supplied the relevant tests. Used apply_patch for edits plus one bounded PowerShell ReadAllText/regex/WriteAllText edit, with exactly-one-match checks, to remove the duplicate StudentDesk shell and its styles. No general formatter, package installation or Git command ran.
+
+Initial `npm.cmd run typecheck` failed (exit 1) because removed shell styles also contained the hover token still used by chat/history controls. Restoring that token corrected both references. Initial targeted lint passed. Then the final independent checks below ran, followed by static export:
+
+| Command | Actual final outcome | Evidence limit |
+|---|---|---|
+| `node server/test/ui-interactions.test.mjs` | PASS 69/69, exit 0 | Synthetic hooks/JSX/services executing actual handlers; no browser/device rendering |
+| `npm.cmd run typecheck` | PASS, exit 0 | TypeScript analysis |
+| `npx.cmd eslint src/app/information.tsx src/app/ticket.tsx src/app/_layout.tsx src/components/student-resource-layout.tsx src/components/student-desk.tsx` | PASS, exit 0 | Changed implementation scope only |
+| `npm.cmd run export:web` | PASS, exit 0; 21 routes exported to dist/trail-web | Compilation/static export; protected page output does not establish authenticated visual acceptance |
+
+Final count/exit summaries were returned despite truncation of some inspection/test output. Existing Expo NO_COLOR/FORCE_COLOR warnings appeared. No backend suite, database operation, provider/email call, live authenticated browser, native device, screenshot, dependency install or background application launch was performed. Prior backend/test results below remain historical for this checkpoint.
+
+### Findings, limits and next checkpoint
+
+Confirmed the original implementation omitted the resource sidebar outside Announcements and maintained a different StudentDesk menu. Information now returns one stable frame for every section; selected section/panel drives highlighting instead of a hard-coded announcement selection. Synthetic checks cover section/category fidelity, help content, announcement periods/session response guards, loading/error/retry frame retention, desktop rail, mobile dismissal, current-item no-op, resource/account/logout routes, pending-answer guard, new-chat composer clearing, settings, chat citations/session handling and concern preview/edit wording. Chat/concern content keeps its own scroller to avoid nesting it inside the resource content scroller.
+
+Partial alignment: NFR-001 navigation and NFR-002 presentation controls. NFR-010 device/browser acceptance and complete accessibility remain Not Yet Verified. No source/date/publication access gate, role, persistence, provider or official concern service was changed. User work and the earlier collection changes were preserved; no unauthorized action or phase advancement occurred. Browser automation was unavailable, so actual desktop/mobile appearance, keyboard focus, screen-reader navigation and authenticated route transitions remain manual verification items.
+
+**Next bounded checkpoint — not executed:** reload the running web app, switch through University Information → Offices → Academic Calendar → Official Announcements and account/concern panels, and confirm the same sidebar/header with the correct active item. At a narrow width, open the menu, select a section and verify dismissal. My Concerns remains a temporary preview.
+
+## Dedicated announcement collection (2026-12-07)
+
+**Approved checkpoint and scope performed:** Owner explicitly selected a dedicated announcements collection inside trail_db. Implemented local source routing for new manual KBM announcements, legacy record compatibility, combined Manager/public reads, collection-aware lifecycle operations, conflict rejection, two startup index definitions, isolated verification and materially affected documentation. Existing records were not relocated. This changes storage only; the earlier missing-notice report still has no confirmed cause for the owner's actual record. No phase advancement is claimed.
+
+### Files inspected or changed
+
+Read AGENTS.md, CODE_STYLE.md and relevant database/implementation/API/security/design/flow/RAG/decision/change/traceability/testing references, then inspected the Office source/publication/removal/deletion services, source catalog/retrieval/file paths, Mongo initializer, API routes, client list contract and existing fixtures. No frontend implementation changed; no Expo API assumption or new dependency was needed.
+
+- `server/src/db/office-knowledge-store.mjs:12`, `:34`, `:40`, `:48`, `:68`, `:91`, `:102`: route new creates to announcements, resolve existing identities inside the existing Office transaction, reject cross-store collisions, reuse exact lifecycle services and cap combined lists at 100.
+- `server/src/db/knowledge-store.mjs:123`, `:157`, `:165`, `:322`, `:350`: let public reads and source/cached/file validation resolve both collections; keep transaction-scoped Manager stores bound to one physical source collection. Reads remain bounded to 500 per source collection and 1,000 associated versions. Shared immutable versions and chunks retain their established identity and gates.
+- `server/src/db/mongo.mjs:80`: request announcement Office/list and category/eligibility indexes during normal connection initialization. Mocked startup/harness tests cover initialization; no live index operation was executed.
+- `server/test/helpers/memory-knowledge.mjs:66`, `:72`: model activation failures for either source collection without weakening rollback tests.
+- `server/test/announcements.test.mjs:29`, `:96`, `:117`, `:132`, `:146`, `:164`, `:176`, `:288`: assert physical source separation; mixed old/new/ordinary records; current Office restrictions; staged-version/parent rollback; versions, Trash, restoration and removal audit; ambiguous-ID rejection; and actual loopback KBM create/publish/public-list HTTP flow using injected synthetic dependencies. Existing period/withdrawal/cache/file tests now exercise the dedicated source collection.
+- README, DATABASE, API, IMPLEMENTATION, SECURITY_PRIVACY, RAG_KNOWLEDGE_BASE, DESIGN, APP_FLOW, DECISIONS, CHANGE_REQUESTS, REQUIREMENTS_TRACEABILITY and this file: update storage descriptions and preserve earlier decisions/history. No environment, package, frontend implementation, live migration or AGENTS change was made.
+
+### Commands and actual results
+
+Read-only inspection used bounded `Get-Content`, `Select-Object`, `Select-String`, `rg` and `rg --files`; commands returned exit 0, with some combined output truncated by tool limits. Source/document edits used apply_patch. The initial 11 announcement tests passed after routing changes. Six added storage cases initially passed 16/17: a mixed-record retrieval fixture changed titles so the query scored below the established relevance threshold. Restoring the synthetic query terms to those titles corrected the fixture; no retrieval threshold was weakened.
+
+| Command, in verification order | Observed result | Limit |
+|---|---|---|
+| `node server/test/announcements.test.mjs` after the added cases | PASS 17/17, exit 0 | Transactional memory/loopback fixtures only |
+| `node server/test/run.mjs` from repository root, approved outside sandbox for existing subprocess checks | PASS 307/307, exit 0 | Isolated full backend regression; no live harness invocation |
+| `node server/test/announcements.test.mjs` after extending the existing HTTP case to create and publish through KBM endpoints | PASS 17/17, exit 0 | Confirms private-before-publication and dedicated storage via existing API contract |
+| `node --check` for office-knowledge-store.mjs, knowledge-store.mjs and mongo.mjs | PASS, no diagnostics, combined command exit 0 | Syntax only |
+| `node server/test/ui-interactions.test.mjs` | PASS 64/64, exit 0 | Existing synthetic handler checks; not rendered browser/native acceptance |
+
+The full runner imported the tests before the later HTTP assertion extension; final targeted checking independently verifies that extension against the unchanged implementation. Final runner count/exit summaries were returned despite truncation of some intermediate test output. The existing Node experimental TypeScript-stripping warning appeared. No frontend typecheck, lint or export was repeated in this backend-only checkpoint; earlier results below remain historical.
+
+### Findings, boundaries and remaining work
+
+New announcement source records are separated, while knowledge_versions and knowledge_chunks remain shared. Existing records in knowledge_sources are read and managed in place; no move/copy/backfill/delete was performed against live storage. Startup index setup or the first new live save materializes the collection when the owner runs the updated backend. Tests verify create/edit/version/restore/publication/withdrawal/date/cached/file/Trash/removal behavior using the existing gates and Office transaction. Colliding source IDs cannot select another Office's shared version data.
+
+This supplies partial evidence for FR-003, FR-014, FR-031, FR-032 and FR-035 and supersedes the earlier shared-source storage decision only. It does not change approval authority, SRS clauses, source provenance, provider restrictions or date eligibility. No real MongoDB connection, migration/index execution, institutional publication, account change, provider/email/Git operation, background application launch, dependency installation or unauthorized action was taken. Existing unrelated work was preserved. Browser/Atlas durability and the earlier owner's empty Student list remain Not Yet Verified; published status/dates and actual API data are still needed for that specific diagnosis.
+
+**Next checkpoint recommendation — not executed:** restart the backend if watch mode has not reloaded it, save a clearly labeled private test announcement through the assigned KBM account, and refresh Atlas trail_db → announcements to locate its title. Existing notices stay in their original collection. Exercise Student visibility only for intentionally authorized publication data within its effective period; share the published status/dates if the earlier notice remains absent.
+
+## Manual KBM announcements and student layout (2026-12-07)
+
+**Approved checkpoint and scope performed:** Implemented the accepted manual KBM announcement and supplied Student layout proposal locally: typed announcement fields, required supported topic metadata, search, issue-month/year filter, topic/date cards, full details and working resource navigation. Existing Office scope, saved-version publication, effective dates, withdrawal and ordinary knowledge-document import remain. No phase advancement or live acceptance is inferred.
+
+### Inspected and changed files
+
+Consulted the root AGENTS.md, CODE_STYLE.md, routed frontend/backend/persistence/security/RAG/requirements references and affected implementation/tests. Read the exact [Expo v57 reference](https://docs.expo.dev/versions/v57.0.0/) and versioned Router documentation before frontend edits. No nested AGENTS.md appeared in the bounded src/server search. README/PROJECT_PLAN/BUGS were checked for affected announcement descriptions; no new application defect or phase change was established.
+
+- `server/src/announcements.mjs:2`, `server/src/db/knowledge-store.mjs:15`, `:53`, `:230`, `:553`, and `server/src/knowledge.mjs:42`: supported topic validation, source/version propagation and safe public projection. Older dated releases keep a neutral label; untagged historical snapshots remain viewable without being restored as new incomplete drafts.
+- `src/services/announcements.ts:2`, `src/services/knowledge.ts:40`, `:68`, and `src/services/chat.ts:10`: topic display configuration and response/input typing.
+- `src/app/knowledge-source-management.tsx:236`, `:267`, `:315`, `:682`, `:708`, `:728`: typed announcement mode, explicit topic selection, import exclusion and preserved save/preview/publication actions.
+- New `src/components/announcement-board.tsx:21` and `student-resource-layout.tsx:20`: searchable/filterable current cards, bounded full details, responsive resource sidebar/drawer and existing account/chat/resource actions.
+- `src/app/information.tsx:62`, `src/components/student-desk.tsx:44`, and `desk-icon.tsx:4`: integrate the board while preserving date/session rules, validate requested existing panels and extend the existing native icon system.
+- `server/test/announcements.test.mjs:29`, `:42`, `:57`, and `server/test/ui-interactions.test.mjs:155`, `:181`, `:213`, `:235`, `:248`: topic persistence/legacy/version tests and real handler checks using synthetic JSX/services. The harness supports component props and proper default-export mocks.
+- README, API, DATABASE, DESIGN, APP_FLOW, IMPLEMENTATION, SECURITY_PRIVACY, REQUIREMENTS_TRACEABILITY, DECISIONS, CHANGE_REQUESTS, RAG_KNOWLEDGE_BASE and this file: synchronize materially affected behavior while preserving earlier history. No AGENTS, package, environment, schema/index or migration changes were needed.
+
+### Commands and observed outcomes
+
+Read-only inspection used `rg`, `rg --files` and bounded PowerShell `Get-Content` reads. Edits used apply_patch; one bounded PowerShell read/replace/write corrected unavailable Typography/StyleSheet references in the two new components. Relevant development checks ran initially, fixes were applied, then affected checks were repeated. The final backend regression ran concurrently with frontend checks; the final export and handler checks followed the navigation fix.
+
+| Command | Final observed result | Evidence limit |
+|---|---|---|
+| `node server/test/announcements.test.mjs` | PASS 11/11, exit 0 | Isolated transactional memory fixtures and loopback HTTP; no live MongoDB |
+| `node server/test/run.mjs` from repository root, approved outside sandbox | PASS 301/301, exit 0 | Existing isolated backend/subprocess regression; no live harness invocation |
+| `node server/test/ui-interactions.test.mjs` | PASS 64/64, exit 0 | Synthetic hooks/JSX executing actual handlers, not browser rendering |
+| `node server/test/announcement-dates-ui.test.mjs` | PASS 3/3, exit 0 | Philippine date and midnight rules |
+| `npm.cmd run typecheck` | PASS, exit 0 | TypeScript static analysis |
+| `npx.cmd eslint` on information, knowledge-source-management, announcement-board, student-resource-layout, student-desk, desk-icon, announcements, knowledge and chat TS/TSX files | PASS, exit 0 | Bounded lint scope |
+| `npm.cmd run export:web` | PASS, exit 0; 21 routes to dist/trail-web | Static compilation/export; no authenticated visual acceptance |
+
+Initial TypeScript checks caught nonexistent bodySmall/absoluteFillObject references; existing typography and explicit backdrop positioning corrected them. Initial UI checks passed 58/60 because new default-import test mocks lacked __esModule; correcting the mocks resolved both. New backend legacy checks initially used an undefined version.id instead of _id (10/11) and then expected 400 instead of the existing duplicate-release 409 (10/11); corrected assertions additionally verify missing-topic saves return 400. Lint caught synchronous setState in the new route effect; route-dependent state now resets conditionally during rendering and known-panel navigation is tested. Final checks above pass. Some large tool outputs were truncated; final count/exit summaries were returned. Existing Node experimental TypeScript and Expo NO_COLOR/FORCE_COLOR warnings appeared.
+
+### Findings and remaining limits
+
+Tests cover supported/missing/invalid topics, source/version storage, published-topic isolation, restoration, neutral legacy display, required correction before new saves, no private draft retrieval, preserved date/Office/withdrawal rules, topic/content/Office search, month/year distinction, detail refresh/filter/removal closure, empty/error/retry/loading states, compact drawer and real existing panel/resource/logout navigation. Screenshot notices are not seeded and the first-card highlight is presentation, not stored priority.
+
+Alignment remains partial evidence for FR-003, FR-014, FR-031, FR-032 and FR-035. Existing owner-approved Office manual-publication authority remains; no new approval policy, provider processing or evidence guarantee is introduced. Browser automation tools were unavailable, so rendered browser/native layout, keyboard/focus behavior and live MongoDB durability remain Not Yet Verified. No live database/provider/email/Git operation, account change, institutional publication, package installation or unauthorized action occurred. Existing unrelated work was preserved.
+
+**Next checkpoint recommendation — not executed:** sign in as an assigned KBM, use New announcement to type a harmless private test notice, choose its topic and complete valid dates/reference, preview, save and reopen the draft. Review the Student layout at desktop/mobile widths using only intentionally authorized publication data.
+
+## Office announcement workflow (2026-12-07)
+
+**Approved scope and evidence:** Owner accepted the proposed Office-scoped create/edit/preview/publish/withdraw/student-view announcement workflow. Implemented locally using existing manual sources, version history, Office transactions and publication gates; ran isolated tests/build checks and updated materially affected references. No phase advancement, real institutional publication or live-service acceptance is inferred. Existing document-import work and unrelated files were preserved. No dependency/package, environment-file, schema/index or migration change was needed.
+
+### Files inspected/changed and purpose
+
+Consulted AGENTS.md and CODE_STYLE.md, relevant design/flow/API/implementation/database/security/RAG references, decisions/change requests, requirements and current source/publication/retrieval/UI/test code. Consulted the exact [Expo SDK 57 reference](https://docs.expo.dev/versions/v57.0.0/) before frontend edits. No nested AGENTS.md was found in the bounded src/server search.
+
+- `server/src/announcements.mjs:4`, `:9`, `:23`, `:35`: identifies the category, validates real date-only periods, derives the Philippine day and checks current eligibility.
+- `server/src/db/knowledge-store.mjs:35`, `:175`, `:190`, `:386`, `:472`, `:708`: validates saved dates, derives Manager status, uses immutable public metadata and excludes future/expired/invalid announcement evidence from public lists/chunks/cache/file reads.
+- `server/src/db/office-knowledge-store.mjs:54`, `:84`, `:86`: resolves issuer from the verified assigned Office within the existing source transaction, preserving role/scope/revision authority. Store and publication clocks are shared.
+- `server/src/db/publication-store.mjs:56` and `server/src/app.mjs:54`: validate issue/current-end eligibility at release and share the API clock with knowledge/Office stores. Existing endpoint contracts are reused.
+- `src/services/announcements.ts:4`, `:11`, `:23`, `:30`: frontend date validation, current-period filtering and next Philippine-midnight refresh timing.
+- `src/services/knowledge.ts:36`, `:67`: optional Manager date/status and draft date types; no new transport or credentials.
+- `src/app/knowledge-source-management.tsx:204`, `:629`, `:681`, `:733`: New announcement action, guarded dated draft, bounded preview, Office/category identity, publication/withdrawal labels and truthful success wording.
+- `src/app/information.tsx:35`, `:45`, `:90`: uses the existing Official announcements section with current-date filtering, issue-date ordering, refresh, current badges, midnight/focus reads and rejection of old-session results.
+- `server/test/announcements.test.mjs`, `server/test/announcement-dates-ui.test.mjs`, `server/test/ui-interactions.test.mjs`, `server/test/run.mjs:21`: new backend/date/actual-handler cases and existing regression integration.
+- API.md, DATABASE.md, DESIGN.md, APP_FLOW.md, IMPLEMENTATION.md, SECURITY_PRIVACY.md, RAG_KNOWLEDGE_BASE.md, REQUIREMENTS_TRACEABILITY.md, DECISIONS.md, CHANGE_REQUESTS.md and this file: implementation contracts, owner-approved scope and evidence limits. Original SRS/decision history remains intact.
+
+### Commands, outcomes and execution limits
+
+Read-only Get-Content/rg inspection preceded implementation, targeted verification, then full regression/export checks. Some read/test output was truncated by tool output limits; final counts and exits were observed. No Git commands, package installation, live database inspection/write, service startup, email, AI/embedding provider or real document operation ran. Temporary HTTP test listeners use loopback and close after synthetic in-memory tests.
+
+| Command | Observed outcome | Boundary |
+|---|---|---|
+| `node server/test/announcements.test.mjs` | Final PASS, 8/8, exit 0 | Synthetic Office/source/version services, real transaction double and loopback HTTP; no real MongoDB |
+| `node server/test/ui-interactions.test.mjs` | Final PASS, 60/60, exit 0 | Actual handlers with isolated hooks/services; five new announcement cases in addition to the earlier 55 |
+| `node server/test/announcement-dates-ui.test.mjs` | PASS, 3/3, exit 0 | Real frontend date helper with explicit leap-day, inclusive-boundary and midnight fixtures |
+| `npm.cmd run typecheck` | Final PASS, exit 0 | TypeScript only |
+| `npx.cmd eslint src/app/knowledge-source-management.tsx src/app/information.tsx src/services/knowledge.ts src/services/announcements.ts` | Final PASS, exit 0 | Targeted frontend lint |
+| `node server/test/run.mjs` from project root, outside sandbox | Final PASS, 298/298, exit 0; also passed before final API-clock alignment | Existing isolated backend regression plus eight new announcement cases; outside sandbox permits existing Node subprocess checks |
+| `npm.cmd run export:web` | Final PASS, exit 0; 21 static routes exported to dist/trail-web | Compilation/static rendering, not authenticated browser/device acceptance; existing NO_COLOR/FORCE_COLOR warnings |
+
+Initial announcement tests passed 7/8: a new assertion expected an empty knowledge_chunks collection to have already been opened; accepting an absent collection as zero rows corrected that test fixture assumption. Initial TypeScript checking caught the demo/live entry union's missing optional date shape; a typed common entry list corrected it. One new UI assertion expected a StatusBadge label to appear as rendered text despite the mock retaining it in props; checking the actual label prop corrected that assertion. Its failed test also retained the midnight timer because cleanup followed the assertion. The new student tests now register unconditional teardown and distinguish pending responses for replacement sessions. The final handler run passes and exits normally.
+
+To stop that single hung test run, `Get-CimInstance Win32_Process` filtered for the exact UI test command initially failed with Access denied (exit 1). Approved outside-sandbox inspection identified PID 1784 as that test; approved `Stop-Process -Id 1784` completed with exit 0. The old test session ended with exit 1. No application API/Expo process was stopped. The corrected runs have no retained test listener/timer. Existing Node experimental TypeScript-stripping warnings were observed in the backend suite.
+
+### Covered behavior and remaining limits
+
+Backend cases cover required/invalid/leap/reversed dates, server-derived issuer and Office ownership, role denial, private draft exclusion and no prepublication chunks, exact-version publication, withdrawal reason/history and revocation, scheduled/expired Manila boundaries, no automatic expiry writes, cached and legacy candidate exclusion, original published dates surviving private edits, restoration, revoked assignment, indexing rollback, file-read expiry, API date-clock consistency and expiry during answer generation. Frontend checks cover explicit preview/save, readonly issuer/category, invalid dates preserving edits, unsaved-change decisions, withdrawal confirmation, current-only/newest-first student entries, prior-session rejection, retry/empty wording and midnight calculation. Existing document import, source version/Trash/deletion and authentication/UI regression cases passed.
+
+Requirements alignment is partial evidence for FR-003, FR-014, FR-031, FR-032 and FR-035, not full SRS acceptance. This category remains within the existing owner-approved Office manual-publication override; no independent reviewer record or new source format is fabricated. Existing time-sensitive AI evidence/freshness safeguards remain stricter than appearing in the list. No providers were enabled or contacted.
+
+No rendered browser/native check or live MongoDB durability test ran; browser automation tools were unavailable. Old category=Announcements records missing valid complete dates are now excluded from current Student use without migration or inferred dates. Already delivered information is not recalled by withdrawal/expiry. Original file storage and notifications remain deferred. No unauthorized actions or phase advancement occurred.
+
+**Next checkpoint recommendation — not executed:** as an assigned KBM, create a harmless private announcement with valid Philippine issue/start/end dates, inspect its preview, save it, then reload and reopen that draft. Student visibility/withdrawal should be manually exercised only with separately intended, authorized test publication or approved institutional content.
+
+## KBM document text import (2026-12-07)
+
+Authorized checkpoint: local PDF/Word text import for assigned Knowledge-Base Managers, associated isolated verification and affected documentation. No phase advancement or live-service acceptance is claimed. The previous layout changes and unrelated existing lockfile edits were preserved. Inspected the existing API, Office store, extraction helper, API/session client, draft editor, test doubles, project governance/style/design/security/flow/implementation/traceability references, and exact Expo v57 DocumentPicker/FileSystem documentation before implementation.
+
+### Changed files and purpose
+
+- `server/src/ingestion/document-upload.mjs:10`, `:32`, `:54`: strict upload validation, read-only Office authority checks and bounded/cancellable worker execution.
+- `server/src/ingestion/document-worker.mjs:9`, `:59`: guarded ZIP expansion and plain-text PDF/Word conversion, with no retained original or external provider processing.
+- `server/src/app.mjs:165`: authenticated preview route, per-Manager limit and post-parse authority recheck.
+- `server/package.json:20` and `server/package-lock.json`: Mammoth/yauzl parser dependencies and their resolved dependency graph.
+- `src/services/document-import.ts:24` and `src/services/knowledge.ts:9`: web/native picker adapter and existing authenticated API transport.
+- `src/app/knowledge-source-management.tsx:217`, `:248`, `:654`: preview/import controls, explicit application and cancellation/stale-result protection; normal save/provenance/publication contracts retained.
+- `server/test/document-upload.test.mjs`, `document-import-ui.test.mjs`, `ui-interactions.test.mjs`, and `run.mjs:19`: synthetic byte extraction, unsafe-input/authority/lifecycle/HTTP tests, picker-adapter and actual screen-handler checks.
+- API, design, application flow, implementation, security/privacy, traceability and testing references: document implemented limits and distinguish text import from binary attachment storage or new publication authority.
+
+### Commands and observed results
+
+The install and targeted checks preceded broader regression/export checks. No live startup, migration, provisioning, Git synchronization, institutional-file upload, MongoDB connection or AI/embedding request was executed.
+
+| Command | Observed result | Evidence boundary |
+|---|---|---|
+| `npm.cmd --prefix server install mammoth yauzl` | Initial sandbox ENOTCACHED; approved retry PASS, exit 0; 25 packages added | Installs backend parsers; no application startup |
+| `npm.cmd --prefix server audit --json` | PASS, exit 0; zero vulnerabilities in that audit result | Install had initially printed one high finding; subsequent audit reported none; no audit-fix command ran |
+| `npm.cmd run typecheck` | PASS, exit 0, including final native cleanup guard | TypeScript only |
+| `npx.cmd eslint src/app/knowledge-source-management.tsx src/services/document-import.ts src/services/knowledge.ts` | PASS, exit 0 | Targeted lint only |
+| `node --test server/test/document-upload.test.mjs` | PASS, 9/9, exit 0 outside sandbox | Actual synthetic PDF/DOCX parsing; HTTP uses loopback and in-memory Office data; no real database/providers |
+| `node server/test/document-import-ui.test.mjs` | Final PASS, 3/3, exit 0 | Real adapter with fake browser/Expo APIs, including cache traversal/original-file protection; no device picker |
+| `node server/test/ui-interactions.test.mjs` | Final PASS, 55/55, exit 0 | Actual handlers with isolated hooks/services; four new import tests; no rendered UI |
+| `node server/test/ui-controls.test.mjs` | PASS, 9/9, exit 0 | Existing shared controls with fake platform primitives |
+| `npm.cmd --prefix server test` | Sandbox: 286/290, exit 1; approved retry: 289/290, exit 1 | First run had four subprocess restrictions; retry exposed an existing root-relative test path, described below |
+| `node server/test/run.mjs` from repository root, outside sandbox | PASS, 290/290, exit 0 | Full isolated backend regression runner, including all nine upload cases |
+| `npm.cmd run export:web` | PASS, exit 0, 21 routes exported to `dist/trail-web` | Web compilation, not authenticated browser acceptance; existing NO_COLOR/FORCE_COLOR warnings |
+
+Initial standalone parser execution ended with exit 1 after two passes without a detailed failure; the subsequent sandbox `node --test` attempt explicitly reported spawn EPERM. Approved outside-sandbox parser tests passed. An initial UI run passed 54/55 because the new test searched for Save draft while the existing busy label is Working…; correcting that test label gave 55/55 without changing the screen behavior.
+
+The remaining `npm --prefix server test` failure is in unchanged `acceptance-harness.test.mjs:184`: its subprocess imports `./server/acceptance/cli.mjs` relative to process cwd. Running inside `server` produces a nonexistent `server/server/acceptance/cli.mjs` path. The same full runner passes from the repository root. This test invocation issue was documented, not repaired as unrelated feature work. Some tool output was truncated, but completion counts, exit codes and the failing path were observed. Node also emitted its existing experimental TypeScript-stripping warning.
+
+Coverage includes PDF/Word real bytes, mismatched file signatures/MIME/base64/unknown fields, unsupported `.doc`, malformed/empty files, macro/DTD/NUL-bearing XML rejection, expanded ZIP/text limits, deadlines, in-flight cancellation and parser concurrency, absent/inactive/ambiguous Office authority, reassignment during processing, auth-first handling, preview rate limits and absence of database writes. UI checks cover explicit apply/save, preserved metadata/unsaved text, picker cancellation, parser errors, discard, new-import races, Office mismatch and session/unmount invalidation.
+
+Limits: no live MongoDB or rendered browser/native check ran, and no real institutional material was processed. The endpoint imports text into an existing manual draft; it does not persist a PDF/Word attachment, create public download links, perform OCR or establish full FR-027 acceptance. Existing required provenance and publication/retrieval safeguards remain in force; no SRS wording or phase status changed. No unauthorized operations were taken.
+
+**Next checkpoint recommendation — not executed:** restart the existing API, reload the frontend as an assigned KBM, and manually inspect preview/discard/apply with a harmless synthetic PDF and `.docx`. A live save should use an explicitly intended test draft and verified official provenance.
+
+## Knowledge Source Management layout correction (2026-12-07)
+
+Scope: owner-requested presentation changes to `src/app/knowledge-source-management.tsx` and the corresponding design/testing notes. Existing unrelated `server/package-lock.json` edits were preserved. The Expo v57 reference and project code/design instructions were read before editing. No accounts, environment settings, database records, backend behavior or provider configuration were changed.
+
+| Command | Actual result | Evidence boundary |
+|---|---|---|
+| `npm.cmd run typecheck` | PASS, exit 0 | Project TypeScript checks |
+| `node node_modules/eslint/bin/eslint.js src/app/knowledge-source-management.tsx` | PASS, exit 0 | Targeted screen lint |
+| `node server/test/ui-interactions.test.mjs` | Final PASS, 51/51, exit 0 | Existing synthetic screen/handler checks, including narrow/wide panel configuration, Office changes, unsaved edits, publication, Trash and history; no real services |
+| `npm.cmd run export:web` | PASS, exit 0; 21 static routes exported to `dist/trail-web` | Web compilation/static export, not authenticated browser rendering; only existing NO_COLOR/FORCE_COLOR environment warnings |
+| `git diff --check` | PASS, exit 0 including documentation edits | Whitespace check only |
+
+The first interaction run passed 48/51: three assertions expected the original `Assigned Office:` label. Restoring that wording within the new Office summary resolved all three without changing tests or request handlers. Browser automation tools were unavailable in this session; live authenticated rendering, zoom, touch keyboards and screen-reader behavior were not verified. No new implementation-mirroring tests were added. Manual next check: reset browser zoom with Ctrl+0, reload the existing workspace, and inspect the toolbar, source list/editor and narrow-screen wrapping without submitting or deleting data.
+
 ## P01B-LIVE-MONGODB-HARNESS-01 (2026-12-03)
 
 Implemented the future harness and ran mocked/unit verification only. No real MongoDB client connected; no instance/API/browser was launched; no real records, indexes or files were created/deleted by acceptance scenarios. The earlier DESIGN ONLY plan below is historical and is superseded by this implemented, unexecuted-live harness.

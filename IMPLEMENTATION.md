@@ -1,5 +1,99 @@
 # TRAIL AI Desk — Implementation Reference
 
+## Admin activity logging implementation (2026-12-09)
+
+Owner approved account management, password assistance, university office and office-assignment activity capture, excluding knowledge/announcements. `server/src/db/activity-log-store.mjs` implements the allowlisted intent/result journal, sanitized dependency failures, exact filters and bounded compound-cursor reads. Existing Admin mutation routes in app.mjs wrap their established business services; Mongo initialization adds the dedicated collection indexes. API/DATABASE/SECURITY_PRIVACY document non-atomic finalization and privacy limits. No replacement of the native HTTP backend or institutional governance change is included.
+
+`/admin-activity-logs` replaces the disabled Admin menu placeholder using the existing shared frame, role guard, API/session service and design tokens. The read-only page supports category/result/date/Admin-reference filters, refresh/retry, pagination and expandable reference details. Dates use Asia/Manila; completed, rejected and unconfirmed results are explained without inventing changes or historic activity. Session/filter changes cancel reads and suppress stale rows. KBM and Student navigation are unchanged by this checkpoint.
+
+New journal/client and UI checks cover authorization, response redaction, failure handling, dates, pagination and stale results. Existing Admin HTTP fixtures now use the real journal over synthetic storage. A pre-existing acceptance test child import used the wrong working directory under npm --prefix server; its test-only cwd now resolves the repository. Current checks and remaining live/rendered acceptance are recorded in TESTING.md. This supersedes the earlier Planned-only activity menu state without advancing any phase.
+
+## Activity Logs placeholder moved to Admin (2026-12-07)
+
+Removed the planned Activity Logs item from KbmWorkspaceLayout and added an equivalent disabled Planned history-icon item to AdminWorkspaceLayout. It appears under ADMINISTRATION and remains accessible by label in collapsed navigation. No route/service/database implementation was found or added for this menu item. Existing UI checks now expect absence in KBM and truthful disabled status in Admin; TESTING.md records actual results.
+
+## Student navigation scrollbar styling (2026-12-07)
+
+StudentResourceLayout's navigation ScrollView now has `id="trail-student-navigation"`. The existing scoped scrollbar selectors in `src/global.css` include it alongside Admin/KBM IDs, covering the Student sidebar in every shared-frame destination and mobile drawer. Previous rules targeted staff IDs only. Main-content scrolling, Student layout/actions and native scroll handlers are unchanged; no new scrolling implementation was added. TESTING.md records current checks and visual limits.
+
+## Scoped staff navigation scrollbars (2026-12-07)
+
+AdminWorkspaceLayout and KbmWorkspaceLayout identify their existing navigation ScrollViews as `trail-admin-navigation` and `trail-kbm-navigation`. `src/global.css` targets only those IDs for standard thin transparent-track scrollbars, legacy WebKit fallback and forced-colors override. The installed React Native Web adapter supports the standard `id` prop; no custom scroll/drag handlers or hidden scroll indicators were introduced. Student components, content scrollers, navigation and data behavior remain unchanged. Current checks and pending browser/OS visual acceptance are recorded in TESTING.md.
+
+## Shared staff profile presentation (2026-12-07)
+
+`src/components/staff-profile.tsx` provides the inspected Student card presentation for safe name/email/account fields and optional Office text. It owns its scroller; staff frames use `scroll=false` to avoid nesting. `src/app/admin-profile.tsx` renders only the current eligible Admin's display fields. `_layout.tsx` registers that route inside the existing Admin guard and applies the common light-header status-bar foreground.
+
+AdminWorkspaceLayout adds My Profile in ACCOUNT above Settings and a profile header-avatar action. KbmWorkspaceLayout's header avatar uses its existing navigation delegation, preserving editor unsaved decisions. The KBM dashboard replaces its plain profile panel with StaffProfile while retaining Office token isolation. No profile API, mutation, storage, role change or Student source edit is included. See TESTING.md for actual local checks and remaining visual acceptance.
+
+## KBM/Admin shortcut cleanup (2026-12-07)
+
+KbmWorkspaceLayout has four working destinations: Dashboard, Knowledge Base, Announcements and My Profile. Removed the Upload Documents menu entry and the top yellow action; profile rendering no longer depends on a numeric destination index. AdminWorkspaceLayout also omits its top yellow shortcut. Unused shortcut styles were removed from both. OfficeContentWorkspace accepts knowledge/announcement views only; document import remains in knowledge. The old upload route is a protected Redirect adapter to Knowledge Base. No Student implementation, service, backend, persistence or guard changed. TESTING.md records verification; earlier separate-upload/shortcut descriptions are historical.
+
+## KBM design correction and separate announcement presentation (2026-12-07)
+
+Owner clarified that only the screenshot's menu items should be retained. KbmWorkspaceLayout now uses the same existing Brand colors, logo, dimensions, active-row treatment, header/avatar, desktop collapse and mobile drawer as Student/Admin. The six unused KBM-only purple/charcoal palette tokens were removed; Student/Admin implementations were not edited.
+
+OfficeContentWorkspace now holds the existing guarded source/version/Trash/document/publication controller outside the route directory. Knowledge management, Upload Documents and Announcements are distinct thin route adapters with fixed initial views. Ordinary and announcement lists are mutually exclusive, including Trash. Announcement creation and manual fields live only in its view; ordinary Category edits cannot change the workspace kind, and stale wrong-kind details are rejected. The KBM dashboard excludes announcements from knowledge metrics/preview. All paths retain the common frame, and existing session/Office/request/unsaved protections remain. API endpoints, collection routing and backend governance were not changed. See TESTING.md for verification limits.
+
+## Historical shared KBM presentation — superseded (2026-12-07)
+
+`src/components/kbm-workspace-layout.tsx` supplies the owner-selected dark/purple menu, responsive drawer, selected section and header. The dashboard uses the frame and a read-only profile panel. Source management embeds its existing keyboard/scroller container with `scroll=false` and delegates menu navigation/logout through its unsaved-change handler.
+
+`knowledge-document-upload.tsx` and `kb-announcements.tsx` are thin adapters for existing editor views, registered under the unchanged eligible-KBM protected guard. Announcement defaults derive from verified Office assignment; source filtering is local presentation only. KBM palette tokens leave Student/Admin presentation unchanged. Archive/activity/settings remain Planned/disabled. No service, persistence, processing or publication authority is added. TESTING.md records current evidence and remaining visual acceptance.
+
+## Admin navigation frame on all management pages (2026-12-07)
+
+AdminWorkspaceLayout now accepts activeRoute, optional verified-session identity/logout defaults and a scroll flag. Its complete six-item navigation supplies correct selection and breadcrumbs, a working Dashboard return link and no-op selection of the current route apart from closing the drawer. Sidebar transitions use router.replace; Settings remains disabled. Its default scrollbar can be disabled when embedding an existing page scroller.
+
+Student management, Staff management, password requests, Office management and Office assignments now use this frame with their own route and scroll=false. Removed standalone/partial page chrome and unused imports/styles; preserved all business/data/confirmation code and relocated existing Back actions without changing their cleanup handlers. Existing light-header status-bar routing covers all Admin menu routes. Dashboard keeps its existing frame usage. No service, backend, schema, provider or dependency change is included. Source/test references and actual verification results are in TESTING.md.
+
+## Student-style Admin dashboard (2026-12-07)
+
+New src/components/admin-workspace-layout.tsx owns the Admin dashboard's responsive visual frame and existing navigation/logout callbacks. AdminDashboardScreen keeps its original protected data-loading/filtering/search/retry logic and delegates frame rendering, with restyled cards, rows, search and actions. MetricCard accepts optional icon/style presentation props while retaining its existing loading/null-count behavior.
+
+Brand now exposes the Student frame's existing sidebar/selection/divider/orange/yellow values; StudentResourceLayout replaces matching literals with those tokens without changing its handlers or color values. RootLayout includes /admin-dashboard in the existing light-header status-bar rule; protected routing remains unchanged. No backend, service, dependency, database or provider change is included. Actual checks, file references and visual-verification limits are recorded in TESTING.md.
+
+## Account-backed chat history (2026-12-07)
+
+Owner-authorized implementation adds `server/src/db/conversation-store.mjs` and startup indexes in `mongo.mjs`. Native HTTP history routes and optional persistent `/api/chat` handling derive ownership from the existing Student guard, use owned saved context and commit complete exchanges before 200 responses. Single-document revision checks prevent overwrites and post-deletion resurrection; limits and metadata pagination bound document/read size. Existing legacy chat clients remain compatible.
+
+`src/services/conversations.ts` restores metadata per verified session and fetches selected transcripts through the authenticated API, with stale-session/selection checks, explicit errors/recovery and confirmed deletion. `chat-api.mjs`, its declaration and `chat.ts` carry conversation identity/revision and reject missing save confirmation. StudentDesk accepts the server transcript, blocks sends while details are unavailable, and presents refresh/older chats/delete actions and persistent-history wording. Demo stays temporary. Relevant synthetic backend/client/handler tests and current checks are recorded in TESTING.md; live Atlas and rendered device/browser acceptance remain unverified. No dependency, auth policy, source governance or phase change is included.
+
+## Student navigation consistency fix (2026-12-07)
+
+The approved UI-only fix expands StudentResourceLayout into the shared Student navigation frame with activeSection/activePanel, local panel/new-chat callbacks, desktop collapse and optional content scrolling. Information renders all sections inside this frame, replacing its separate generic-page header and category strip. StudentDesk removes its duplicate sidebar/header and supplies existing panel/new-chat handlers; TicketScreen wraps its existing keyboard/preview content without changing its prototype behavior. RootLayout updates the information/concern native status-bar color to match the common light header. No route, role, backend, database or AI behavior was added.
+
+Confirmed source cause: the previous InformationScreen wrapped only announcements in StudentResourceLayout and returned a separate sidebar-free View for other categories; StudentDesk also used a separate menu implementation. Five added synthetic handler checks cover shared resource frames, loading/retry, active navigation, responsive controls, delegated actions and concern preview continuity. Current results and actual file references are in TESTING.md. Backend storage and earlier phase decisions remain unchanged; visual browser/device acceptance is not established by these tests.
+
+## Dedicated announcement collection (2026-12-07)
+
+Implemented the owner's requested announcements collection through the existing Office transaction/service layer. `office-knowledge-store.mjs` chooses the new collection for announcement creates and resolves existing records inside the authorized Office transaction; existing services receive the corresponding collection adapter. Combined Manager/Trash lists retain their 100-item cap. `knowledge-store.mjs` reads both source collections for public catalog/retrieval and source/cached/file revalidation, rejecting ambiguous IDs. Version and chunk collections remain shared. `mongo.mjs` adds the two announcement startup indexes. No new endpoint, frontend change, package or service replacement was needed.
+
+Old announcements remain readable/manageable in their original collection. No live migration or database execution ran. Existing publication, provenance, date, review-policy distinctions, withdrawal and audit remain; this update does not establish the cause of the previously reported empty Student list. Current isolated checks and limitations are in TESTING.md. Earlier shared-storage descriptions below are historical.
+
+## Manual announcements and student presentation (2026-12-07)
+
+The owner-approved update uses the existing Office source/version/publication services with a validated `announcementTopic` enum. Complete announcement saves require a topic; public records use the active version. Older untagged publications receive a neutral display label without mutation. Historical untagged snapshots are viewable but not restorable as new drafts. No backend replacement, new route, package or schema operation was introduced.
+
+Knowledge Source Management now has typed announcement fields and topic selection, with document import limited to ordinary sources. `announcement-board.tsx` owns search, month/year filtering, compact cards, details and load/error states. `student-resource-layout.tsx` owns responsive resource navigation; StudentDesk accepts validated panel route parameters for its existing panels. The Information screen retains eligibility/session/midnight behavior. Exact Expo v57 documentation was consulted. Isolated checks and outstanding rendered/live verification are recorded in TESTING.md.
+
+## Office announcement workflow (2026-12-07)
+
+Owner approved the proposed create/edit/preview/publish/withdraw/view announcement scope. Implementation reuses the existing Office manual-source category and saved-version/publication services. `server/src/announcements.mjs` owns valid date-only periods and Asia/Manila eligibility. Knowledge store metadata validation, public snapshot conversion, catalog/chunk reads, cached-candidate validation and public document delivery apply those periods. Office source create/update derives announcement issuer from the assigned Office within the existing transaction. Publication validates issue/current-end eligibility; app/store/Office services share the injected clock. No Express rewrite, collection/index change, package install or live migration.
+
+The source workspace adds New announcement, required dates, bounded preview, read-only Office/category, derived status and existing publication/withdrawal actions. `src/services/announcements.ts` validates form dates and supports Student read-time filtering/Philippine-midnight refresh. `information.tsx` reuses the existing Official announcements section with newest-first order, refresh, current badges and session-safe completion. Existing source/Manager types gain optional date/status fields. No new route or API family, notifications, original-file persistence or AI enablement.
+
+The change is implemented and locally checked as recorded in TESTING.md, not live or rendered acceptance. Existing tighter chat event-evidence/freshness checks can still decline an answer even when a date-eligible announcement appears in the list. Existing historical documentation below remains checkpoint-specific evidence; no phase was advanced.
+
+## KBM document text import (2026-12-07)
+
+Owner-requested local implementation adds `ingestion/document-upload.mjs` (input/Office validation and bounded worker lifecycle) and `document-worker.mjs` (PDF/raw Word extraction and ZIP validation). `app.mjs` exposes the read-only Manager preview route. Existing PDF parsing is reused; server dependencies add Mammoth for `.docx` and yauzl for preflight ZIP bounds. There is no MongoDB migration, binary persistence, source-type extension, provider call or publication change.
+
+`src/services/document-import.ts` uses the installed Expo v57 document picker and native File API, or browser FileReader. `knowledge.ts` sends previews through the existing authenticated API client. The source workspace preserves edits during import, displays plain-text preview, requires explicit application to the editor and then the normal draft save, and rejects obsolete Office/session/import completions. The original file is not retained as an attachment; saved content remains an Office manual source requiring an issuing office and official supporting reference. Existing saved-version history and release gates remain in force.
+
+The exact Expo SDK 57 DocumentPicker/FileSystem references and upstream parser documentation were consulted. Synthetic PDF/DOCX, malformed-file, Office-authority, timeout/cancellation, HTTP and UI/picker tests are recorded in TESTING.md. Live database, original-file citation delivery, OCR and rendered browser/native acceptance are outside this checkpoint.
+
 ## P01B-LIVE-MONGODB-HARNESS-01 (2026-12-03)
 
 Implemented only a guarded future acceptance harness plus mocked verification. `server/acceptance/harness.mjs` owns profile/opt-in validation, canonical-path checks, read-only MongoDB identity inspection, empty-database refusal, existing startup-index initialization and index verification. Driver construction is deferred until offline gates pass. It retains one client and rechecks identity before writes, with fixed safe diagnostics on failure. No normal configuration, startup, store or business-rule module was changed.

@@ -1,3 +1,4 @@
+import { ensureActivityLogIndexes } from './activity-log-store.mjs';
 import { MongoClient } from 'mongodb';
 import dns from 'node:dns';
 import { ensureAuthIndexes } from '../auth/store.mjs';
@@ -76,6 +77,11 @@ export async function connectMongo({
       { sparse: true }
     );
 
+    // Manual announcement records have their own collection; version and chunk identities remain shared.
+    const announcements = database.collection('announcements');
+    await announcements.createIndex({ officeId: 1, lastUpdated: -1 });
+    await announcements.createIndex({ category: 1, isActive: 1, verificationStatus: 1 });
+
     // Knowledge version indexes
     await database.collection('knowledge_versions').createIndex(
       { sourceId: 1, version: 1 },
@@ -102,7 +108,13 @@ export async function connectMongo({
 
     await chunks.createIndex({ embeddingModel: 1 });
 
+    // Student chat history is private and is never indexed as institutional knowledge.
+    const conversations = database.collection('conversations');
+    await conversations.createIndex({ userId: 1, id: 1 }, { unique: true });
+    await conversations.createIndex({ userId: 1, updatedAt: -1, id: 1 });
+
     // Preserve existing authentication indexes
+    await ensureActivityLogIndexes(database);
     await ensureAuthIndexes(database);
     await ensureOfficeIndexes(database);
     await ensureAssignmentIndexes(database);

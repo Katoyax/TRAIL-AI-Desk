@@ -1,5 +1,59 @@
 # TRAIL AI Desk — Backend API and Interface Contracts
 
+## Admin activity journal (2026-12-09)
+
+Owner-authorized implementation adds read-only `GET /api/admin/activity-logs`, protected by the existing real Admin authentication guard. Student, KBM, demo, expired and revoked identities gain no log permission. There is no log create/edit/delete API. Responses use no-store and contain up to 20 allowlisted events plus nextCursor.
+
+Optional exact filters: category (`accounts`, `passwords`, `offices`, `assignments`), outcome (`success`, `rejected`, `unconfirmed`), actorId (reference from a row), from/to (inclusive actual YYYY-MM-DD days in Asia/Manila), cursor. Unknown/duplicate filters, impossible/reversed dates and malformed cursors return 400. Pages sort by occurredAt descending then id descending; nextCursor is opaque and should be reused with the same filters. Refresh starts a new read; pages are not an immutable snapshot of result finalization.
+
+The existing Admin account create/status, password reset email/approval/dismissal, office create/update/status and assignment assign/end mutations now require a journal intent before business execution. The response body for successful provisioning/reset assistance remains unchanged, including its existing one-time credential handling. Initial journal failure returns sanitized 503 before mutation. Success records the actual returned state; repeated status/assignment requests can be successful no-ops. Client errors are labeled rejected, not proof of rollback. Dependency/ambiguous results remain unconfirmed. A final journal-write failure preserves the original operation response and may leave an unconfirmed intent, avoiding blind reissuance of one-time credentials. Auth, rate-limit and unknown-route rejections happen outside capture. No knowledge/announcement events, login tracking or historical backfill are added. See DATABASE.md and TESTING.md for persistence limits.
+
+## Student chat-history contract (2026-12-07)
+
+All history routes require the existing eligible, active Student bearer session and return private no-store JSON. Admin, KBM, demo, missing, revoked and expired sessions receive no history grant. Ownership comes exclusively from the authenticated actor; another Student's ID cannot select or mutate a transcript.
+
+| Method and path | Contract |
+|---|---|
+| GET `/api/conversations?cursor=…` | `{items:[{id,title,updatedAt,revision,messageCount}],nextCursor}`; 20 metadata items per page, no transcript or owner fields |
+| GET `/api/conversations/:id` | `{conversation:{id,title,createdAt,updatedAt,revision,messages}}`; owned record only, otherwise 404 |
+| POST `/api/conversations/:id/delete` | Exactly `{confirmed:true}`; explicit owned deletion, otherwise 400/404 |
+
+The updated live Student client sends `POST /api/chat` with `{question,conversationId,expectedRevision}`. IDs are 8–100 ASCII letters/digits/underscore/hyphen; revision is a nonnegative safe integer (zero for a new thread). The server loads bounded conversational context from the owned transcript, ignoring supplied snapshot content as authority, and persists the complete successful exchange before returning the existing answer/citation fields plus `conversation`. Scope refusals and insufficient-evidence answers also save. Refused turns are excluded from provider history while their last question remains available to the scope guard. Generation/DB failure does not acknowledge a saved exchange. Conflicts return 409; full transcripts return 413; unavailable persistence returns sanitized 503. A timed-out response may already have committed, so reopen history before resending.
+
+Legacy chat requests without both history fields remain compatible and do not persist history; the updated live UI always sends the pair. Demo stays offline. An already authenticated in-flight exchange may finish saving after logout, but the revoked session cannot read history afterward. No live route/database verification is claimed; see TESTING.md.
+
+## Dedicated announcement storage (2026-12-07)
+
+New KBM announcement creates through POST `/api/knowledge-manager/sources` now persist their source record in `trail_db.announcements`. Existing request/response fields and routes remain; the collection is chosen server-side from the validated Announcements category. Source IDs resolve to the current Office's existing record for subsequent operations. Other-Office or absent IDs still produce the same unavailable response. Conflicting IDs across the two source collections cannot select another version.
+
+The existing GET `/api/knowledge?category=Announcements` reads new dedicated records and supported historical records still in knowledge_sources, with the same explicit publication, saved-version and current-period gates. Shared version/chunk history remains internal. No frontend route or API base URL change is required, and no live data migration was performed. The original missing-notice symptom is not proven resolved for the owner's stored record; published status/dates and actual API data remain needed to diagnose it.
+
+## Manual KBM announcements and student layout (2026-12-07)
+
+The owner-approved manual announcement update adds `announcementTopic` to the existing Manager create/update, source DTO and saved version metadata contracts. For Announcements, complete saves and publication validation require one of `academic`, `student_services`, `events`, or `advisories`. Invalid values are rejected; ordinary sources may omit the field or use an empty string. Existing role, active Office, provenance, date, revision and publication checks remain in force. No new endpoint is introduced.
+
+Public DTOs expose only a supported topic from the published version, so a newer private topic cannot relabel a current release. Existing dated publications without a topic remain readable with an empty topic; the client displays a neutral Announcement label. New saves must correct the topic. Untagged historical versions remain viewable but cannot be restored as a new complete draft. No migration or inferred topic is performed. The announcement editor now accepts typed messages only; ordinary knowledge drafts retain document text import.
+
+This section supersedes the announcement upload/presentation details below; the earlier dated workflow remains historical context. Verification and limitations are in TESTING.md.
+
+## Office announcement workflow (2026-12-07)
+
+Announcements reuse the existing Manager source/version/publication endpoints and `sourceType=office_verified_information`; no new public route or source format was added. Create/save with `category=Announcements`, title, content, official supporting reference, and required `dateIssued`, `effectiveFrom`, `effectiveTo` as real YYYY-MM-DD calendar dates. The Office service derives issuingOffice from the currently assigned active Office in the existing transaction. Client actor, ownership, status and publication fields remain forbidden. A saved announcement cannot change away from its Announcements category. Ordinary source validation still applies, including five readable characters for draft save and twenty for publication.
+
+Effective dates are inclusive in Asia/Manila. Issue date cannot exceed effective end; effective end cannot precede start. Drafts may prepare future or historical information, but publication rejects future issue dates and already-ended effective periods. A future effective start is allowed: the saved version is published but excluded from Student catalog/retrieval until that start day. Manager source DTOs include saved dates and derived `announcementStatus` (Draft, Current, Scheduled, Expired, Withdrawn or Dates need correction). Current public dates come from the exact published version, not newer private source metadata.
+
+POST `/:id/unpublish` remains the withdrawal operation, with existing confirmed/revision/reason preconditions and retained history; no new destructive action is introduced. Existing publish/republish/return-to-draft/version/Trash authorization and compare-and-set rules remain. GET `/api/knowledge?category=Announcements` keeps its existing anonymous published-information contract; the Information screen remains Student protected. Valid current announcements pass the existing source/publication gates, and future/expired/undated-invalid announcements are excluded from catalog, retrieval, cached-candidate revalidation and applicable public file delivery. Expiry is a read-time rule, not a scheduled database status write. Already delivered content cannot be recalled.
+
+No notification, OCR, original-file attachment persistence, new AI provider operation or live migration was added. Existing category=Announcements records without valid complete periods are hidden from current Student use until corrected through authorized saved versions; no legacy dates are invented. Existing tighter event-evidence/freshness requirements still apply to time-sensitive chat answers.
+
+## KBM document text import (2026-12-07)
+
+POST `/api/knowledge-manager/document-preview` requires the existing exact Manager authentication guard plus an active account, completed initial password change, one active Office assignment and an active, singly occupied Office. Body: exactly `{ filename, mimeType, data }`, with canonical base64 file data, a filename up to 200 characters, and matching PDF (`application/pdf`, `.pdf`) or modern Word (`application/vnd.openxmlformats-officedocument.wordprocessingml.document`, `.docx`) type/signature. Maximum decoded file size: 5 MiB. JSON body cap: `ceil(5 MiB / 3) * 4 + 4096` bytes. Client ownership, source, lifecycle and approval fields are rejected.
+
+Success: 200 `{ officeId, document: { filename, mimeType, size, content } }`; size is decoded bytes, filename is sanitized, and content is plain text. Manager credentials and Office scope are checked again after parsing. This preview performs no database writes, file storage, source creation, publication, embedding or AI calls. The original file is not an attachment and cannot be downloaded through `/api/documents/:id`. Explicitly applying the text and saving uses the existing Office manual-draft contract, including required issuing office and official supporting reference.
+
+Errors use existing `{ error }` responses: 400 invalid/unsupported/unreadable files, 401/403 authentication/authority, 409 assignment/scope conflicts, 408 cancellation or parsing deadline, 413 file/extracted/archive limits, 429 more than ten previews per Manager per minute, 503 unavailable Office storage or two occupied parser slots. Worker parsing has a 15-second deadline, two concurrent slots and V8 heap limits; see SECURITY_PRIVACY.md for archive bounds. Scanned PDFs require OCR elsewhere; older `.doc` files require conversion to `.docx`. Existing publication/retrieval eligibility rules are unchanged.
+
 ## P01B-LIVE-MONGODB-CONFIG-01 (2026-12-03)
 
 No endpoint, request body, authentication rule, publication contract or deletion rule changed. The new local-acceptance process profile requires development mode, the exact MongoDB target documented in DATABASE.md, PORT=3001 and explicit false seeding/fallback/refresh settings. Only this profile binds the API to 127.0.0.1:3001. Other profiles retain 0.0.0.0 and their existing configured/default port. Startup validates before client construction or API binding; the acceptance runtime takes a frozen configuration snapshot.

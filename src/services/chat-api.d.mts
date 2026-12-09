@@ -32,4 +32,5 @@ export function requestChat(
   conversation: { role: 'user' | 'assistant'; content: string }[],
   fetcher?: typeof fetch,
   token?: string,
+  history?: { conversationId: string; expectedRevision: number },
 ): Promise<ChatResponse>;

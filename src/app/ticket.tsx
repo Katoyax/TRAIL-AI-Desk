@@ -3,15 +3,15 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { AppText as Text } from '../components/app-text';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import StudentResourceLayout from '../components/student-resource-layout';
 import { Brand } from '../constants/brand';
 import { useSession, validEmail } from '../services/auth';
 
 const categories = ['Enrollment', 'Documents', 'Campus', 'Other'];
 
+// Preserves the temporary concern preview inside the shared Student navigation frame.
 export default function TicketScreen() {
   const session = useSession();
-  const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollView>(null);
   const [name, setName] = useState(session?.user.name ?? '');
   const [email, setEmail] = useState(session?.user.email ?? '');
@@ -40,14 +40,9 @@ export default function TicketScreen() {
   };
 
   return (
+    <StudentResourceLayout title="My concerns" activeSection="My concerns" scroll={false}>
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <View style={[styles.header, { paddingTop: insets.top + 14 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to dashboard" onPress={() => router.canGoBack() ? router.back() : router.replace('/dashboard')} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
-          <Text style={styles.backArrow}>‹</Text>
-        </Pressable>
-        <View style={styles.headerCopy}><Text style={styles.headerTitle}>My concerns</Text><Text style={styles.headerSubtitle}>TRAIL AI Desk · Student support</Text></View>
-      </View>
-      <ScrollView ref={scroll} contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+      <ScrollView ref={scroll} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={styles.formCard}>
           <View style={styles.accent} />
           <Text style={styles.eyebrow}>{preview ? 'CONCERN PREVIEW' : 'A LITTLE GUIDANCE GOES A LONG WAY'}</Text>
@@ -93,18 +88,13 @@ export default function TicketScreen() {
         <Text style={styles.footer}>Be certain. Choose TRAIL.</Text>
       </ScrollView>
     </KeyboardAvoidingView>
+    </StudentResourceLayout>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.canvas },
-  header: { paddingHorizontal: 20, paddingBottom: 14, flexDirection: 'row', alignItems: 'center', backgroundColor: Brand.navy },
-  backButton: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)', marginRight: 14 },
-  backArrow: { color: Brand.surface, fontSize: 30, lineHeight: 34 },
-  headerCopy: { flex: 1 },
-  headerTitle: { color: Brand.surface, fontSize: 17, fontWeight: '800' },
-  headerSubtitle: { color: Brand.onNavy, fontSize: 12, marginTop: 4 },
-  page: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 30 },
+  page: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 30, paddingBottom: 32 },
   formCard: { backgroundColor: Brand.surface, borderWidth: 1, borderColor: Brand.line, borderRadius: 22, padding: 24 },
   accent: { width: 36, height: 4, borderRadius: 2, backgroundColor: Brand.gold, marginBottom: 20 },
   eyebrow: { color: Brand.blue, fontSize: 12, lineHeight: 18, fontWeight: '800', letterSpacing: 1.1, marginBottom: 10 },

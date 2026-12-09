@@ -19,6 +19,9 @@ function matches(document, filter) {
       if (operator === '$in') return expected.includes(actual);
       if (operator === '$exists') return (actual !== undefined) === expected;
       if (operator === '$lte') return actual <= expected;
+      if (operator === '$lt') return actual < expected;
+      if (operator === '$gte') return actual >= expected;
+      if (operator === '$gt') return actual > expected;
       throw new Error(`Unsupported test query operator ${operator}`);
     });
     return actual === value;
@@ -45,13 +48,13 @@ export function createMemoryKnowledgeConnection() {
         let selected = documents.filter((document) => matches(document, filter));
         const cursor = {
           limit(limit) { selected = selected.slice(0, limit); return cursor; },
-          sort(order) { const [key, direction] = Object.entries(order)[0]; if (typeof direction === 'number') selected.sort((left, right) => (field(left, key) > field(right, key) ? 1 : -1) * direction); return cursor; },
+          sort(order) { selected.sort((left, right) => { for (const [key, direction] of Object.entries(order)) { if (typeof direction !== 'number') continue; if (field(left, key) !== field(right, key)) return (field(left, key) > field(right, key) ? 1 : -1) * direction; } return 0; }); return cursor; },
           async toArray() { checkRead(); return selected.map(copy); },
         };
         return cursor;
       },
       async findOne(filter) { checkRead(); return copy(documents.find((document) => matches(document, filter))) || null; },
-      async insertOne(document) { checkWrite(); documents.push(copy(document)); return { insertedId: document._id }; },
+      async insertOne(document) { checkWrite(); if (name === 'conversations' && documents.some((item) => item.userId === document.userId && item.id === document.id)) throw Object.assign(new Error('Duplicate conversation'), { code: 11000 }); documents.push(copy(document)); return { insertedId: document._id }; },
       async insertMany(items) { checkWrite(); documents.push(...items.map(copy)); return { insertedCount: items.length }; },
       // Models full audit-tombstone replacement without retaining fields omitted by the allowlist.
       async replaceOne(filter, replacement) {
@@ -63,14 +66,24 @@ export function createMemoryKnowledgeConnection() {
       },
       async updateOne(filter, patch) {
         checkWrite();
-        if (controls.failActivation && name === 'knowledge_sources' && patch.$set?.activeVersion) return { matchedCount: 0, modifiedCount: 0 };
+        if (controls.failActivation && ['knowledge_sources', 'announcements'].includes(name) && patch.$set?.activeVersion) return { matchedCount: 0, modifiedCount: 0 };
         const document = documents.find((item) => matches(item, filter));
         if (!document) return { matchedCount: 0, modifiedCount: 0 };
         for (const [key, value] of Object.entries(patch.$set || {})) setField(document, key, value);
         for (const [key, value] of Object.entries(patch.$inc || {})) setField(document, key, (field(document, key) || 0) + value);
         for (const key of Object.keys(patch.$unset || {})) setField(document, key, undefined, true);
-        if (controls.loseActivationAcknowledgement && name === 'knowledge_sources' && patch.$set?.activeVersion) throw new Error('Test network disconnected after committed activation');
+        if (controls.loseActivationAcknowledgement && ['knowledge_sources', 'announcements'].includes(name) && patch.$set?.activeVersion) throw new Error('Test network disconnected after committed activation');
         return { matchedCount: 1, modifiedCount: 1 };
+      },
+      // Returns the updated synthetic Office parent for Admin route integration checks.
+      async findOneAndUpdate(filter, patch) {
+        checkWrite();
+        const document = documents.find((item) => matches(item, filter));
+        if (!document) return null;
+        for (const [key, value] of Object.entries(patch.$set || {})) setField(document, key, value);
+        for (const [key, value] of Object.entries(patch.$inc || {})) setField(document, key, (field(document, key) || 0) + value);
+        for (const key of Object.keys(patch.$unset || {})) setField(document, key, undefined, true);
+        return copy(document);
       },
       // Models retained assignment termination in cross-store handoff tests.
       async updateMany(filter, patch) {

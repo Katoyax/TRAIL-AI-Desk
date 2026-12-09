@@ -1,3 +1,4 @@
+import { createMemoryActivityStore } from './helpers/memory-activity.mjs';
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -32,7 +33,7 @@ async function startApi(
   knowledgeStore = { databaseStatus: 'connected', list: async () => [] },
   options = {},
 ) {
-  const server = createApiServer({ authService, knowledgeStore, config: {}, logger: quietLogger, ...options });
+  const server = createApiServer({ activityStore: createMemoryActivityStore(), authService, knowledgeStore, config: {}, logger: quietLogger, ...options });
   server.listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   servers.push(server);

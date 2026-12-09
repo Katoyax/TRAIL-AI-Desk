@@ -1,5 +1,31 @@
 # TRAIL AI Desk — Project Decisions Register
 
+## Scoped Admin journal implementation choice (2026-12-09)
+
+Owner approved Admin account, password assistance, office and assignment logging; knowledge/announcement management remains excluded. The implementation uses a dedicated `adminActivityLogs` collection and a real-Admin-only read API, with server-assigned events and minimal opaque targets. Existing business services remain authoritative. A majority-acknowledged intent precedes execution; separate result finalization records success/rejected/unconfirmed without pretending to be atomic across databases and email. Failure to finalize cannot discard a successful one-time credential response. No-op status/assignment success is described truthfully, and no old activity is invented.
+
+This is a scoped owner-directed extension toward D-010 accountability and NFR-007/NFR-009 safeguards, not full institutional version/reviewer auditing, a source-governance amendment or phase acceptance. Retention duration, tamper-resistant infrastructure and live operational acceptance are unresolved. See API.md, DATABASE.md and TESTING.md for inspected behavior and actual checks.
+
+## Private conversations collection — owner-approved local update (2026-12-07)
+
+Owner requested: “create a collection for that and fix the chat history so everytime i log out it wont disappear.” Implemented one `conversations` collection in the configured `trail_db`, with embedded bounded exchanges and authenticated Student ownership, separate from institutional knowledge. Logout revokes sign-in without deleting transcripts; explicit confirmed per-chat deletion is separate. Live clients save server-produced exchanges and restore owned history after sign-in; demo remains temporary and legacy API callers stay compatible. This supersedes earlier memory-only history descriptions for the updated live client.
+
+No new institutional retention deadline, provider authorization, source approval authority or phase advancement is decided. Formal retention/backups and live Atlas/browser acceptance remain open. Local code and isolated test evidence are recorded in TESTING.md; no live database operation was performed.
+
+## Dedicated announcements collection — owner-approved local update (2026-12-07)
+
+Owner explicitly selected “Create a dedicated announcements collection inside trail_db.” New manual KBM announcement source records are separated into announcements. This supersedes the earlier choice to keep all announcement source records in knowledge_sources, while preserving ordinary sources, shared version/chunk identities and the existing publication/governance decisions. Existing announcement records remain supported in place; a live relocation/migration was not included or executed. APIs and Student layout remain unchanged. Implementation, isolated tests and affected documentation are local; no live database, institutional publication or phase advancement is inferred. The earlier reported Student visibility issue remains unverified for the actual record.
+
+## Manual announcements and supplied Student layout — owner-approved update (2026-12-07)
+
+Owner requested manual KBM announcements and supplied the desired Student layout; the accepted implementation proposal includes typed fields, supported topic metadata, search, issue-month filtering and View Details cards. Announcement mode no longer offers document import. Existing ordinary source imports remain. The update reuses existing Office manual publication authority and exact-version/date/provenance safeguards; it introduces no independent review record, new role or publication path. Screenshot example notices are not seeded. Original-file storage, notifications, external provider integration and live acceptance remain outside this batch. TESTING.md records local evidence; no phase decision is inferred.
+
+## Office announcement workflow — owner-approved scope (2026-12-07)
+
+Owner approved create/edit/preview/publish/withdraw/view announcements after the proposed reuse of Office knowledge workflow. Implement as category=Announcements within existing manual Office sources, not a new role, ingestion format, collection or independent publication path. Reuse the recorded manual Office publication override, exact saved-version release, official reference, retained history and revocation rules. Derive issuer from current Office authority. Require issue and inclusive effective calendar dates in Asia/Manila; expired/future/incomplete periods are excluded on reads rather than automatically deleting evidence or rewriting lifecycle status.
+
+This approval covers local source changes, isolated checks and affected documentation. It does not authorize a live database test, institutional publication, migration/backfill, external provider operation, original-file storage, notification delivery, Git synchronization or phase advancement. Original SRS/decision history and independent-review baseline remain recorded; no new reviewer record is fabricated for the reused manual workflow.
+
 ## P01B-LIVE-MONGODB-CONFIG-01 (2026-12-03)
 
 The owner authorized a separate acceptance-only target, not live execution. MONGODB_TARGET=local-acceptance is development-only and restricted to literal 127.0.0.1:27018, replica set trailAcceptance01, trail_db and directConnection=true. The API is restricted to loopback port 3001. Existing normal Local/Atlas configuration and production rules remain unchanged; an arbitrary development port, host or database is not authorized by this exception.

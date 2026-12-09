@@ -18,6 +18,12 @@ export const Brand = {
   error: '#A72B3A',
   disabled: '#526675',
   onNavy: '#CBD8E4',
+  sidebar: '#181A3B',
+  sidebarActive: '#24275B',
+  sidebarDivider: '#444666',
+  accent: '#FF9D00',
+  accentLight: '#FFB83F',
+  avatar: '#FFF000',
 } as const;
 
 export const DeskSpace = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;

@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { ANNOUNCEMENT_TOPICS } from './announcements.mjs';
 
 const records = JSON.parse(await readFile(new URL('./knowledge.json', import.meta.url), 'utf8'));
 
@@ -38,6 +39,7 @@ export function toPublicKnowledge(record) {
     sourceId: String(record.sourceId ?? record.id ?? record._id ?? ''),
     title,
     category: record.category || 'General information',
+    announcementTopic: ANNOUNCEMENT_TOPICS.includes(record.announcementTopic) ? record.announcementTopic : '',
     content: record.content || '',
     office,
     source,

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { cleanText, contentHash } from '../ingestion/extract.mjs';
 import { prepareChunks } from '../ingestion/refresh.mjs';
 import { validateManagerDraft } from './knowledge-store.mjs';
+import { validateAnnouncement } from '../announcements.mjs';
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -52,6 +53,7 @@ export function createPublicationStore(database, { actor, now = () => new Date()
       const version = await versions.findOne({ _id: input.versionId, sourceId: source._id });
       if (!version || !version.metadata?.title || !version.metadata?.issuingOffice || !version.metadata?.supportingReferenceUrl) throw fail(409, 'This version lacks saved provenance. Return to draft, correct it and save a new version before publishing.');
       const { metadata, content } = validateManagerDraft({ ...version.metadata, content: version.content });
+      validateAnnouncement(metadata, { publishing: true, now: now() });
       if (content.length < 20) throw fail(400, 'Publication requires at least 20 characters of saved content.');
       if (version.contentHash !== contentHash(content)) throw fail(409, 'The saved version content failed its integrity check.');
       // Local lexical indexing uses the existing chunker; no provider or asynchronous Atlas index is required.

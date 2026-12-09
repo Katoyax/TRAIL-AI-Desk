@@ -20,6 +20,8 @@ type MetricCardProps = {
   description: string;
   loading: boolean;
   compact?: boolean;
+  icon?: DeskIconName;
+  style?: StyleProp<ViewStyle>;
 };
 
 // Preserves each dark rail's layout while sharing planned/selected navigation behavior.
@@ -73,10 +75,13 @@ export function DashboardHeader({ workspace, name, email, onLogout }: DashboardH
 }
 
 // Shows one real dashboard count without treating a failed request as zero.
-export function MetricCard({ label, value, description, loading, compact = false }: MetricCardProps) {
+export function MetricCard({ label, value, description, loading, compact = false, icon, style }: MetricCardProps) {
   return (
-    <View style={[styles.metricCard, compact && styles.metricCompact]}>
-      <Text style={styles.metricLabel}>{label}</Text>
+    <View style={[styles.metricCard, compact && styles.metricCompact, style]}>
+      <View style={styles.metricHeading}>
+        <Text style={[styles.metricLabel, styles.metricHeadingLabel]}>{label}</Text>
+        {icon && <View style={styles.metricIcon}><DeskIcon name={icon} color={Brand.blue} size={21} /></View>}
+      </View>
       <View style={styles.metricValueArea}>
         {loading ? (
           <ActivityIndicator accessibilityLabel={`Loading ${label}`} color={Brand.blue} />
@@ -146,6 +151,9 @@ const styles = StyleSheet.create({
   accountEmail: { color: Brand.onNavy, fontSize: 11, marginTop: 2, maxWidth: 220 },
   metricCard: { flexGrow: 1, flexBasis: 220, minWidth: 0, minHeight: 176, backgroundColor: Brand.surface, borderColor: Brand.line, borderWidth: DeskControl.borderWidth, borderRadius: DeskRadius.panel, padding: 20 },
   metricLabel: { color: Brand.muted, ...Typography.label },
+  metricHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  metricHeadingLabel: { flex: 1 },
+  metricIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: Brand.pale, alignItems: 'center', justifyContent: 'center' },
   metricValueArea: { minHeight: 56, justifyContent: 'center', alignItems: 'flex-start' },
   metricValue: { color: Brand.navy, ...Typography.pageTitle },
   metricDescription: { color: Brand.muted, ...Typography.caption },

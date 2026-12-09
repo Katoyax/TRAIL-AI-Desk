@@ -1,5 +1,57 @@
 # TRAIL AI Desk — Requirements Traceability
 
+## Admin activity log extension (2026-12-09)
+
+The owner-approved operational journal supplies partial implementation/isolated-test evidence for FR-003 and NFR-007 role protection, NFR-001/NFR-002 consistent navigation, NFR-004 truthful failures and NFR-009 data minimization. It contributes scoped administrative accountability toward D-010, without claiming full FR-032-FR-035 institutional provenance/version/reviewer coverage. Original SRS IDs/wording, source approval requirements and Student/KBM authority are unchanged. Separate intent/result writes, no historical backfill and unresolved retention are explicit design limitations. Live Atlas durability, rendered accessibility/device support and owner acceptance remain Not Yet Verified; no milestone advances. See TESTING.md for executed checks.
+
+## Read-only Admin/KBM profile presentation (2026-12-07)
+
+Owner-approved staff profile navigation and Student-consistent cards add partial inspected-code/synthetic evidence for NFR-001/NFR-002. Current-session-only display, existing eligible-role checks and KBM Office isolation remain intact. No SRS baseline, backend role permission, institutional governance or persistence requirement changed. Rendered accessibility/browser/native acceptance, including broader NFR-010 coverage, remains pending; see TESTING.md.
+
+## Sidebar simplification (2026-12-07)
+
+Owner-authorized consolidation of KBM document import into Knowledge Base and removal of redundant KBM/Admin shortcuts refine partial NFR-001/NFR-002 navigation evidence. This changes no SRS baseline, role/Office boundary, institutional governance, persistence or Student behavior. Actual local checks and unverified rendered acceptance are in TESTING.md.
+
+## KBM owner clarification — common design and separate announcements (2026-12-07)
+
+Owner-authorized UI correction supersedes the screenshot-theme interpretation below. Common Student/Admin presentation, retained navigation across KBM states/destinations and separate knowledge/announcement lists/forms provide partial inspected-code and isolated-interaction evidence for NFR-001/NFR-002. No SRS IDs/wording, role scope, approval authority, persistence or phase status changed. Existing provenance, version/publication and Office protections remain. Current synthetic checks and export are not rendered accessibility/native acceptance or live database evidence; broader NFR-010 acceptance remains pending. See TESTING.md.
+
+## Historical KBM menu implementation — superseded (2026-12-07)
+
+The shared KBM frame, selected destinations, responsive drawer and retained editor decisions add partial code/isolated-interaction evidence for NFR-001 navigation and NFR-002 consistent controls. SRS IDs/wording, eligible-KBM guards, Office scope, source provenance and publication authority remain unchanged. Planned menu entries are not implemented services. Rendered accessibility/browser/native acceptance, including broader NFR-010 coverage, remains Not Yet Verified; see TESTING.md.
+
+## Admin menu retained across destinations (2026-12-07)
+
+Owner-authorized UI correction extends partial evidence for NFR-001 navigation and NFR-002 consistent controls from the dashboard to all six Admin menu routes. Isolated checks cover shared-frame presence, selected sections, real destination/back/logout actions and preserved credential clearing. SRS IDs/wording, role boundaries, management services and institutional governance are unchanged. Browser/native visual/accessibility acceptance, including NFR-010 coverage, is still pending; TESTING.md records actual outcomes.
+
+## Admin dashboard visual consistency (2026-12-07)
+
+Owner-authorized presentation work adds partial code/isolated-interaction evidence for NFR-001 clear navigation and NFR-002 consistent readable controls: Admin now follows the Student sidebar/header palette and control design, with desktop collapse/mobile drawer and existing management actions. Current tests exercise filters/search/counts/retry/logout and navigation. This does not change SRS IDs/wording, roles, institutional approval authority or account/database behavior. Rendered accessibility/browser/device acceptance, including NFR-010 coverage, remains unverified; see TESTING.md.
+
+## Saved Student conversations — implementation evidence (2026-12-07)
+
+The owner explicitly approved a separate collection and preserving chat history after logout. Local implementation and synthetic checks add partial evidence for FR-006 chat, FR-009 follow-up context, FR-010 citation display and FR-012 truthful service errors. History is Student-owned private application data; it does not amend source approval/publication requirements or become approved RAG evidence. The October 2026 SRS IDs and original wording remain unchanged. This owner-approved persistence extension does not establish complete SRS acceptance, live Atlas durability or rendered browser/device readiness. See DATABASE.md, API.md and TESTING.md for scope and actual evidence.
+
+## Student sidebar consistency fix (2026-12-07)
+
+Owner-authorized UI-only work adds partial code and isolated-interaction evidence for NFR-001 clear navigation and NFR-002 consistent readable controls: one Student sidebar/header surrounds resource sections, chat/account panels and the existing concern preview, with current-item highlighting and shared desktop/mobile controls. Type/lint/export and synthetic handlers do not establish complete accessibility, browser/device support under NFR-010 or full SRS acceptance. Authentication, source governance, concern submission and original FR/NFR wording remain unchanged. See TESTING.md for actual current checks and remaining rendered-acceptance work.
+
+## Dedicated announcement collection (2026-12-07)
+
+Owner-authorized separate storage adds partial code/isolated-test evidence for FR-003 Office authorization, FR-014 governed information, FR-031 ineligible-content exclusion, FR-032 saved provenance and FR-035 versions/audit. New announcement source records are stored in announcements with shared immutable versions/chunks; legacy records remain supported. Backend scope, publication, dates and revocation remain enforced across both collections. This changes a storage design decision, not SRS IDs/wording or approval authority. Live Atlas persistence, actual-record visibility and rendered acceptance remain unverified. See TESTING.md.
+
+## Manual KBM announcements and student layout (2026-12-07)
+
+Owner-approved typed announcement authoring, supported topic metadata and Student card/search/month/detail presentation add partial code and isolated-test evidence related to FR-003, FR-014, FR-031, FR-032 and FR-035. Existing Office/publication/date protections remain; topic changes require a new saved version and explicit release. This does not rewrite SRS clauses, establish a new approval policy, demonstrate full requirement acceptance or advance phases. Older records are not relabeled by inference. See TESTING.md for current checks and unverified rendered/live persistence behavior.
+
+## Office announcement workflow (2026-12-07)
+
+Owner-approved implementation supplies partial code/isolated-test evidence for FR-003 Office/role restrictions, FR-014 approved institutional information, FR-031 exclusion of ineligible information, FR-032 source metadata and FR-035 retained versions/activity; the original SRS IDs and wording remain unchanged. Announcements reuse existing Office manual sources and the recorded manual-publication override, with explicit saved-version release and no invented independent reviewer. Valid issue/effective periods add time-based exclusion across public lists, retrieval and cached candidates. No real institutional coverage, full SRS conformance, live persistence, rendered acceptance, original attachment storage or next-phase acceptance is claimed.
+
+## KBM document text import (2026-12-07)
+
+The owner requested PDF/Word upload for assigned KBMs. Implemented a bounded, read-only text preview feeding the existing private Office manual-draft editor. This supplies partial code/isolated-test evidence related to FR-027 document processing, FR-003 role restrictions, FR-032 provenance and NFR-007 protected operations; it does not satisfy the original FR-027 administrator-upload requirement in full. Original SRS IDs/wording are unchanged. There is no retained binary attachment, new ingestion source type, automatic publication or changed review decision. Issuing office and an independent official supporting reference remain required on save. Existing publication governance is not expanded by the import aid. Live persistence and rendered browser/native acceptance remain Not Yet Verified.
+
 ## P01B-OFFICE-KNOWLEDGE-PERMANENT-REMOVAL-01 (2026-12-02)
 
 The owner-authorized permanent-removal checkpoint adds isolated code/test evidence for FR-003 current Office/role restrictions, FR-031 exclusion of removed information, FR-035 minimal administrative accountability, NFR-004 failure feedback and NFR-007 protected operations. The original FR/NFR wording and IDs remain unchanged. This explicit owner direction permits erasing historical institutional versions/content during confirmed permanent removal; ordinary version/history retention under FR-035 remains for all other workflows. No claim of full SRS compliance, live MongoDB durability, backup erasure or rendered acceptance. Direct Office publication remains governed by the previously recorded owner override, not a new independent-review requirement. 168/168 relevant isolated backend/frontend tests pass; live and rendered acceptance remain outstanding.

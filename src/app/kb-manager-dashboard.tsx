@@ -1,15 +1,17 @@
-import { router, useIsFocused } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { AppText as Text } from '../components/app-text';
-import { DashboardError, DashboardNavItem as NavItem, MetricCard as Metric } from '../components/dashboard-ui';
+import { DashboardError, MetricCard as Metric } from '../components/dashboard-ui';
 import { DeskIcon } from '../components/desk-icon';
 import { Brand } from '../constants/brand';
 import { Typography } from '../constants/typography';
-import { signOut, useSession } from '../services/auth';
+import { useSession } from '../services/auth';
 import { listKnowledgeManagerSources, type ManagerKnowledgeSource } from '../services/knowledge';
 import { getAssignedOffice } from '../services/assignments';
+import KbmWorkspaceLayout from '../components/kbm-workspace-layout';
+import StaffProfile from '../components/staff-profile';
 
 type SourceState = { token: string; items: ManagerKnowledgeSource[] | null; error: string };
 type SourceFilter = 'all' | 'draft' | 'pending_review' | 'approved';
@@ -38,6 +40,8 @@ function SourceRow({ source, compact }: { source: ManagerKnowledgeSource; compac
 // Organizes protected Manager knowledge work around real source data.
 export default function KnowledgeManagerDashboardScreen() {
   const session = useSession();
+  const { panel } = useLocalSearchParams<{ panel?: string }>();
+  const profile = panel === 'profile';
   const { width } = useWindowDimensions();
   const wide = width >= 900;
   const focused = useIsFocused();
@@ -77,7 +81,7 @@ export default function KnowledgeManagerDashboardScreen() {
 
   const current = sourceState?.token === token ? sourceState : null;
   const loading = current === null;
-  const items = current?.items ?? [];
+  const items = (current?.items ?? []).filter((item) => item.category?.trim().toLowerCase() !== 'announcements');
   const drafts = items.filter((item) => item.draftStatus === 'draft').length;
   const pending = items.filter((item) => item.draftStatus === 'pending_review').length;
   const approved = items.filter((item) => item.isActive && item.verificationStatus === 'verified').length;
@@ -87,46 +91,20 @@ export default function KnowledgeManagerDashboardScreen() {
     (item.title + ' ' + item.issuingOffice + ' ' + item.category).toLocaleLowerCase().includes(term),
   );
   const visible = matching.slice(0, 6);
-  const handleLogout = () => { signOut(); router.replace('/staff-login'); };
   const openWorkspace = () => router.push('/knowledge-source-management');
   const canCreate = assignedOffice?.token === token && assignedOffice?.active === true && Boolean(current?.items) && !current?.error;
 
-  return <View style={[styles.screen, wide ? styles.wideScreen : styles.narrowScreen]}>
-    <View style={[styles.sidebar, !wide && styles.mobileSidebar]}>
-      <View style={styles.brandRow}>
-        <Image accessibilityLabel="University of Science and Technology of Southern Philippines logo" source={require('../../assets/images/ustp-logo.jpg')} style={styles.brandLogo} />
-        <View style={styles.brandCopy}><Text style={styles.brandName}>TRAIL AI DESK</Text><Text style={styles.brandSub}>The AI-powered guide</Text></View>
-      </View>
-      <ScrollView horizontal={!wide} showsHorizontalScrollIndicator={false} style={wide ? styles.desktopNavScroll : styles.mobileNavScroll} contentContainerStyle={[styles.nav, !wide && styles.mobileNav]}>
-        <NavItem style={styles.navItem} selectedStyle={styles.navSelected} icon="panel" label="Dashboard" selected />
-        <NavItem style={styles.navItem} selectedStyle={styles.navSelected} icon="book" label="Knowledge sources" onPress={openWorkspace} />
-        
-        <NavItem style={styles.navItem} selectedStyle={styles.navSelected} icon="concern" label="Student concerns" planned />
-        <NavItem style={styles.navItem} selectedStyle={styles.navSelected} icon="settings" label="Settings" planned />
-      </ScrollView>
-      {wide ? <View style={styles.sidebarFooter}>
-        <NavItem style={styles.navItem} selectedStyle={styles.navSelected} icon="logout" label="Sign out" onPress={handleLogout} />
-        <Text style={styles.sidebarName}>{session.user.name}</Text>
-        <Text style={styles.sidebarEmail}>{session.user.email}</Text>
-      </View> : null}
-    </View>
-    <View style={styles.main}>
-      <View style={styles.topbar}>
-        <View><Text style={styles.topbarEyebrow}>KNOWLEDGE BASE / MANAGER</Text><Text style={styles.topbarTitle}>TRAIL AI Desk</Text></View>
-        <View style={styles.topbarRight}>
-          {wide ? <Text style={styles.location}>USTP · Cagayan de Oro</Text> : null}
-          <View accessibilityLabel={'Signed in as ' + session.user.name} style={styles.avatar}>
-            <Text style={styles.avatarText}>{session.user.name.trim().slice(0, 1).toUpperCase() || 'K'}</Text>
-          </View>
-          {!wide ? <Pressable accessibilityRole="button" accessibilityLabel="Sign out" onPress={handleLogout} style={styles.mobileLogout}><DeskIcon name="logout" color={Brand.navy} size={19} /></Pressable> : null}
-        </View>
-      </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+  if (profile) return <KbmWorkspaceLayout section="profile" scroll={false}>
+    <StaffProfile name={session.user.name} email={session.user.email} account="Knowledge-Base Manager"
+      office={assignedOffice && assignedOffice.token === token ? assignedOffice.label : 'Loading Office assignment…'} />
+  </KbmWorkspaceLayout>;
+
+  return <KbmWorkspaceLayout section="dashboard">
         <Text accessibilityRole="header" style={styles.title}>Welcome back, {session.user.name.split(' ')[0] || 'Manager'}!</Text>
         <Text style={styles.subtitle}>Prepare Office knowledge privately, then publish the exact saved version for Student access.</Text>
         <Text style={styles.subtitle}>Assigned Office: {assignedOffice && assignedOffice.token === token ? assignedOffice.label : 'Loading…'}</Text>
         <View style={styles.metrics}>
-          <Metric compact label="Total sources shown" value={current?.items?.length ?? null} loading={loading} description="Up to 100 returned sources" />
+          <Metric compact label="Total sources shown" value={current?.items ? items.length : null} loading={loading} description="Knowledge sources in the returned list" />
           <Metric compact label="Draft sources" value={current?.items ? drafts : null} loading={loading} description="Editable drafts" />
           <Metric compact label="Pending review" value={current?.items ? pending : null} loading={loading} description="Submitted, not published" />
           <Metric compact label="Published sources" value={current?.items ? approved : null} loading={loading} description="Active verified sources" />
@@ -172,31 +150,11 @@ export default function KnowledgeManagerDashboardScreen() {
             <View style={styles.plannedBadge}><Text style={styles.plannedBadgeText}>PLANNED · UNAVAILABLE</Text></View>
           </View>
         </View>
-      </ScrollView>
-    </View>
-  </View>;
+  </KbmWorkspaceLayout>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Brand.canvas }, wideScreen: { flexDirection: 'row' }, narrowScreen: { flexDirection: 'column' },
-  sidebar: { width: 232, backgroundColor: '#171D43', paddingTop: 16 }, mobileSidebar: { width: '100%', paddingTop: 8 },
-  brandRow: { minHeight: 60, paddingHorizontal: 17, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  brandLogo: { width: 34, height: 34, borderRadius: 5 }, brandCopy: { flexShrink: 1 },
-  brandName: { color: Brand.surface, fontSize: 14, fontWeight: '700' }, brandSub: { color: Brand.onNavy, ...Typography.caption },
-  desktopNavScroll: { flex: 1 }, mobileNavScroll: { flexGrow: 0 },
-  nav: { paddingTop: 18, paddingBottom: 16 }, mobileNav: { paddingTop: 4, paddingBottom: 8, paddingHorizontal: 8, alignItems: 'center' },
-  navItem: { minHeight: 48, paddingHorizontal: 17, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  navSelected: { backgroundColor: '#24336B', borderLeftWidth: 3, borderLeftColor: Brand.gold }, navPlanned: { opacity: 0.58 },
-  sidebarFooter: { borderTopWidth: 1, borderTopColor: '#586580', paddingTop: 8, paddingBottom: 20 },
-  sidebarName: { color: Brand.surface, marginTop: 14, marginHorizontal: 18, ...Typography.label },
-  sidebarEmail: { color: Brand.onNavy, marginHorizontal: 18, ...Typography.caption },
-  main: { flex: 1, minWidth: 0 },
-  topbar: { minHeight: 64, backgroundColor: Brand.surface, borderBottomWidth: 1, borderBottomColor: Brand.line, paddingHorizontal: 24, paddingVertical: 11, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  topbarEyebrow: { color: Brand.muted, ...Typography.caption }, topbarTitle: { color: Brand.navy, ...Typography.label },
-  topbarRight: { flexDirection: 'row', alignItems: 'center', gap: 12 }, location: { color: Brand.muted, ...Typography.caption },
-  avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: Brand.gold, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: Brand.navy, fontWeight: '700' }, mobileLogout: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  content: { width: '100%', maxWidth: 1240, alignSelf: 'center', paddingHorizontal: 24, paddingVertical: 28, paddingBottom: 60 },
+  navPlanned: { opacity: 0.55 },
   title: { color: Brand.navy, ...Typography.pageTitle }, subtitle: { color: Brand.muted, marginTop: 5, ...Typography.body },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 24 },
   sectionHeading: { marginTop: 30, marginBottom: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },

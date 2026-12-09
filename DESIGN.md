@@ -1,5 +1,103 @@
 # TRAIL AI Desk — Interface Design and User Experience Guide
 
+## Working Admin Activity Logs (2026-12-09)
+
+The owner's approved Admin log viewer replaces its Planned menu entry. It retains the common Student/Admin navy sidebar, orange selected marker, white header, shared typography, profile and desktop/mobile navigation. The page shows fixed action labels, Manila timestamps, Admin actor and shortened opaque target references, explicit result text and expandable safe references. Category/result controls, date/Admin-reference fields, Apply/Clear/Refresh, loading/error/retry/empty states and bounded Load more support review without changing records. Completed includes successful no-op requests; rejected and unconfirmed wording avoids inventing rollback or success. No knowledge/announcement section, sample activity feed, export or delete control is added. Student and KBM layouts remain unchanged in this checkpoint; rendered accessibility and browser/native review remain pending.
+
+## Activity Logs belongs in Admin navigation (2026-12-07)
+
+Owner requested removal of Activity Logs from KBM and addition to Admin. KBM no longer displays that item. Admin displays Activity Logs in ADMINISTRATION above the ACCOUNT divider, using the existing icon/Planned treatment and disabled state. No working activity-log page or collection is implied; bounded source inspection found only the earlier KBM placeholder. Other menu items, shared sidebars, Student UI and scrollbar styling remain unchanged. Current verification is in TESTING.md.
+
+## Student sidebar scrollbar included (2026-12-07)
+
+The owner's follow-up screenshot identifies the Student sidebar, which the previous staff-only change intentionally excluded. Student navigation now shares the same thin thumb and transparent-track styling as Admin/KBM, including WebKit fallback and forced-colors support. This follow-up authorizes only the Student scrollbar appearance; its layout, menu items, buttons and content remain unchanged. Rendered browser acceptance remains pending; see TESTING.md.
+
+## Staff sidebar scrollbar track (2026-12-07)
+
+Owner requested removal of the white sidebar scrollbar background. Admin and KBM navigation scrollers now have scoped IDs and web-only thin scrollbar styling with transparent tracks, a muted draggable thumb and brighter hover/focus feedback. Older WebKit browsers receive equivalent thumb/track rules with arrow buttons removed. High-contrast mode may use system colors/dimensions. Student and main-content scrollbars are unchanged. Native scrolling and existing navigation remain; browser/OS-specific rendered acceptance is pending in TESTING.md.
+
+## Staff profiles match the Student card (2026-12-07)
+
+Owner approved a read-only Admin profile and requested matching Student design for Admin/KBM profiles. StaffProfile follows the inspected Student profile's YOUR WORKSPACE heading, 820px content width, responsive padding, rounded white card, 60px pale initials avatar and NAME / EMAIL / ACCOUNT labels. KBM adds its current assigned Office and account-change guidance. Student profile implementation remains unchanged.
+
+Admin My Profile appears under ACCOUNT above Settings on every Admin page. Admin and KBM header avatars open their profiles using existing navigation handlers, including unsaved-draft decisions for KBM editors. Profile pages retain each role's full sidebar/drawer and one content scroller. No editable account/password controls or unsupported profile actions were added. Actual checks and pending rendered acceptance are in TESTING.md.
+
+## KBM/Admin menu simplification (2026-12-07)
+
+Owner requested one Knowledge Base entry instead of duplicate Knowledge Base / Upload Documents destinations and removal of the top yellow sidebar buttons. KBM retains Knowledge Base with PDF/Word import inside its editor; Announcements remains separate. KBM's top announcement shortcut and Admin's top Manage Students shortcut are removed, including their unused styles. Regular menu links, active styling, shared frames, collapse/drawer controls and identity avatars remain. Student UI is unchanged. This supersedes earlier descriptions of these shortcuts and the separate upload menu; TESTING.md records current checks and pending visual review.
+
+## KBM matches Student and Admin — owner correction (2026-12-07)
+
+The owner clarified that the screenshot supplies menu items only. KBM now uses the existing Student/Admin navy sidebar, orange action/selection edge, yellow initials avatar, USTP logo, white header, shared typography and matching 246px desktop / 80px collapsed navigation. Mobile uses the same drawer controls. The separate dark/purple interpretation below is historical and superseded, not an accepted design direction.
+
+Dashboard, Knowledge Base, Upload Documents, Announcements and My Profile retain KbmWorkspaceLayout across normal, loading, empty and service-error states. Announcements has its own list, manual form and page wording; it is excluded from Knowledge Base, Upload Documents and the dashboard's knowledge counts/preview. New announcement creation exists only on the Announcements page. Archive, Activity Logs and Settings remain Planned/disabled. Unsaved navigation/logout, provenance and publication controls remain. Rendered browser/native acceptance is pending; see TESTING.md.
+
+## Historical KBM screenshot styling — superseded (2026-12-07)
+
+KbmWorkspaceLayout follows the owner's supplied dark KBM Portal reference: rounded charcoal panel, TRAIL / AI DESK identity, gray portal strip, purple current-section highlight, MAIN MENU / ACCOUNT groups and red Logout. Dashboard, Knowledge Base, Upload Documents, Announcements and read-only My Profile keep this frame. Below 900px the menu uses a dismissible drawer. Editor keyboard handling and scrolling remain inside the frame. Student/Admin colors are unchanged.
+
+Archived Content, Activity Logs and Settings remain Planned/disabled; existing Trash is not presented as an archive. Upload/announcement links reuse Office-scoped workflows, and unsaved editor navigation/logout retains Save / Discard / Cancel. Rendered browser/native acceptance remains pending; see TESTING.md.
+
+## Shared Admin frame across menu destinations (2026-12-07)
+
+Owner reported that the menu disappeared after leaving the redesigned dashboard. The dashboard, Student accounts, KB Manager accounts, password requests, University offices and Office assignments now all render AdminWorkspaceLayout. It supplies the same sidebar, white header, account identity, desktop collapse and narrow-screen drawer. Active navigation and the header breadcrumb follow the page rather than always indicating Dashboard.
+
+Management pages retain their own content scrollers inside the shared frame, avoiding a second page scroller. Their standalone branded headers and partial Office menus are removed; existing Back to dashboard actions remain in the page and keep credential clearing. Existing forms, warnings, confirmations and data handling remain. Sidebar navigation replaces the departing route, while choosing the current section only dismisses the drawer. The native status-bar foreground matches the common light header on all six routes. This supersedes the earlier dashboard-only frame scope below. Actual isolated checks and outstanding browser/native visual acceptance are in TESTING.md.
+
+## Admin dashboard matches the Student workspace (2026-12-07)
+
+Owner requested that the shown Admin dashboard use the Student UI's colors and design. It now uses the same deep navy sidebar, orange actions/selection edge, yellow initials avatar, white header, icon family and shared system typography. The dashboard uses rounded neutral metric cards, a larger greeting, a search icon/field, readable account rows and rounded action panels. Existing counts, account filters and active/inactive labels remain based on their current protected data.
+
+AdminWorkspaceLayout supplies a 246px desktop sidebar with an 80px collapsed rail, and a dismissible navigation drawer below 900px. It retains existing Admin management links, a disabled Planned Settings control and real logout. Header initials are a display element rather than an unsupported profile action. Student chrome color literals are moved unchanged into shared Brand tokens, keeping the existing Student appearance as the reference. The Admin native status-bar foreground follows its white header. Scope is the shown dashboard and its presentation helpers, not a redesign of every management form.
+
+Current isolated interaction/type/lint/export evidence is in TESTING.md. No automated rendered browser/device review was available; visual acceptance remains pending.
+
+## Student history persistence presentation (2026-12-07)
+
+The existing shared Student frame is retained. Chat History now lists saved titles, message counts and dates from account-scoped metadata, opens the selected transcript, and supplies Refresh history, Load older chats and explicit Delete chat confirmation controls. Loading, retrieval failure and unconfirmed saves have visible status/recovery controls; the composer is blocked while selected history cannot be trusted. Live history/privacy wording explains logout preservation and historical answers. Demo copy remains explicit about temporary chats. No unrelated layout or visual design change is intended. Synthetic handler/type/export checks are recorded in TESTING.md; rendered browser/device verification remains pending.
+
+## Consistent Student sidebar and header (2026-12-07)
+
+Owner requested consistent Student navigation after switching from Official Announcements to University Information removed the sidebar. All six Information sections now render inside the same StudentResourceLayout as the announcement board: University Information, Offices and Services, Procedures & Requirements, Academic Calendar, Official Announcements and About / Help. The duplicated standalone header/category strip is removed. The existing announcement sidebar/header colors, dimensions, account identity and resource-page padding are shared; selected navigation follows the actual section rather than always highlighting announcements.
+
+The same frame now surrounds AI Assistant, Chat History, Profile, Settings and the My Concerns prototype. One menu supplies all resource and account actions, an AI Assistant return action and My Concerns navigation. The desktop sidebar supports an 80px icon rail and returns to its full 246px width; below 900px it uses the same dismissible drawer everywhere. The navigation list scrolls independently while the account identity stays at its base. Selecting the current resource closes the drawer without pushing another route. Resource titles, header and mobile padding use the same presentation across sections.
+
+Chat and concern pages retain their own scroll/keyboard containers inside the frame, avoiding a nested content scroller. Existing local panel/new-chat handlers preserve composer clearing, conversation state and pending-answer guards. My Concerns retains its explicit temporary preview-only wording and existing form behavior. Resource data/loading/error/session/announcement-date logic is unchanged. The native status-bar style follows the common light header on information and concern routes. Isolated interaction, type, lint and export results are in TESTING.md; rendered browser/device acceptance remains outstanding. This supersedes the older per-page navigation presentation below without changing publication or concern-submission policy.
+
+## Dedicated announcement storage update (2026-12-07)
+
+The owner-authorized dedicated announcements collection changes storage, with no new screen, field or navigation action. KBM manual authoring and Student cards keep their existing API contracts. New announcement source records use trail_db.announcements; the same screens support legacy records still in knowledge_sources. Shared versions/chunks preserve history and retrieval. Current-period and publication rules still control Student visibility. Live Atlas and actual-record visibility remain unverified; see DATABASE.md and TESTING.md.
+
+## Manual KBM announcements and student layout (2026-12-07)
+
+Owner approved a manual KBM announcement editor and supplied a Student announcement layout. Announcement mode now uses Announcement title, Announcement message, required topic chips (Academic, Student Services, Events & Activities, Advisories), Office-derived issuer, official reference and issue/effective dates. Document import and document number are hidden in announcement mode. Ordinary knowledge drafts keep their import aid. Preview and explicit save/publication/withdrawal confirmations remain.
+
+The Student Official Announcements section now has a dark campus-resource sidebar, orange chat actions, real account initials, search, an issue-month selector, compact topic/icon/date cards and orange View Details actions. The first visible card receives the reference's yellow treatment as presentation only; this is not a stored priority or institutional ranking. Topics come from saved metadata, never inferred from the text. No sample notices from the screenshot are seeded.
+
+Search matches title, message, Office and topic. Available issue months include the year; All months clears the month filter. Details show the full current message, Office, dates and existing source reference in a bounded scrolling dialog. Refresh, loading/error, removal and filter changes cannot retain a detached details snapshot. Below 900px the sidebar uses a dismissible drawer; below 650px cards/actions wrap. Sidebar chat/history/profile/settings/resource/logout controls use existing functionality; no placeholder theme toggle is added. Current-date filtering, session isolation and Philippine-midnight refresh remain.
+
+This supersedes the earlier announcement import and generic-list presentation below. Compilation and synthetic interaction checks are recorded in TESTING.md; rendered desktop/mobile acceptance is still outstanding.
+
+## Office announcement workflow (2026-12-07)
+
+Knowledge Source Management now includes **New announcement** alongside New draft. It uses the existing guarded editor and source list, sets category=Announcements, derives the issuing Office, and requires issue/effective start/effective end date fields. The Office/category fields are read-only in announcement mode. Dates use YYYY-MM-DD with explicit inclusive Asia/Manila wording. **Preview announcement** displays the current title, Office, dates, message and reference in a bounded plain-text preview clearly marked not a publication. Existing document text import remains available without pretending to retain an attachment.
+
+Save draft remains explicit. **Publish announcement**, **Republish saved version**, and **Withdraw announcement** reuse the existing saved-version confirmations, revision checks and required withdrawal reason. The source list/editor shows derived announcement status, and distinguishes a new private draft from the existing published period. Unsaved-change decisions, error/loading states, version history and existing deletion workflows remain.
+
+The existing Student Information desk **Official announcements** section shows current published entries newest issue date first, with Office/source provenance, current badges and a refresh action. It excludes locally expired/future entries, refetches at Philippine midnight while focused, and rejects prior-session responses. Empty/error wording retains the distinction between an empty TRAIL collection and absence of university announcements. No separate route, notification center or student submission UI was added. Compilation and isolated interaction checks do not establish rendered browser/native acceptance.
+
+## KBM document text import (2026-12-07)
+
+The existing draft editor now offers **Upload PDF or Word** for an editable Office draft. A compact import panel states the PDF/`.docx`, 5 MiB and text-only limits. The response appears in a selectable, bounded-height plain-text preview with filename, file size and character count. **Use extracted text** explicitly replaces Institutional content and fills an otherwise blank title from the filename; it preserves other metadata. **Discard document preview**, picker cancellation and read errors preserve local edits. A cancelled or obsolete import cannot restore a preview after session/scope changes. Import controls are unavailable for protected, pending or trashed sources.
+
+Importing does not save or publish. The Manager must inspect the text, complete issuing office and official supporting reference, and save through the existing draft action. Original files are not retained as attachments; scanned PDFs need OCR and older `.doc` needs conversion. This adds a text-entry aid without changing source types or publication authority. Synthetic interaction/picker checks and compilation are recorded in TESTING.md; rendered browser/native acceptance remains outstanding.
+
+## Knowledge Source Management layout correction (2026-12-07)
+
+The owner authorized a presentation fix for `/knowledge-source-management`. Its desktop workspace now uses a maximum width of 1320px and gives more available space to the editor. The assigned Office summary and Refresh/Trash actions share a wrapping toolbar instead of stacked full-width buttons. Source navigation begins with its heading/New draft action, followed by search, visibly selected status filters, and a descriptive empty state. The editor has a separate heading/status badge, compact source-format summary, spaced fields and a taller content area. Shared Brand, typography, spacing, radius and minimum-target tokens are reused; helper/error/history text has explicit readable typography.
+
+Existing list/editor panels still stack below 900px with 16px horizontal padding. Draft fields, API calls, Office scope, access controls, publication/deletion confirmations, version history and unsaved-edit protection are unchanged. This checkpoint does not add file uploads or change knowledge governance. Type checking, targeted lint, 51 isolated UI interaction checks and the 21-route web export passed; these checks do not establish browser rendering or screen-reader acceptance. The supplied screenshot appears to use reduced browser zoom; resetting Chrome to 100% with Ctrl+0 is a separate user action. No browser zoom setting is modified by application code.
+
 ## P01B-PUBLIC-DOCUMENT-ELIGIBILITY-01 (2026-12-03)
 
 Existing SourceCard/citation download links and their ordinary browser opening are preserved; no frontend controls, typography, layouts or authentication flow changed. The backend now resolves such links only to an eligible exact public saved file. An unavailable, stale, withdrawn, private, trashed or removed document returns a content-free 404 instead of private file bytes; storage outages use the existing sanitized 503 convention. A new private draft cannot replace a still-valid earlier published attachment, and no bearer header is needed to open an eligible public link.

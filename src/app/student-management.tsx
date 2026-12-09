@@ -3,6 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import AdminWorkspaceLayout from '../components/admin-workspace-layout';
 import { AppText as Text } from '../components/app-text';
 import { ActionButton, FormField, StatusBadge } from '../components/ui-controls';
 import { Brand } from '../constants/brand';
@@ -295,16 +296,9 @@ export default function StudentManagementScreen() {
   const twoColumns = width >= 900;
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.header}>
-        <View style={styles.headerCopy}>
-          <Text style={styles.brand}>TRAIL AI Desk</Text>
-          <Text style={styles.headerSubtitle}>Administrator Workspace</Text>
-        </View>
-        <ActionButton label="Back to dashboard" onPress={handleBack} variant="inverse" />
-      </View>
-
+    <AdminWorkspaceLayout activeRoute="/student-management" scroll={false}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.pageActions}><ActionButton label="Back to dashboard" onPress={handleBack} variant="secondary" /></View>
         <Text style={styles.eyebrow}>USER MANAGEMENT</Text>
         <Text accessibilityRole="header" style={styles.title}>Student Account Management</Text>
         <Text style={styles.subtitle}>
@@ -493,19 +487,15 @@ export default function StudentManagementScreen() {
           </View>
         </View>
       </ScrollView>
-    </View>
+    </AdminWorkspaceLayout>
   );
 }
 
 const styles = StyleSheet.create({
+  pageActions: { alignItems: 'flex-start', marginBottom: 16 },
   selectedSummary: { backgroundColor: Brand.pale, borderColor: Brand.blue, borderWidth: 1, borderRadius: 12, padding: 18, marginBottom: 18 },
   selectedEntry: { borderColor: Brand.blue, borderWidth: 2, borderRadius: 10, padding: 10 },
-  screen: { flex: 1, backgroundColor: Brand.canvas },
-  header: { backgroundColor: Brand.navy, paddingHorizontal: 28, paddingVertical: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
-  headerCopy: { flexShrink: 1 },
-  brand: { color: Brand.surface, fontSize: 20, fontWeight: '800' },
-  headerSubtitle: { color: Brand.onNavy, fontSize: 12, marginTop: 4 },
-  content: { width: '100%', maxWidth: 1120, alignSelf: 'center', padding: 24, paddingBottom: 64 },
+  content: { width: '100%', maxWidth: 1160, alignSelf: 'center', padding: 24, paddingBottom: 64 },
   eyebrow: { color: Brand.blue, fontSize: 12, fontWeight: '800', letterSpacing: 1.3, marginTop: 12, marginBottom: 10 },
   title: { color: Brand.navy, ...Typography.pageTitle },
   subtitle: { color: Brand.muted, fontSize: 15, lineHeight: 24, marginTop: 10, marginBottom: 22 },

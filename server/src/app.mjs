@@ -1,9 +1,12 @@
 import { createServer } from 'node:http';
 import { Buffer } from 'node:buffer';
+import { DOCUMENT_BODY_LIMIT, previewKnowledgeDocument, requireDocumentOffice } from './ingestion/document-upload.mjs';
 import { createEmbedder } from './ai/embeddings.mjs';
 import { generateAnswer } from './ai/generate.mjs';
 import { createAuthService } from './auth/service.mjs';
 import { createKnowledgeStore } from './db/knowledge-store.mjs';
+import { createActivityLogStore } from './db/activity-log-store.mjs';
+import { createConversationStore } from './db/conversation-store.mjs';
 import { createOfficeStore } from './db/office-store.mjs';
 import { createAssignmentStore } from './db/assignment-store.mjs';
 import { createOfficeKnowledgeStore } from './db/office-knowledge-store.mjs';
@@ -48,11 +51,13 @@ function sourceFor(record) {
 }
 
 // Creates the native HTTP API with authentication, knowledge, and abuse controls.
-export function createApiServer({ connection = null, logger = console, aiConfig = process.env, config = aiConfig, knowledgeStore, authService, now = () => new Date(), rateLimitNow = Date.now, answerGenerator = generateAnswer } = {}) {
+export function createApiServer({ connection = null, logger = console, aiConfig = process.env, config = aiConfig, knowledgeStore, authService, activityStore, now = () => new Date(), rateLimitNow = Date.now, answerGenerator = generateAnswer } = {}) {
   const embed = createEmbedder(aiConfig);
-  const store = knowledgeStore || createKnowledgeStore(connection, { logger, config, embed });
+  const store = knowledgeStore || createKnowledgeStore(connection, { logger, config, embed, now });
   store.setEmbeddingFunction?.(embed);
   const auth = authService || createAuthService({ connection, config, logger });
+  const conversations = createConversationStore(connection, { now });
+  const activities = activityStore || createActivityLogStore(connection, { now, logger });
   const rateLimit = createRateLimiter({ now: rateLimitNow });
   const origins = (config.CORS_ORIGINS || 'http://localhost:8081,http://127.0.0.1:8081,http://localhost:19006').split(',').map((item) => item.trim());
 
@@ -100,57 +105,62 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
 
       if (url.pathname.startsWith('/api/admin/')) {
         const actor = await auth.requireAdmin(request.headers.authorization);
+        // Only authenticated Admin routes can read the journal or generate scoped mutation events.
+        const audit = (action, type, id, operation) => activities.record(actor, action, type, id, operation);
+        if (url.pathname === '/api/admin/activity-logs' && request.method === 'GET') return send(200, await activities.list(url.searchParams));
         const offices = createOfficeStore(connection);
         const assignments = createAssignmentStore(connection);
         if (url.pathname === '/api/admin/office-assignments/occupancy' && request.method === 'GET') return send(200, { items: await assignments.occupancy((url.searchParams.get('officeIds') || '').split(',').filter(Boolean)) });
         if (url.pathname === '/api/admin/office-assignments' && request.method === 'GET') return send(200, { items: await assignments.list(url.searchParams.get('userId') || undefined) });
-        if (url.pathname === '/api/admin/office-assignments' && request.method === 'POST') return send(201, { assignment: await assignments.assign(await readBody(request), actor) });
+        if (url.pathname === '/api/admin/office-assignments' && request.method === 'POST') return send(201, await audit('assignment.assign', 'assignment', null, async () => ({ assignment: await assignments.assign(await readBody(request), actor) })));
         const assignmentEnd = url.pathname.match(/^\/api\/admin\/office-assignments\/([^/]+)\/end$/);
         if (assignmentEnd && request.method === 'POST') {
-          const body = await readBody(request);
-          if (Object.keys(body).length) return send(400, { error: 'No termination fields may be supplied.' });
-          return send(200, { assignment: await assignments.end(assignmentEnd[1], actor) });
+          return send(200, await audit('assignment.end', 'assignment', assignmentEnd[1], async () => {
+            const body = await readBody(request);
+            if (Object.keys(body).length) throw Object.assign(new Error('No termination fields may be supplied.'), { status: 400 });
+            return { assignment: await assignments.end(assignmentEnd[1], actor) };
+          }));
         }
         if (url.pathname === '/api/admin/offices' && request.method === 'GET') {
           return send(200, { items: await offices.list(url.searchParams.get('query') || '') });
         }
         if (url.pathname === '/api/admin/offices' && request.method === 'POST') {
-          return send(201, { office: await offices.create(await readBody(request, 12000)) });
+          return send(201, await audit('office.create', 'office', null, async () => ({ office: await offices.create(await readBody(request, 12000)) })));
         }
         const officeMatch = url.pathname.match(/^\/api\/admin\/offices\/([^/]+)(\/status)?$/);
         if (officeMatch && request.method === 'PATCH') {
-          return send(200, { office: await offices.update(officeMatch[1], await readBody(request, 12000), Boolean(officeMatch[2]), actor) });
+          return send(200, await audit(officeMatch[2] ? 'office.status' : 'office.update', 'office', officeMatch[1], async () => ({ office: await offices.update(officeMatch[1], await readBody(request, 12000), Boolean(officeMatch[2]), actor) })));
         }
         const studentResetMatch = url.pathname.match(/^\/api\/admin\/students\/([A-Za-z0-9_-]{1,100})\/reset-password$/);
         if (studentResetMatch && request.method === 'POST') {
           rateLimit(`admin-password-reset:${actor.id}`, { limit: 20, windowMs: 15 * 60_000 });
-          return send(200, await auth.requestStudentPasswordReset(studentResetMatch[1]));
+          return send(200, await audit('password.reset_email', 'student', studentResetMatch[1], () => auth.requestStudentPasswordReset(studentResetMatch[1])));
         }
         if (url.pathname === '/api/admin/students' && request.method === 'GET') return send(200, { items: await auth.listStudents() });
-        if (url.pathname === '/api/admin/students' && request.method === 'POST') return send(201, await auth.provisionStudent(await readBody(request)));
+        if (url.pathname === '/api/admin/students' && request.method === 'POST') return send(201, await audit('student.create', 'student', null, async () => auth.provisionStudent(await readBody(request))));
         if (url.pathname === '/api/admin/kb-managers' && request.method === 'GET') {
           return send(200, { items: await auth.listKnowledgeManagers() });
         }
         if (url.pathname === '/api/admin/kb-managers' && request.method === 'POST') {
-          return send(201, await auth.provisionKnowledgeManager(await readBody(request)));
+          return send(201, await audit('kb_manager.create', 'kb_manager', null, async () => auth.provisionKnowledgeManager(await readBody(request))));
         }
         const managerStatusMatch = url.pathname.match(/^\/api\/admin\/kb-managers\/([A-Za-z0-9_-]{1,100})\/status$/);
         if (managerStatusMatch && request.method === 'PATCH') {
-          return send(200, { user: await auth.updateKnowledgeManagerStatus(managerStatusMatch[1], await readBody(request), actor) });
+          return send(200, await audit('kb_manager.status', 'kb_manager', managerStatusMatch[1], async () => ({ user: await auth.updateKnowledgeManagerStatus(managerStatusMatch[1], await readBody(request), actor) })));
         }
         const studentStatusMatch = url.pathname.match(/^\/api\/admin\/students\/([A-Za-z0-9_-]{1,100})\/status$/);
         if (studentStatusMatch && request.method === 'PATCH') {
-          return send(200, { user: await auth.updateStudentStatus(studentStatusMatch[1], await readBody(request)) });
+          return send(200, await audit('student.status', 'student', studentStatusMatch[1], async () => ({ user: await auth.updateStudentStatus(studentStatusMatch[1], await readBody(request)) })));
         }
         if (url.pathname === '/api/admin/password-requests' && request.method === 'GET') return send(200, await auth.listPasswordResetRequests());
         const passwordRequestApprovalMatch = url.pathname.match(/^\/api\/admin\/password-requests\/([A-Za-z0-9_-]{1,100})\/approve-reset$/);
         if (passwordRequestApprovalMatch && request.method === 'POST') {
           rateLimit(`admin-password-reset:${actor.id}`, { limit: 20, windowMs: 15 * 60_000 });
-          return send(200, await auth.approvePasswordResetRequest(passwordRequestApprovalMatch[1], await readBody(request), actor));
+          return send(200, await audit('password.approve', 'password_request', passwordRequestApprovalMatch[1], async () => auth.approvePasswordResetRequest(passwordRequestApprovalMatch[1], await readBody(request), actor)));
         }
         const passwordRequestMatch = url.pathname.match(/^\/api\/admin\/password-requests\/([A-Za-z0-9_-]{1,100})$/);
         if (passwordRequestMatch && request.method === 'PATCH') {
-          return send(200, { request: await auth.updatePasswordResetRequest(passwordRequestMatch[1], await readBody(request), actor) });
+          return send(200, await audit('password.dismiss', 'password_request', passwordRequestMatch[1], async () => ({ request: await auth.updatePasswordResetRequest(passwordRequestMatch[1], await readBody(request), actor) })));
         }
         // Legacy Admin knowledge routes are retired pending independent manager review.
         if (url.pathname === '/api/admin/sources' || url.pathname.startsWith('/api/admin/sources/')) {
@@ -161,7 +171,23 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
 
       if (url.pathname.startsWith('/api/knowledge-manager/')) {
         const actor = await auth.requireKnowledgeManager(request.headers.authorization);
-        const managerKnowledge = createOfficeKnowledgeStore(connection, { logger, config });
+        if (url.pathname === '/api/knowledge-manager/document-preview' && request.method === 'POST') {
+          const officeId = await requireDocumentOffice(connection, actor);
+          rateLimit(`document-preview:${actor.id}`, { limit: 10, windowMs: 60000 });
+          const controller = new AbortController();
+          const cancel = () => { if (!response.writableEnded) controller.abort(); };
+          response.once('close', cancel);
+          try {
+            const document = await previewKnowledgeDocument(await readBody(request, DOCUMENT_BODY_LIMIT), { signal: controller.signal });
+            // Office reassignment or revoked credentials during parsing must not restore a stale preview.
+            const currentActor = await auth.requireKnowledgeManager(request.headers.authorization);
+            if (currentActor.id !== actor.id || await requireDocumentOffice(connection, currentActor) !== officeId) {
+              return send(409, { error: 'Office access changed. Refresh before importing a document.' });
+            }
+            return send(200, { document, officeId });
+          } finally { response.off('close', cancel); }
+        }
+        const managerKnowledge = createOfficeKnowledgeStore(connection, { logger, config, now });
         const draftDeleteMatch = url.pathname.match(/^\/api\/knowledge-manager\/sources\/([a-zA-Z0-9_-]{1,100})\/trash\/permanent-delete$/);
         if (draftDeleteMatch && request.method === 'POST') return send(200, { removal: await managerKnowledge.deleteTrashDraft(actor, draftDeleteMatch[1], await readBody(request)) });
         const versionDeleteMatch = url.pathname.match(/^\/api\/knowledge-manager\/sources\/([a-zA-Z0-9_-]{1,100})\/versions\/([a-zA-Z0-9_-]{1,100})\/permanent-delete$/);
@@ -227,18 +253,41 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
         return send(200, { items, verified: items.some((item) => item.dataStatus === 'verified'), database: store.databaseStatus });
       }
 
+      if (url.pathname === '/api/conversations' || url.pathname.startsWith('/api/conversations/')) {
+        const actor = await auth.requireRole(request.headers.authorization, 'student');
+        if (url.pathname === '/api/conversations' && request.method === 'GET') return send(200, await conversations.list(actor.id, url.searchParams.get('cursor')));
+        const detail = url.pathname.match(/^\/api\/conversations\/([^/]+)$/);
+        if (detail && request.method === 'GET') return send(200, { conversation: await conversations.get(actor.id, detail[1]) });
+        const deletion = url.pathname.match(/^\/api\/conversations\/([^/]+)\/delete$/);
+        if (deletion && request.method === 'POST') {
+          const body = await readBody(request);
+          if (body.confirmed !== true || Object.keys(body).length !== 1) return send(400, { error: 'Confirm deletion of this conversation.' });
+          return send(200, await conversations.remove(actor.id, deletion[1]));
+        }
+        return send(404, { error: 'Route not found.' });
+      }
+
       if (request.method === 'POST' && url.pathname === '/api/chat') {
         // Authenticate before reading chat input or invoking retrieval, embeddings or generation.
-        await auth.requireRole(request.headers.authorization, 'student');
+        const actor = await auth.requireRole(request.headers.authorization, 'student');
         const body = await readBody(request);
         if (typeof body.question !== 'string') return send(400, { error: 'Question must be a string.' });
         const normalized = normalizeQuestion(body.question);
         if (!normalized.original) return send(400, { error: 'Enter a question before sending.' });
         if (normalized.original.length > 1000) return send(413, { error: 'Questions must be 1,000 characters or fewer.' });
-        const conversation = validateConversation(body.conversation);
-        const previousUser = [...conversation].reverse().find((item) => item.role === 'user')?.content || '';
+        let conversation = validateConversation(body.conversation);
+        const persistent = body.conversationId !== undefined || body.expectedRevision !== undefined;
+        const saved = persistent ? await conversations.prepare(actor.id, body.conversationId, body.expectedRevision) : null;
+        // History belongs to the Student and is conversational context, never approved source evidence.
+        if (saved) conversation = saved.messages.filter((message) => message.contextEligible).slice(-8).map((message) => ({ role: message.sender === 'user' ? 'user' : 'assistant', content: message.text.slice(0, 1500) }));
+        // A successful HTTP response acknowledges durable history, including refusal and no-evidence answers.
+        const sendChat = async (result) => {
+          const transcript = saved ? await conversations.save(saved, normalized.original, result) : null;
+          return send(200, { ...result, ...(transcript ? { conversation: transcript } : {}) });
+        };
+        const previousUser = saved ? [...saved.messages].reverse().find((item) => item.sender === 'user')?.text || '' : [...conversation].reverse().find((item) => item.role === 'user')?.content || '';
         const followUp = /\b(it|that|those|them|there|what about|how about|where can i get|where can i request|and)\b/i.test(normalized.original);
-        if (isOutOfScope(normalized.original) || (followUp && isOutOfScope(previousUser))) return send(200, { answer: personalAnswer,
+        if (isOutOfScope(normalized.original) || (followUp && isOutOfScope(previousUser))) return await sendChat({ answer: personalAnswer,
           sources: [{ title: 'TRAIL AI Desk scope policy', category: 'Scope', office: 'PRISMS or the appropriate university office', source: 'Project scope boundary', lastUpdated: 'Current project policy', dataStatus: 'verified_policy' }], refused: true });
         const retrievalQuestion = followUp && previousUser ? `${previousUser} ${normalized.original}` : normalized.original;
         let selected, mode;
@@ -260,7 +309,7 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
         if (store.revalidatePublications) selected = await store.revalidatePublications(selected);
         if (!selected.length) {
           const fresh = isTimeSensitive(retrievalQuestion) ? noAnnouncementAnswer(await store.freshnessSummary?.() || {}) : { answer: noAnswer };
-          return send(200, { ...fresh, sources: [], retrieval: { normalized: normalized.normalized, count: 0, mode } });
+          return await sendChat({ ...fresh, sources: [], retrieval: { normalized: normalized.normalized, count: 0, mode } });
         }
         let answer;
         const context = buildRetrievedContext(selected);
@@ -270,7 +319,7 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
         if (store.revalidatePublications && (await store.revalidatePublications(selected)).length !== selected.length) return send(409, { error: 'Knowledge availability changed while answering. Please ask again.', sources: [] });
         const warnings = selected.filter((record) => record.lastCheckError || record.freshnessStatus === 'stale').map((record) => `${record.title}: ${record.lastCheckError ? 'the latest source check failed' : 'the source is due for another check'}.`);
         const extractive = selected.map((record, index) => `[${index + 1}] ${record.content}`).join('\n\n');
-        return send(200, { answer: (answer || extractive) + (warnings.length ? `\n\nFreshness note: ${warnings.join(' ')}` : ''),
+        return await sendChat({ answer: (answer || extractive) + (warnings.length ? `\n\nFreshness note: ${warnings.join(' ')}` : ''),
           sources: selected.map(sourceFor), demo: selected.some((record) => record.dataStatus === 'demo_unverified'),
           generation: answer ? 'ai' : 'extractive', retrieval: { normalized: normalized.normalized, count: selected.length, mode } });
       }

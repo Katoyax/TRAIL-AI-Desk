@@ -1,11 +1,11 @@
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import AdminWorkspaceLayout from '../components/admin-workspace-layout';
 import { AppText as Text } from '../components/app-text';
 import { ActionButton, StatusBadge } from '../components/ui-controls';
 import { Brand } from '../constants/brand';
 import { Typography } from '../constants/typography';
-import { getSession, signOut, useSession } from '../services/auth';
+import { getSession, useSession } from '../services/auth';
 import { listKnowledgeManagers, type KnowledgeManagerAccount } from '../services/staff';
 import { listOffices, type Office } from '../services/offices';
 import { assignOffice, endAssignment, listAssignments, listOfficeOccupancy, type OfficeAssignment } from '../services/assignments';
@@ -74,15 +74,8 @@ export default function OfficeAssignmentsScreen() {
       if (mounted.current && getSession()?.token === token) setError((cause instanceof Error ? cause.message : 'Assignment could not be updated.') + ' Refresh before submitting again.');
     } finally { submitting.current = false; if (mounted.current && getSession()?.token === token) setBusy(false); }
   };
-  return <View style={styles.screen}>
-    <View style={styles.rail}>
-      <Image source={require('../../assets/images/ustp-logo.jpg')} style={styles.logo} accessibilityLabel="USTP logo" />
-      <Text style={styles.brand}>TRAIL AI DESK</Text>
-      <ActionButton label="Admin Dashboard" onPress={() => router.replace('/admin-dashboard')} variant="inverse" />
-      <ActionButton label="KB Manager accounts" onPress={() => router.push('/staff-management')} variant="inverse" />
-      <ActionButton label="Sign out" onPress={() => { signOut(); router.replace('/staff-login'); }} variant="inverse" />
-    </View>
-    <ScrollView contentContainerStyle={styles.content}>
+  return <AdminWorkspaceLayout activeRoute="/office-assignments" scroll={false}>
+      <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.title}>Office Assignments</Text>
       <Text style={styles.body}>One active KB Manager per University Office, and one active Office per Manager. End the occupied Office assignment before assigning its successor. Reassignment retains history.</Text>
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -121,12 +114,10 @@ export default function OfficeAssignmentsScreen() {
         <Text style={styles.caption}>Lists are bounded to 100 records. Office assignments do not grant knowledge approval, concern routing, or Office administration.</Text>
       </>}
     </ScrollView>
-  </View>;
+  </AdminWorkspaceLayout>;
 }
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Brand.canvas }, rail: { backgroundColor: '#151E3D', padding: 16, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 },
-  logo: { width: 32, height: 32 }, brand: { color: Brand.surface, ...Typography.button },
-  content: { padding: 20, maxWidth: 1100, width: '100%', alignSelf: 'center', gap: 14 }, title: { color: Brand.navy, ...Typography.pageTitle },
+  content: { padding: 20, maxWidth: 1160, width: '100%', alignSelf: 'center', gap: 14 }, title: { color: Brand.navy, ...Typography.pageTitle },
   body: { color: Brand.ink, ...Typography.body }, heading: { color: Brand.navy, ...Typography.cardHeading, marginVertical: 12 },
   caption: { color: Brand.muted, ...Typography.caption }, error: { color: Brand.error, ...Typography.body },
   card: { padding: 16, borderWidth: 1, borderColor: Brand.line, borderRadius: 12, backgroundColor: Brand.surface },

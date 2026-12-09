@@ -1,6 +1,23 @@
 import { apiRequest, ApiError } from './api';
 import { getSession, signOut } from './auth';
 import type { ChatSource } from './chat';
+import type { KnowledgeDocumentUpload } from './document-import';
+
+export type KnowledgeDocumentPreview = { filename: string; mimeType: string; size: number; content: string };
+
+// Extracts text for review only; the authenticated endpoint does not save or publish the upload.
+export async function previewKnowledgeManagerDocument(upload: KnowledgeDocumentUpload, signal?: AbortSignal) {
+  const result = await managerRequest<{ document: KnowledgeDocumentPreview; officeId: string }>(
+    '/api/knowledge-manager/document-preview', 'POST', upload, signal,
+  );
+  if (typeof result.officeId !== 'string' || !result.officeId || typeof result.document?.content !== 'string' || result.document.content.length < 20 ||
+      result.document.content.length > 750000 || typeof result.document.filename !== 'string' ||
+      !Number.isInteger(result.document.size) || result.document.size <= 0 || result.document.size > 5 * 1024 * 1024 ||
+      !['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(result.document.mimeType)) {
+    throw new Error('The service returned an invalid document preview. Select the file again.');
+  }
+  return result;
+}
 
 export type SourceType = 'official_webpage' | 'official_pdf' | 'uploaded_document' | 'office_verified_information';
 export type PermanentRemovalReason = 'invalid_information' | 'unauthorized_information' | 'officially_withdrawn';
@@ -16,6 +33,11 @@ export type ManagerKnowledgeSource = {
   documentNumber: string;
   issuingOffice: string;
   category: string;
+  dateIssued?: string;
+  effectiveFrom?: string;
+  effectiveTo?: string;
+  announcementStatus?: string;
+  announcementTopic?: string;
   sourceType: 'office_verified_information';
   supportingReferenceUrl: string;
   content?: string;
@@ -43,6 +65,10 @@ export type ManagerSourceInput = {
   documentNumber?: string;
   issuingOffice: string;
   category?: string;
+  announcementTopic?: string;
+  dateIssued?: string;
+  effectiveFrom?: string;
+  effectiveTo?: string;
   content: string;
   supportingReferenceUrl: string;
 };

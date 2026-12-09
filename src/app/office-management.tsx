@@ -1,12 +1,11 @@
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import AdminWorkspaceLayout from '../components/admin-workspace-layout';
 import { AppText as Text } from '../components/app-text';
-import { DeskIcon } from '../components/desk-icon';
 import { ActionButton, FormField, StatusBadge } from '../components/ui-controls';
 import { Brand, DeskControl, DeskRadius, DeskSpace, DeskStatus } from '../constants/brand';
 import { Typography } from '../constants/typography';
-import { getSession, signOut, useSession } from '../services/auth';
+import { getSession, useSession } from '../services/auth';
 import { ApiError } from '../services/api';
 import { listOffices, saveOffice, updateOfficeStatus, type Office } from '../services/offices';
 
@@ -15,8 +14,6 @@ const blank = { name: '', description: '', location: '', email: '', phone: '', w
 // Manages Office records and confirms lifecycle changes beside the affected Office.
 export default function OfficeManagementScreen() {
   const session = useSession();
-  const { width } = useWindowDimensions();
-  const wide = width >= 900;
   const token = session?.token;
   const mounted = useRef(false);
   const mutationInFlight = useRef(false);
@@ -105,22 +102,9 @@ export default function OfficeManagementScreen() {
     } catch (cause) { if (isCurrent()) setStatusError({ id: office.id, message: (cause instanceof Error ? cause.message : 'Office status could not be changed.') + ' Refresh the directory to confirm its current status before retrying.' }); }
     finally { mutationInFlight.current = false; if (isCurrent()) setOperation(null); }
   };
-  const logout = () => { signOut(); router.replace('/staff-login'); };
 
-  return <View style={[styles.screen, wide && styles.wide]}>
-    <View style={[styles.rail, !wide && styles.mobileRail]}>
-      <View style={styles.brandRow}>
-        <Image source={require('../../assets/images/ustp-logo.jpg')} accessibilityLabel="USTP logo" style={styles.logo} />
-        <View><Text style={styles.brand}>TRAIL AI DESK</Text><Text style={styles.railCaption}>Admin workspace</Text></View>
-      </View>
-      <View style={styles.navigation}>
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/admin-dashboard')} style={styles.navButton}><DeskIcon name="panel" color={Brand.onNavy} /><Text style={styles.navText}>Dashboard</Text></Pressable>
-        <View style={[styles.navButton, styles.navSelected]}><DeskIcon name="offices" color={Brand.gold} /><Text style={styles.navText}>University offices</Text></View>
-        <Pressable accessibilityRole="button" onPress={() => router.push('/office-assignments')} style={styles.navButton}><Text style={styles.navText}>Office assignments</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={logout} style={styles.navButton}><DeskIcon name="logout" color={Brand.onNavy} /><Text style={styles.navText}>Sign out</Text></Pressable>
-      </View>
-    </View>
-    <ScrollView style={styles.main} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+  return <AdminWorkspaceLayout activeRoute="/office-management" scroll={false}>
+      <ScrollView style={styles.main} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text accessibilityRole="header" style={styles.title}>University Office Management</Text>
       <Text style={styles.subtitle}>Maintain official Office details and account-independent availability.</Text>
       <Text style={styles.notice}>Deactivating an Office ends its active Manager assignments. Reactivation does not restore assignments.</Text>
@@ -178,18 +162,11 @@ export default function OfficeManagementScreen() {
         </View>
       </View>
     </ScrollView>
-  </View>;
+  </AdminWorkspaceLayout>;
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: Brand.canvas }, wide: { flexDirection: 'row' },
-  rail: { width: 240, backgroundColor: '#151E3D', padding: 18 }, mobileRail: { width: '100%' },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 },
-  logo: { width: 36, height: 36, borderRadius: 5 }, brand: { color: Brand.surface, ...Typography.button },
-  railCaption: { color: Brand.onNavy, ...Typography.caption }, navigation: { gap: 10 },
-  navButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8 },
-  navSelected: { backgroundColor: '#24336B', borderRadius: 8 }, navText: { color: Brand.surface, ...Typography.navigation },
-  main: { flex: 1, minWidth: 0 }, content: { padding: 20, paddingBottom: 60, width: '100%', maxWidth: 1200, alignSelf: 'center' },
+  main: { flex: 1, minWidth: 0 }, content: { padding: 20, paddingBottom: 60, width: '100%', maxWidth: 1160, alignSelf: 'center' },
   title: { color: Brand.navy, ...Typography.pageTitle }, subtitle: { color: Brand.muted, ...Typography.body, marginVertical: 10 },
   notice: { color: Brand.warning, backgroundColor: Brand.goldPale, padding: 12, borderRadius: 8, ...Typography.caption, marginBottom: 16 },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' },

@@ -1,5 +1,13 @@
 # TRAIL AI Desk
 
+## Current local progress: Admin activity review (2026-12-09)
+
+Real Admin sessions now have an Activity Logs page for new account, password assistance, office and assignment operations. Storage uses `adminActivityLogs` in the configured trail_db database. Read-only filters/details use Manila dates and exclude credentials and Student profiles. Knowledge/announcements remain outside this log. Existing backend startup initializes the new indexes; no separate log-start command or historic migration is needed. Live persistence and rendered acceptance are not claimed here; see TESTING.md, API.md and DATABASE.md for verification and intent/result uncertainty limits.
+
+## Saved Student chat history (2026-12-07)
+
+The updated live Student client saves completed chat exchanges in the private `trail_db.conversations` collection and reloads them for the same account after logout/relogin or page reload. Demo chats remain temporary. Restart the backend to apply its collection/index initialization, then sign in as a real Student, ask a new question, log out, sign back in and open Chat History. In Atlas refresh `trail_db` and inspect `conversations`. Earlier memory-only chats cannot be recovered. Local isolated checks are recorded in TESTING.md; live Atlas durability and rendered acceptance have not been verified here.
+
 TRAIL AI Desk is a student-facing institutional information assistant for USTP Cagayan de Oro Campus. The historically inspected implementation uses an Expo v57, React Native, Expo Router, and TypeScript frontend with a native Node.js HTTP backend, MongoDB-oriented application and persistence services, and optional Gemini/RAG capabilities.
 
 The approved target incrementally introduces Express while preserving useful Node.js services, establishes reliable database-backed operation, and restricts student-facing retrieval to approved institutional knowledge. Live MongoDB connectivity, production authentication, Gemini operation, and durable persistence have not yet been verified in the current development cycle.
@@ -127,6 +135,10 @@ For Atlas, create a **Vector Search** index on `knowledge_chunks` with [this def
 The previous optional OpenAI adapter is retained for existing configurations. Gemini takes precedence when configured. No additional AI database or orchestration framework was introduced.
 
 ## Source refresh and announcements
+
+New manual KBM announcement source records now use the dedicated `trail_db.announcements` collection. Ordinary knowledge sources and historical announcement records remain in `knowledge_sources`; version snapshots and retrieval chunks remain shared. Existing APIs read both stores with publication/date safeguards. No old records were migrated. The collection/index definitions take effect when the backend connects; live Atlas persistence remains unverified by this local update. See [DATABASE.md](DATABASE.md) and [TESTING.md](TESTING.md).
+
+The locally implemented manual KBM announcement workflow uses typed title/message, a selected topic, an official reference and issue/effective dates in Knowledge Source Management. Announcement mode has no document-upload panel. Saving retains a private version; Student availability still requires explicit saved-version publication and valid Philippine effective dates. The Student Official Announcements section provides topic cards, search, issue-month/year filtering and View Details. See [DESIGN.md](DESIGN.md), [API.md](API.md) and [TESTING.md](TESTING.md) for current implementation evidence and outstanding rendered/live verification. This does not establish complete university announcement coverage or change the historical requirement distinctions below.
 
 The historically inspected backend was documented to poll due approved official URLs. `SOURCE_REFRESH_INTERVAL_HOURS=24` controls the per-source interval; `SOURCE_REFRESH_POLL_MS=60000` controls polling. `SOURCE_REFRESH_ENABLED=false` stops automatic refresh. Current runtime operation has not been verified by this documentation batch.
 

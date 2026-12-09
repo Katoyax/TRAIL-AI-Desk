@@ -1,5 +1,47 @@
 # TRAIL AI Desk — Defect, Issue, and Technical Risk Register
 
+## Acceptance import test failed under npm --prefix server (2026-12-09)
+
+**Symptom/reproduction:** The full isolated backend runner returned 331/332 passing after sandbox subprocess access was granted. The harness import-safety test failed with ERR_MODULE_NOT_FOUND resolving `server/server/acceptance/cli.mjs`.
+
+**Supported cause:** `server/test/acceptance-harness.test.mjs` launched an inline child script with repository-relative imports and inherited the npm runner's server working directory. The test therefore failed before checking import safety. Test-only fix: supply an explicit repository cwd derived from import.meta.url. Network/real Mongo access is still intercepted by the test. No production acceptance launcher or database setting changed. Final rerun results are recorded in TESTING.md. This is a test-path defect, not evidence of a live MongoDB fault.
+
+## Student sidebar still shows white scrollbar track (2026-12-07)
+
+**Status:** owner screenshot supplied; source scope mismatch confirmed and corrected locally; post-change rendered acceptance pending. **Cause:** previous CSS selected only Admin/KBM navigation IDs, while Student navigation had no matching ID. The prior batch preserved Student appearance under the earlier instruction; this follow-up explicitly requests its scrollbar change. **Correction:** identify the existing Student navigation scroller and include it in all existing transparent-track selectors. Student menu/layout/buttons and native scrolling remain unchanged. See TESTING.md for actual verification and remaining browser review.
+
+## KBM screenshot was misinterpreted and announcements remain mixed into knowledge (2026-12-07)
+
+**Status:** owner-reported correction; source cause confirmed; corrected locally with isolated checks. Rendered acceptance remains pending. **Symptoms:** KBM uses a different dark/purple design; announcements are still presented inside knowledge management. **Supported cause:** the previous implementation treated the screenshot as a theme reference, retained all categories in the Knowledge Base list, exposed New announcement there, and imported that route as the announcement editor. **Correction:** Student/Admin-style common frame, separate fixed-view route adapters/shared controller, mutually exclusive lists and announcement-only creation/form wording. Knowledge metrics exclude announcements. Loading, empty/error states, collapsed navigation, mobile drawer and unsaved decisions are covered by current synthetic checks. No live database or authorization failure is inferred. TESTING.md records actual results; the earlier interpretation below is historical.
+
+## Historical KBM reference mismatch — superseded (2026-12-07)
+
+**Status:** source cause inspected; local presentation correction with isolated checks; rendered acceptance pending. **Symptom:** owner requested the complete supplied KBM sidebar. **Source cause:** the dashboard contained a limited standalone sidebar/horizontal mobile menu; source management used a separate header, with no common frame. **Correction:** shared reference-style frame across dashboard, editor, upload/announcement adapters and read-only profile, with selected sections and unsaved-draft decisions. Unimplemented menu destinations remain Planned/disabled. **Impact:** inconsistent navigation/presentation; no database or authorization failure is established. See TESTING.md for current evidence and limits.
+
+## Admin menu disappears when opening a management page (2026-12-07)
+
+**Status:** owner-reported symptom with confirmed source cause; implementation corrected locally and isolated checks recorded in TESTING.md. Rendered owner/browser acceptance remains Not Yet Verified. **Cause:** the preceding design update mounted AdminWorkspaceLayout only on AdminDashboardScreen; Student/Staff management and password requests retained standalone headers, while Offices and assignments retained different partial menus. Navigating left the only complete frame. **Correction:** apply the shared frame to all five destinations, remove duplicate chrome, derive active navigation/breadcrumb from the actual page and preserve each page's content scroller and existing Back/credential-clearing actions. **Impact:** inconsistent Admin navigation; no database or authorization failure is established by this symptom. Earlier dashboard-only visual results remain historical.
+
+## Admin dashboard differs from Student visual design (2026-12-07)
+
+**Status:** owner-reported design inconsistency; source cause inspected; updated locally with isolated checks. Rendered acceptance is Not Yet Verified. **Symptom:** Admin screenshot uses a different sidebar, selection color, avatar treatment and dashboard sizing from the Student workspace. **Supported source cause:** AdminDashboardScreen had its own hard-coded sidebar/selection colors and separate header/horizontal mobile navigation, while StudentResourceLayout used a different palette and drawer/collapse frame. **Impact:** inconsistent appearance/navigation between roles, not evidence of a database or authentication failure. **Correction:** Student-aligned Admin frame, shared unchanged chrome colors and updated dashboard controls/cards. TESTING.md records current checks and remaining visual review.
+
+## Student chat history disappears after logout/reload (2026-12-07)
+
+**Status:** confirmed source cause; implemented correction with isolated storage/API/client/handler evidence. Owner live reproduction/acceptance after the change remains Not Yet Verified.
+
+**Symptom/impact:** Student conversations disappear when signing out or reloading. **Supported cause:** the previous `src/services/conversations.ts` used a session-object WeakMap holding memory-only transcripts with no history persistence API. A replacement session created an empty store. **Correction:** separate owner-scoped `conversations` persistence, authenticated metadata/detail reads, server-confirmed saves and session-safe restoration; logout no longer implies deleting saved history. Database errors are visible instead of falling back to temporary history. Earlier discarded transcripts remain unrecoverable. TESTING.md contains current verification and remaining Atlas/rendered checks.
+
+## Student resource sidebar disappears on section change (2026-12-07)
+
+**Status:** confirmed source cause; fixed in implementation and isolated handler checks. Owner-reported browser symptom; rendered acceptance after the fix remains Not Yet Verified.
+
+- **Symptom/impact:** opening University Information from Official Announcements removed the Student sidebar and changed the page header/navigation, making campus-resource navigation inconsistent.
+- **Supported cause:** inspected pre-fix InformationScreen used StudentResourceLayout only in its announcements return branch, while all other sections returned a standalone View/header/category strip. StudentDesk also had a separate sidebar/header implementation, and the resource sidebar selected Official Announcements unconditionally. These are source-confirmed differences, not proof of live data or publication failures.
+- **Correction:** `src/app/information.tsx:61` now always uses the common frame with the selected section; `src/components/student-resource-layout.tsx:33` supplies the shared menu/header, active indicators, desktop rail/mobile drawer and local desk callbacks. `src/components/student-desk.tsx:78` and `src/app/ticket.tsx:43` reuse the same frame. `src/app/_layout.tsx:42` matches the native information/concern status-bar style to that header. Old duplicate navigation markup/styles were removed from affected screens.
+- **Reproduction/verification:** source paths and synthetic route/handler behavior were inspected; no authenticated browser reproduction or screenshot was captured. All 69 interaction checks, final TypeScript, targeted lint and 21-route web export passed (TESTING.md). New checks cover all six resource sections, correct data/category, frame retention through loading/error/retry, active items, rail/drawer controls and existing desk/concern interactions.
+- **Boundaries:** no database, backend, session policy, official source/publication behavior, institutional concern workflow or phase was changed. The separate earlier announcement visibility report remains unverified for the owner's actual record.
+
 ## P01B-UI-INTERACTION-FIX-01 — U03 / U01 (2026-11-30)
 
 **Status: fixed in source and isolated handler tests; rendered acceptance NOT TESTED.**

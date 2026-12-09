@@ -76,6 +76,14 @@ test('delayed rejected or successful chat responses never clear or answer into a
   }
 });
 
+test('persistent chat forwards its revision and rejects an unconfirmed save from an older backend', async () => {
+  const f = await setup(); const identity = { conversationId: 'synthetic-chat-one', expectedRevision: 2 };
+  await assert.rejects(f.ask('Question', [], identity), /history was not confirmed/);
+  assert.deepEqual(f.state.calls[0][5], identity); assert.equal(f.state.signOuts, 0);
+  f.state.response = { ...f.state.response, conversation: { id: identity.conversationId, revision: 3, messages: [] } };
+  assert.deepEqual((await f.ask('Question', [], identity)).conversation, f.state.response.conversation);
+});
+
 test('temporary chat errors retain the session and explicit demo chat stays offline', async () => {
   const f = await setup(); const original = f.state.session;
   f.state.respond = async () => { throw Object.assign(new Error('Temporary storage failure'), { status: 503 }); };

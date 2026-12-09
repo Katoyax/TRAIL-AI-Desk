@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { MongoClient } from 'mongodb';
 import { ACCEPTANCE_DATA_DIRECTORY, runHarness, initializeAcceptanceIndexes } from '../acceptance/harness.mjs';
 import { parseHarnessArguments, harnessMain } from '../acceptance/cli.mjs';
@@ -192,7 +193,8 @@ test('all harness unit paths use injected clients; importing CLI and scenarios c
     await import('./server/acceptance/cli.mjs'); await import('./server/acceptance/scenarios.mjs');`;
   const environment = { ...config() };
   for (const key of ['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP']) if (process.env[key]) environment[key] = process.env[key];
-  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], { env: environment, encoding: 'utf8', timeout: 10000 });
+  // Resolve the child imports from the repository even when npm runs this suite inside server/.
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: fileURLToPath(new URL('../..', import.meta.url)), env: environment, encoding: 'utf8', timeout: 10000 });
   assert.equal(result.status, 0, result.stderr);
 });
 

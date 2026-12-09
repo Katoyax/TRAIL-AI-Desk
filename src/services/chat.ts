@@ -2,12 +2,13 @@ import { isPersonalInformationQuestion, retrieveKnowledge } from '../data/demo-k
 import { requestChat } from './chat-api.mjs';
 import { getSession, restoreSession, signOut } from './auth';
 import { apiUrl } from './api';
+import type { Conversation } from './conversations';
 
 type HistoryItem = { role: 'user' | 'assistant'; content: string };
 export type ChatSource = {
   id?: string; title: string; category?: string; office?: string; source?: string; sourceType?: string; sourceUrl?: string;
   documentTitle?: string; documentNumber?: string; issuingOffice?: string; dateIssued?: string; datePublished?: string;
-  effectiveFrom?: string; effectiveTo?: string;
+  effectiveFrom?: string; effectiveTo?: string; announcementTopic?: string;
   lastChecked?: string; lastUpdated?: string; nextCheck?: string; verificationStatus?: string;
   verifiedAt?: string; verifiedBy?: string; isActive?: boolean; version?: number; revision?: number; viewUrl?: string;
   metadata?: { verifiedAt?: string; verifiedBy?: string; verificationMethod?: string; contentVerifiedAt?: string; publicationMethod?: string; publishedAt?: string; publishedBy?: string };
@@ -16,10 +17,10 @@ export type ChatSource = {
   lastCheckError?: string; lastAttemptedAt?: string; dataStatus?: string; demo?: boolean;
 };
 export type CheckVerification = { status: string; lastChecked?: string; coverage?: string; sourcesChecked?: { title: string; sourceUrl?: string; lastChecked?: string; nextCheck?: string; lastCheckError?: string; lastAttemptedAt?: string }[] };
-export type ChatResult = { answer: string; sources?: ChatSource[]; verification?: CheckVerification };
+export type ChatResult = { answer: string; sources?: ChatSource[]; verification?: CheckVerification; conversation?: Conversation };
 
 // Waits for verified session state before sending chat, keeping explicit demo sessions offline.
-export async function askTrail(question: string, conversation: HistoryItem[]): Promise<ChatResult> {
+export async function askTrail(question: string, conversation: HistoryItem[], history?: { conversationId: string; expectedRevision: number }): Promise<ChatResult> {
   await restoreSession();
   const session = getSession();
   if (session?.demo) {
@@ -44,8 +45,9 @@ export async function askTrail(question: string, conversation: HistoryItem[]): P
   if (session.user.role !== 'student' || session.user.mustChangePassword) throw Object.assign(new Error('Student Chat requires an eligible Student session and a completed password change.'), { status: 403 });
   if (session.expiresAt && Date.parse(session.expiresAt) <= Date.now()) { signOut(); throw Object.assign(new Error('Your session has expired. Sign in again.'), { status: 401 }); }
   try {
-    const result = await requestChat(apiUrl, question, conversation, fetch, session.token) as ChatResult;
+    const result = await requestChat(apiUrl, question, conversation, fetch, session.token, history) as ChatResult;
     if (getSession() !== session) throw new Error('The session changed while answering. Try again after signing in.');
+    if (history && (!result.conversation || !Number.isSafeInteger(result.conversation.revision))) throw new Error('Chat history was not confirmed. Restart the backend and reopen saved history.');
     return result;
   } catch (cause) {
     if (getSession() === session) {

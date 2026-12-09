@@ -16,8 +16,14 @@ await import('./offices.test.mjs');
 await import('./web-session.test.mjs');
 await import('./assignments.test.mjs');
 await import('./office-knowledge.test.mjs');
+await import('./document-upload.test.mjs');
 await import('./publication.test.mjs');
+await import('./announcements.test.mjs');
 await import('./permanent-removal.test.mjs');
 await import('./draft-deletion.test.mjs');
 await import('./student-chat-auth.test.mjs');
+await import('./conversations.test.mjs');
 await import('./public-documents.test.mjs');
+
+await import('./activity-logs.test.mjs');
+await import('./activity-client.test.mjs');

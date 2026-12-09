@@ -1,3 +1,4 @@
+import { createMemoryActivityStore } from './helpers/memory-activity.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -229,7 +230,8 @@ test('assignment HTTP mutations retain the existing Admin authorization boundary
     if (header !== 'Bearer synthetic-admin') throw Object.assign(new Error('Denied'), { status: header ? 403 : 401 });
     return f.actor;
   } };
-  const server = createApiServer({ connection: f.connection, authService, knowledgeStore: {}, config: {}, logger: { error() {} } });
+  const activityStore = createMemoryActivityStore();
+  const server = createApiServer({ activityStore, connection: f.connection, authService, knowledgeStore: {}, config: {}, logger: { error() {} } });
   server.listen(0, '127.0.0.1'); await new Promise((resolve) => server.once('listening', resolve));
   const call = (suffix, method, body, token) => fetch('http://127.0.0.1:' + server.address().port + '/api/admin/office-assignments' + suffix, {
     method, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}),
@@ -245,6 +247,10 @@ test('assignment HTTP mutations retain the existing Admin authorization boundary
     assert.deepEqual(occupancy.items, [{ officeId: f.office.id, occupied: true }]);
     assert.equal((await call('/occupancy?officeIds=invalid', 'GET', null, 'synthetic-admin')).status, 400);
     assert.equal((await call('/occupancy?officeIds=' + f.office.id, 'GET', null, 'synthetic-manager')).status, 403);
+    assert.equal((await call('/' + f.data().officeAssignments[0].id + '/end', 'POST', {}, 'synthetic-admin')).status, 200);
+    const logs = (await activityStore.list()).items;
+    assert.deepEqual(logs.map((item) => item.action).sort(), ['assignment.assign', 'assignment.end']);
+    assert.ok(logs.every((item) => item.outcome === 'success' && item.target.userId === f.manager.id && item.target.officeId === f.office.id));
   } finally { await new Promise((resolve) => server.close(resolve)); }
 });
 

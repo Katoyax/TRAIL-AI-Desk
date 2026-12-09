@@ -1,5 +1,9 @@
 # TRAIL AI Desk — RAG and Institutional Knowledge-Base Reference
 
+## Private conversation continuity (2026-12-07)
+
+The updated persistent chat path loads bounded previous text only from the authenticated Student's own `conversations` record. It never inserts transcripts into institutional source/version/chunk collections or embedding indexes. Saved history provides untrusted conversational continuity, not factual authority; fresh eligible retrieval and the existing generation grounding policy remain required. Refused exchanges are retained privately but excluded from provider history; the last user question still supports personal-record follow-up refusal. Citation snapshots in older chats are historical and do not establish current source eligibility. Legacy request history and offline demo compatibility remain; live provider/Atlas acceptance was not performed in this change. See API.md and TESTING.md.
+
 **Project:** TRAIL AI Desk  
 **Institution:** University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro Campus  
 **Document status:** Active foundational reference — recovered from the P00-E4 historical backup and modernized November 8, 2026  
@@ -16,6 +20,20 @@
 **Testing reference:** `TESTING.md`  
 **Traceability reference:** `REQUIREMENTS_TRACEABILITY.md`  
 **Change control:** `DECISIONS.md` and `CHANGE_REQUESTS.md`
+
+## Dedicated announcement source storage (2026-12-07)
+
+New KBM announcement source records live in announcements; ordinary sources and old announcements remain in knowledge_sources. Approved/published eligible content still uses shared knowledge_versions/knowledge_chunks, preserving exact-version identity, saved provenance and local indexing. Catalog, document/chunk retrieval, cached-candidate revalidation and public file reads resolve both source stores. Conflicting IDs are rejected rather than selecting unrelated evidence. Draft/scheduled/expired/withdrawn/removed exclusions, freshness/coverage constraints and external-provider restrictions remain. Storage separation alone does not establish Gemini readiness or fix the reported live empty list. See TESTING.md for isolated evidence.
+
+## Manual announcement topic metadata (2026-12-07)
+
+The manual KBM update stores an explicitly selected topic with the saved announcement version. Public metadata reads the active version; a newer private topic cannot relabel a published record. Topics are presentation/search metadata, not approval, priority, evidence coverage or relevance guarantees. Older current dated publications without a topic retain a neutral label. Existing publication/date/citation/freshness gates and provider restrictions remain unchanged; manual authoring and Student card filtering do not invoke AI or embedding services. See TESTING.md for isolated verification and live/rendered limitations.
+
+## Office announcement workflow (2026-12-07)
+
+Office announcements use existing `office_verified_information` sources with category=Announcements and immutable version dates. Only an otherwise eligible exact published version within a valid inclusive Asia/Manila effective period can enter public catalog or lexical/vector/cached-candidate retrieval. Private draft edits cannot change its public period. Missing/invalid periods, future starts, expired periods and withdrawal fail closed; expiry is evaluated on reads without erasing evidence/history. The API revalidates candidates before provider context and after generation, including the current period; already delivered responses or provider context cannot be recalled.
+
+Publication retains local chunk preparation without sending draft documents to external embedding providers. Existing chat topic/date evidence, source freshness and citation safeguards remain stricter than merely appearing in the announcement list. No claim of exhaustive university announcements, enabled Gemini, new ingestion format, binary attachment persistence or live RAG acceptance. Prior undated announcement entries require authorized provenance/date correction rather than inferred dates or automatic activation.
 
 ## 1. Purpose and scope
 

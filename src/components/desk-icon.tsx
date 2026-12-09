@@ -1,9 +1,12 @@
 import { View } from 'react-native';
 import { Brand } from '../constants/brand';
 
-export type DeskIconName = 'chat' | 'history' | 'university' | 'offices' | 'calendar' | 'announcement' | 'concern' | 'profile' | 'settings' | 'logout' | 'panel' | 'plus' | 'send' | 'arrow' | 'book' | 'close' | 'shield';
+export type DeskIconName = 'chat' | 'history' | 'university' | 'offices' | 'calendar' | 'announcement' | 'concern' | 'profile' | 'settings' | 'logout' | 'panel' | 'plus' | 'send' | 'arrow' | 'book' | 'close' | 'shield' | 'graduation' | 'people' | 'search';
 type Segment = [number, number, number, number];
 const paths: Record<DeskIconName, Segment[]> = {
+  graduation: [[2,8,12,3],[12,3,22,8],[22,8,12,13],[12,13,2,8],[6,11,6,17],[6,17,12,21],[12,21,18,17],[18,17,18,11],[22,8,22,16]],
+  people: [[3,22,3,18],[3,18,8,15],[8,15,16,15],[16,15,21,18],[21,18,21,22],[3,22,21,22]],
+  search: [[16,16,22,22]],
   chat: [[5,18,3,22],[3,22,10,19],[7,8,17,8],[7,12,14,12]],
   history: [[3,4,3,9],[3,9,8,9],[12,7,12,12],[12,12,16,14]],
   university: [[3,8,12,3],[12,3,21,8],[3,8,21,8],[5,11,5,18],[10,11,10,18],[15,11,15,18],[20,11,20,18],[3,21,22,21]],
@@ -37,6 +40,8 @@ export function DeskIcon({ name, color = Brand.muted, size = 21 }: { name: DeskI
     {name === 'settings' && circle(6,6,12,'gear')}
     {name === 'settings' && circle(9.5,9.5,5,'center')}
     {name === 'concern' && circle(2,2,20,'alert')}
+    {name === 'search' && circle(3,3,14,'search')}
+    {name === 'people' && circle(8,3,8,'person')}
     {paths[name].map(([x1,y1,x2,y2], index) => {
       const length = Math.max(1.6, Math.hypot(x2-x1,y2-y1)) * scale;
       return <View key={index} style={{ position: 'absolute', left: (x1+x2)*scale/2-length/2, top: (y1+y2)*scale/2-0.8*scale, width: length, height: 1.6*scale, borderRadius: scale, backgroundColor: color, transform: [{ rotate: `${Math.atan2(y2-y1,x2-x1)*180/Math.PI}deg` }] }} />;

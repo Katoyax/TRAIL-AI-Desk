@@ -7,14 +7,15 @@ import { cleanText, contentHash, decodeUpload, extractText } from '../ingestion/
 import { DEFAULT_ALLOWED_DOMAINS, fetchOfficialSource, validateSourceUrl } from '../ingestion/safe-fetch.mjs';
 import { createSourceRefresher, prepareChunks } from '../ingestion/refresh.mjs';
 import { hasTopicMatch } from '../rag/retrieval.mjs';
+import { ANNOUNCEMENT_TOPICS, announcementEligible, isAnnouncement, manilaDate, validateAnnouncement } from '../announcements.mjs';
 
 const problem = (message, status = 400) => Object.assign(new Error(message), { status });
 const dateFields = ['dateIssued', 'datePublished', 'effectiveFrom', 'effectiveTo'];
 const textFields = ['title', 'documentTitle', 'documentNumber', 'issuingOffice', 'category'];
-const allowedPatchFields = new Set([...textFields, ...dateFields, 'keywords']);
+const allowedPatchFields = new Set([...textFields, ...dateFields, 'keywords', 'announcementTopic']);
 const managerDraftFields = new Set([
   'sourceType', 'title', 'documentTitle', 'documentNumber', 'issuingOffice', 'category',
-  ...dateFields, 'keywords', 'content', 'supportingReferenceUrl', 'expectedRevision',
+  ...dateFields, 'keywords', 'content', 'supportingReferenceUrl', 'expectedRevision', 'announcementTopic',
 ]);
 
 function validDate(value) {
@@ -49,6 +50,15 @@ export function validateSourceMetadata(input, { partial = false } = {}) {
     output[field] = input[field];
   }
   validateEffectiveRange(output);
+  if (input.announcementTopic !== undefined) {
+    if (input.announcementTopic !== '' && !ANNOUNCEMENT_TOPICS.includes(input.announcementTopic)) throw problem('Choose a supported announcement topic.');
+    output.announcementTopic = input.announcementTopic;
+  }
+  if (isAnnouncement(output)) {
+    output.category = 'Announcements';
+    validateAnnouncement(output, { partial });
+    if (!partial && !ANNOUNCEMENT_TOPICS.includes(output.announcementTopic)) throw problem('Choose an announcement topic before saving.');
+  }
   if (input.keywords !== undefined) {
     if (!Array.isArray(input.keywords) || input.keywords.length > 40 || input.keywords.some((word) => typeof word !== 'string' || word.length > 100)) throw problem('Keywords must contain at most 40 short text values.');
     output.keywords = input.keywords.map(cleanText).filter(Boolean);
@@ -110,6 +120,7 @@ export function createKnowledgeStore(connection, {
   const allowDemo = demoKnowledgeEnabled(config);
   let embeddingFunction = embed;
   const database = connection?.database;
+  const includeAnnouncements = connection?.includeAnnouncements !== false;
   const locks = new Map();
   const collection = (name) => {
     if (!database) throw problem('MongoDB must be configured and connected for knowledge changes.', 503);
@@ -142,7 +153,23 @@ export function createKnowledgeStore(connection, {
     locks.set(id, true);
     try { return await work(); } finally { locks.delete(id); }
   }
-  async function rawSource(id) { return collection('knowledge_sources').findOne({ _id: String(id) }); }
+  // Reads both source stores without choosing silently between conflicting identities.
+  async function rawSource(id) {
+    const source = await collection('knowledge_sources').findOne({ _id: String(id) });
+    if (!includeAnnouncements) return source;
+    const announcement = await collection('announcements').findOne({ _id: String(id) });
+    if (source && announcement) throw problem('Source storage conflict. Ask the Admin to reconcile this record.', 409);
+    return source || announcement;
+  }
+  // Keeps dedicated announcements available to catalog and retrieval with bounded reads from each store.
+  async function publicSources(filter) {
+    const sources = await collection('knowledge_sources').find(filter).limit(500).toArray();
+    if (!includeAnnouncements) return sources;
+    const announcements = await collection('announcements').find(filter).limit(500).toArray();
+    const ids = new Set(sources.map((source) => String(source._id)));
+    if (announcements.some((source) => ids.has(String(source._id)))) throw problem('Source storage conflict.', 409);
+    return [...sources, ...announcements.filter(isAnnouncement)];
+  }
   async function activeVersion(source) { return source?.activeVersion ? collection('knowledge_versions').findOne({ _id: source.activeVersion, sourceId: source._id }) : null; }
   // Legacy verified sources retain their gate; Office publications additionally bind exact generation and version.
   function publicationEligible(source) {
@@ -168,6 +195,7 @@ export function createKnowledgeStore(connection, {
   }
   // Uses immutable published metadata rather than a newer private draft's fields.
   function publicVersionRecord(source, version, extra = {}) {
+    if (!announcementEligible(version?.metadata, now())) return null;
     if (!source.publication) return toPublicKnowledge({ ...version, ...source, ...extra, id: source._id, sourceId: source._id, content: extra.content ?? version?.content ?? '' });
     return toPublicKnowledge({ ...version?.metadata, ...extra, id: source._id, sourceId: source._id,
       sourceType: 'office_verified_information', sourceUrl: version?.metadata?.supportingReferenceUrl || '',
@@ -196,6 +224,18 @@ export function createKnowledgeStore(connection, {
       ? await collection('knowledge_versions').findOne({ _id: versionId, sourceId: source._id })
       : null;
     const trashDeletion = content && source.deletedAt ? await draftDeletionCapabilities(database, source, { trashed: true }) : null;
+    let announcementStatus;
+    if (isAnnouncement(source)) {
+      announcementStatus = 'Draft';
+      if (source.publication?.state === 'unpublished') announcementStatus = 'Withdrawn';
+      else if (source.publication?.state === 'published') {
+        const published = source.activeVersion === version?._id ? version : await activeVersion(source);
+        const dates = published?.metadata;
+        const today = manilaDate(now());
+        announcementStatus = !isAnnouncement(dates) ? 'Draft' : announcementEligible(dates, now()) ? 'Current' :
+          dates.effectiveTo < today ? 'Expired' : dates.effectiveFrom > today ? 'Scheduled' : 'Dates need correction';
+      }
+    }
     return {
       id: String(source._id), sourceId: String(source._id), title: source.title || '',
       officeId: source.officeId || null,
@@ -204,6 +244,8 @@ export function createKnowledgeStore(connection, {
       issuingOffice: source.issuingOffice || '', category: source.category || '', sourceType: source.sourceType || '',
       dateIssued: source.dateIssued || '', datePublished: source.datePublished || '',
       effectiveFrom: source.effectiveFrom || '', effectiveTo: source.effectiveTo || '',
+      announcementTopic: source.announcementTopic || '',
+      ...(announcementStatus ? { announcementStatus } : {}),
       keywords: Array.isArray(source.keywords) ? source.keywords : [],
       supportingReferenceUrl: source.supportingReferenceUrl || '',
       verificationStatus: source.verificationStatus || 'pending_verification',
@@ -277,8 +319,8 @@ export function createKnowledgeStore(connection, {
   }
 
   async function loadRecords({ category, query, admin = false } = {}) {
-    const sources = await collection('knowledge_sources').find(admin ? {} : { isActive: true, verificationStatus: 'verified' }).limit(500).toArray();
-    const versions = await collection('knowledge_versions').find({ _id: { $in: sources.map((source) => source.activeVersion).filter(Boolean) } }, { projection: { file: 0 } }).limit(500).toArray();
+    const sources = await publicSources(admin ? {} : { isActive: true, verificationStatus: 'verified' });
+    const versions = await collection('knowledge_versions').find({ _id: { $in: sources.map((source) => source.activeVersion).filter(Boolean) } }, { projection: { file: 0 } }).limit(includeAnnouncements ? 1000 : 500).toArray();
     const versionMap = new Map(versions.map((version) => [version._id, version]));
     const modern = sources.filter((source) => admin || publicationEligible(source)).map((source) => {
       const version = versionMap.get(source.activeVersion);
@@ -288,7 +330,7 @@ export function createKnowledgeStore(connection, {
     const legacy = await collection('knowledge').find({ active: { $ne: false }, ...(category ? { category } : {}) }).limit(500).toArray();
     return [...modern.filter(Boolean), ...legacy.filter(isUsableKnowledgeRecord).map(toPublicKnowledge)]
       .filter((item) => (admin || item.dataStatus === 'verified' || item.dataStatus === 'demo_unverified')
-        && (!category || item.category === category) && (!query || `${item.title} ${item.content} ${item.office} ${item.documentNumber}`.toLowerCase().includes(String(query).toLowerCase())));
+        && (admin || announcementEligible(item, now())) && (!category || item.category === category) && (!query || `${item.title} ${item.content} ${item.office} ${item.documentNumber}`.toLowerCase().includes(String(query).toLowerCase())));
   }
 
   const api = {
@@ -305,9 +347,9 @@ export function createKnowledgeStore(connection, {
     },
     async searchChunks(query, { queryEmbedding, embeddingModel, limit = 12 } = {}) {
       const result = await readMongo(async () => {
-        const sources = await collection('knowledge_sources').find({ isActive: true, verificationStatus: 'verified' }).limit(500).toArray();
+        const sources = await publicSources({ isActive: true, verificationStatus: 'verified' });
         const verified = sources.filter((source) => publicationEligible(source) && source.activeVersion);
-        const publishedVersions = await collection('knowledge_versions').find({ _id: { $in: verified.map((source) => source.activeVersion) } }, { projection: { file: 0 } }).limit(500).toArray();
+        const publishedVersions = await collection('knowledge_versions').find({ _id: { $in: verified.map((source) => source.activeVersion) } }, { projection: { file: 0 } }).limit(includeAnnouncements ? 1000 : 500).toArray();
         const publishedVersionMap = new Map(publishedVersions.map((version) => [version._id, version]));
         const sourceMap = new Map(verified.map((source) => [String(source._id), source]));
         const queryTokens = tokens(query);
@@ -339,10 +381,11 @@ export function createKnowledgeStore(connection, {
             const source = sourceMap.get(String(chunk.sourceId));
             const record = source.publication ? publicVersionRecord(source, publishedVersionMap.get(chunk.versionId), { chunkId: String(chunk._id), content: chunk.content })
               : toPublicKnowledge({ ...chunk, ...source, id: source._id, sourceId: source._id, chunkId: String(chunk._id), content: chunk.content, embedding: chunk.embedding });
+            if (!record || !announcementEligible(record, now())) return null;
             return { ...record, lexicalScore: lexicalScore(queryTokens, record), vectorScore: queryEmbedding && chunk.embeddingModel === embeddingModel ? cosine(queryEmbedding, chunk.embedding) : null };
-          });
+          }).filter(Boolean);
         const legacy = await collection('knowledge').find({ active: { $ne: false } }).limit(500).toArray();
-        for (const item of legacy.filter(isUsableKnowledgeRecord).map(toPublicKnowledge).filter((item) => item.dataStatus === 'verified' && item.isActive)) {
+        for (const item of legacy.filter(isUsableKnowledgeRecord).map(toPublicKnowledge).filter((item) => item.dataStatus === 'verified' && item.isActive && announcementEligible(item, now()))) {
           records.push({ ...item, chunkId: `legacy:${item.id}`, lexicalScore: lexicalScore(queryTokens, item), vectorScore: null });
         }
         const lexicalRank = records.filter((item) => item.lexicalScore >= 2.5).sort((left, right) => right.lexicalScore - left.lexicalScore);
@@ -369,8 +412,11 @@ export function createKnowledgeStore(connection, {
       for (const record of records) {
         const source = await rawSource(record.sourceId);
         // Older cached legacy candidates may predate an Office publication generation or removal.
-        if (!record.publicationGeneration) { if (!source?.permanentRemoval && !source?.publication) output.push(record); continue; }
-        if (publicationEligible(source) && source.publication?.generation === record.publicationGeneration && source.activeVersion === record.activeVersion) output.push(record);
+        if (!record.publicationGeneration) { if (!source?.permanentRemoval && !source?.publication && announcementEligible(record, now())) output.push(record); continue; }
+        if (publicationEligible(source) && source.publication?.generation === record.publicationGeneration && source.activeVersion === record.activeVersion) {
+          const version = await collection('knowledge_versions').findOne({ _id: source.activeVersion, sourceId: source._id }, { projection: { metadata: 1, sourceId: 1 } });
+          if (version?.sourceId === source._id && announcementEligible(version.metadata, now())) output.push(record);
+        }
       }
       return output;
     },
@@ -436,6 +482,7 @@ export function createKnowledgeStore(connection, {
         if (!source || source.deletedAt || source.permanentRemoval) throw problem('Source not found.', 404);
         if (source.draftStatus !== 'draft') throw problem('Only an editable draft may be changed.', 409);
         if (source.revision !== input.expectedRevision) throw problem('The source changed. Reload it before saving.', 409);
+        if (isAnnouncement(source) && metadata.category !== undefined && !isAnnouncement(metadata)) throw problem('An announcement must retain its Announcements category.');
         const baseVersionId = source.draftVersion || source.activeVersion;
         const baseVersion = baseVersionId
           ? await collection('knowledge_versions').findOne({ _id: baseVersionId, sourceId: source._id })
@@ -445,6 +492,7 @@ export function createKnowledgeStore(connection, {
           ...Object.fromEntries([...allowedPatchFields].filter((key) => source[key] !== undefined).map((key) => [key, source[key]])),
           ...metadata,
         });
+        validateAnnouncement(mergedMetadata);
         if (!mergedMetadata.issuingOffice) throw problem('The issuing office is required.');
         const nextReference = supportingReferenceUrl || source.supportingReferenceUrl;
         if (!nextReference) throw problem('An independent official supporting reference is required.');
@@ -519,7 +567,8 @@ export function createKnowledgeStore(connection, {
         return { id: String(version._id), version: version.version, content: version.content || '', metadata,
           createdAt: version.createdAt, createdBy: version.createdBy || '', verificationStatus: version.verificationStatus || 'draft',
           isDraft: version._id === source.draftVersion, isActive: Boolean(source.isActive) && version._id === source.activeVersion,
-          restorable: metadata.sourceType === 'office_verified_information' && Boolean(metadata.title && metadata.issuingOffice && metadata.supportingReferenceUrl) };
+          restorable: metadata.sourceType === 'office_verified_information' && Boolean(metadata.title && metadata.issuingOffice && metadata.supportingReferenceUrl) &&
+            (!isAnnouncement(metadata) || ANNOUNCEMENT_TOPICS.includes(metadata.announcementTopic)) };
       });
     },
     // Copies saved provenance into a new draft in the caller's coordinated Office transaction.
@@ -686,7 +735,7 @@ export function createKnowledgeStore(connection, {
         const source = await rawSource(id);
         if (!documentSourceEligible(source)) throw problem('Document not found.', 404);
         const version = await activeVersion(source);
-        if (!version?.file || version._id !== source.activeVersion || version.sourceId !== source._id ||
+        if (!version?.file || !announcementEligible(source.publication ? version.metadata : { ...source, ...version.metadata }, now()) || version._id !== source.activeVersion || version.sourceId !== source._id ||
             typeof version.fileName !== 'string' || !version.fileName || typeof version.mimeType !== 'string' || !version.mimeType) {
           throw problem('Document not found.', 404);
         }
@@ -705,7 +754,7 @@ export function createKnowledgeStore(connection, {
         }
         // The HTTP route writes immediately after this read; revocation cannot be atomic with network delivery.
         const current = await rawSource(id);
-        if (!documentSourceEligible(current) || current.activeVersion !== version._id ||
+        if (!documentSourceEligible(current) || !announcementEligible(source.publication ? version.metadata : { ...current, ...version.metadata }, now()) || current.activeVersion !== version._id ||
             current.publication?.generation !== source.publication?.generation ||
             current.publication?.indexGeneration !== source.publication?.indexGeneration ||
             current.publication?.chunkCount !== source.publication?.chunkCount) {
