@@ -12,6 +12,7 @@ const field = (object, key) => key.split('.').reduce((value, part) => value?.[pa
 function matches(document, filter) {
   return Object.entries(filter).every(([key, value]) => {
     if (key === '$or') return value.some((query) => matches(document, query));
+    if (key === '$and') return value.every((query) => matches(document, query));
     if (key === '$text') return true;
     const actual = field(document, key);
     if (value && typeof value === 'object' && !Array.isArray(value)) return Object.entries(value).every(([operator, expected]) => {

@@ -10,6 +10,8 @@ import { getSession, useSession } from '../services/auth';
 import { listKnowledge, KnowledgeSource } from '../services/knowledge';
 import { announcementIsCurrent, nextManilaDayDelay } from '../services/announcements';
 import AnnouncementBoard from '../components/announcement-board';
+import UniversityInformationBoard from '../components/university-information-board';
+import { universityCategory } from '../services/university-information';
 import StudentResourceLayout from '../components/student-resource-layout';
 
 const sections: { title: string; category?: string; description: string }[] = [
@@ -30,13 +32,15 @@ export default function InformationScreen() {
   const [dayRevision, setDayRevision] = useState(0);
   const params = useLocalSearchParams<{ section?: string }>();
   const section = Array.isArray(params.section) ? params.section[0] : params.section;
-  const selected = sections.find((item) => item.category === section || item.title === section) ?? sections[0];
+  // A missing section must not match the Help item's intentionally absent category.
+  const selected = (section ? sections.find((item) => item.category === section || item.title === section) : undefined) ?? sections[0];
   const announcements = selected.category === 'Announcements';
+  const university = selected.category === 'University information';
   const token = session?.token;
   const requestKey = `${token || ''}:${selected.category || ''}:${retry}:${dayRevision}`;
   const loading = !session?.demo && Boolean(selected.category) && response.key !== requestKey;
   const error = response.key === requestKey ? response.error : '';
-  const availableEntries: KnowledgeSource[] = session?.demo ? demoKnowledge.filter((item) => item.category === selected.category) : response.key === requestKey ? response.entries : [];
+  const availableEntries: KnowledgeSource[] = session?.demo ? demoKnowledge.filter((item) => university ? universityCategory(item.category) : item.category === selected.category) : response.key === requestKey ? response.entries : [];
   const entries = availableEntries
     .filter((item) => !announcements || session?.demo || announcementIsCurrent(item))
     .sort((left, right) => announcements ? (right.dateIssued || '').localeCompare(left.dateIssued || '') || (right.lastUpdated || '').localeCompare(left.lastUpdated || '') : 0);
@@ -51,15 +55,15 @@ export default function InformationScreen() {
   useEffect(() => {
     if (session?.demo || !selected.category || !focused) return;
     const controller = new AbortController();
-    listKnowledge(selected.category, controller.signal)
+    listKnowledge(university ? undefined : selected.category, controller.signal, university ? 'university_information' : undefined)
       .then((items) => { if (!controller.signal.aborted && getSession()?.token === token) setResponse({ key: requestKey, entries: items, error: '' }); })
       .catch((cause) => { if (!controller.signal.aborted && getSession()?.token === token) setResponse({ key: requestKey, entries: [], error: cause instanceof Error ? cause.message : 'Could not load knowledge sources.' }); });
     return () => controller.abort();
-  }, [selected.category, session?.demo, requestKey, focused, token]);
+  }, [selected.category, session?.demo, requestKey, focused, token, university]);
 
   return (
     <StudentResourceLayout title={selected.title} activeSection={selected.title}>
-      {announcements ? <AnnouncementBoard entries={entries} loading={loading} error={error} demo={session?.demo} onRefresh={() => setRetry((value) => value + 1)} /> : <>
+      {announcements ? <AnnouncementBoard entries={entries} loading={loading} error={error} demo={session?.demo} onRefresh={() => setRetry((value) => value + 1)} /> : university ? <UniversityInformationBoard entries={entries} loading={loading} error={error} demo={session?.demo} onRefresh={() => setRetry((value) => value + 1)} /> : <>
         <View style={styles.sectionHeading}>
           <Text accessibilityRole="header" style={styles.title}>{selected.title.toUpperCase()}</Text>
           <Text style={styles.description}>{selected.description}</Text>

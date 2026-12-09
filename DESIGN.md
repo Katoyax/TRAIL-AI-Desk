@@ -1,5 +1,29 @@
 # TRAIL AI Desk — Interface Design and User Experience Guide
 
+## Live concern workspaces in the existing Student/KBM design (2026-12-09)
+
+My Concerns uses the common Student sidebar/header and navy/gold/white tokens, with an owned-history/filter panel and a private entry/thread panel. Available Office choices, account-derived identity, bounded subject/category/details, loading/empty/failure states and explicit Saved by TRAIL wording replace the live preview-only form. Wide layouts use side-by-side panels; narrow layouts stack them. Demo remains visibly preview-only.
+
+KBM Student Concerns uses the same persistent KBM frame as Knowledge Base/University Information/Announcements. Office inbox threads show private text, replies and recorded dates; updates have explicit status choices and closure confirmation/90-day expiry wording. Unsaved text is protected during guarded route/KBM navigation; uncertain saves preserve the draft/retry reference, and a failed detail refresh has a retry action. No private local/browser persistence, Admin concern page, automatic notification or attachments. Rendered browser/device acceptance remains unverified; isolated UI/export evidence is in TESTING.md.
+
+## Separate KBM content destinations (2026-12-09)
+
+Implemented locally after the owner approved the shared-collection diagram. Knowledge Base prepares university evidence for chatbot answers; University Information prepares browsable campus entries that can also support the chatbot. The existing shared KBM frame, document-text preview, official-reference controls and unsaved-edit decisions remain. Lists, detail selection and Trash are separated by content type even when categories match. New Knowledge Base drafts default to General information; University Information retains its four category choices. Restoring a different historical destination clears the old editor and identifies the matching menu.
+
+This supersedes the earlier broad Knowledge Base list/category-only University subset presentation below. Storage and existing publication eligibility are reused; this is not a completed independent-review workflow or live visual acceptance. See TESTING.md.
+
+## KBM sidebar: Archived Content removed (2026-12-09)
+
+Owner requested removal of the unneeded Archived Content menu item. The shared KBM sidebar no longer renders that Planned placeholder on desktop, collapsed rail or mobile drawer. Working destinations and the remaining Settings placeholder keep their existing treatment. Historical menu designs below describe earlier states; this correction does not remove saved source/version records or the editor's existing Trash controls.
+
+## University Information portal and KBM destination (2026-12-09)
+
+Owner approved a familiar university information portal using the existing Student design and requested a dedicated KBM creation tab. Student University Information now uses a campus-guide heading, search field, wrapping category filters (All information, About USTP, Policies, Procedures, Requirements), compact cards, issuing Office/date metadata and View details. Wide layouts use wrapping card columns; narrow layouts stack cards. Details open in a scrollable dismissible modal with the full plain text and the existing SourceCard official-reference/provenance controls. No fabricated summary, reviewer, date or step numbering is introduced; snippets are truncated original text.
+
+Loading, unavailable/retry, empty, no-match and explicit unverified-demo states are distinct. Search/filter/refresh and response replacement close previous details. Published/update dates use Asia/Manila and missing dates remain explicit. All Student sections retain the existing frame; announcements retain their separate board.
+
+The KBM sidebar now includes University Information under the common navy/orange frame, with selected state, mobile drawer and desktop collapse. Its Office-scoped editor provides New university entry and four labeled category choices, official reference, private save and existing version/publication/Trash controls. The general Knowledge Base remains the broader non-announcement catalog, including these same records; no duplicate entry is required. Rendered browser/native accessibility and owner visual acceptance remain pending. Current isolated checks are in TESTING.md.
+
 ## Working Admin Activity Logs (2026-12-09)
 
 The owner's approved Admin log viewer replaces its Planned menu entry. It retains the common Student/Admin navy sidebar, orange selected marker, white header, shared typography, profile and desktop/mobile navigation. The page shows fixed action labels, Manila timestamps, Admin actor and shortened opaque target references, explicit result text and expandable safe references. Category/result controls, date/Admin-reference fields, Apply/Clear/Refresh, loading/error/retry/empty states and bounded Load more support review without changing records. Completed includes successful no-op requests; rejected and unconfirmed wording avoids inventing rollback or success. No knowledge/announcement section, sample activity feed, export or delete control is added. Student and KBM layouts remain unchanged in this checkpoint; rendered accessibility and browser/native review remain pending.

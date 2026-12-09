@@ -4,6 +4,7 @@ import { createPublicationStore } from './publication-store.mjs';
 import { createPermanentRemovalStore } from './permanent-removal-store.mjs';
 import { createDraftDeletionStore } from './draft-deletion-store.mjs';
 import { isAnnouncement } from '../announcements.mjs';
+import { knowledgeContentType } from '../content-types.mjs';
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -69,10 +70,10 @@ export function createOfficeKnowledgeStore(connection, { logger, config = {}, no
     });
   }
   // Office authorship is derived from the verified assignment, never a client-supplied office name.
-  async function announcementInput(input, officeId, database, current) {
-    if (!isAnnouncement(input) && !isAnnouncement(current)) return input;
+  async function officeInput(input, officeId, database, current) {
+    if (!isAnnouncement(input) && !isAnnouncement(current) && knowledgeContentType(input) !== 'university_information' && knowledgeContentType(current) !== 'university_information') return input;
     const office = await database.collection('offices').findOne({ id: officeId, active: true });
-    if (!office?.name) throw fail(409, 'The assigned Office needs an official name before creating announcements.');
+    if (!office?.name) throw fail(409, 'The assigned Office needs an official name before creating public information.');
     return { ...input, issuingOffice: office.name };
   }
   return {
@@ -99,9 +100,9 @@ export function createOfficeKnowledgeStore(connection, { logger, config = {}, no
     trash: (actor, id, input) => scoped(actor, (store) => store.setManagerTrash(id, input, { actor }), { id }),
     untrash: (actor, id, input) => scoped(actor, (store) => store.setManagerTrash(id, input, { actor, restore: true }), { id }),
     list: (actor, query) => scoped(actor, (store) => store.listManagerSources({ query }), { all: true }),
-    create: (actor, input) => scoped(actor, async (store, officeId, database) => ({ ...await store.createManagerDraft(await announcementInput(input, officeId, database), { actor }), officeId }), { announcement: isAnnouncement(input) }),
+    create: (actor, input) => scoped(actor, async (store, officeId, database) => ({ ...await store.createManagerDraft(await officeInput(input, officeId, database), { actor }), officeId }), { announcement: isAnnouncement(input) }),
     get: (actor, id) => scoped(actor, (store) => store.getManagerSource(id), { id }),
-    update: (actor, id, input) => scoped(actor, async (store, officeId, database) => store.updateManagerDraft(id, await announcementInput(input, officeId, database, await store.getManagerSource(id)), { actor }), { id }),
+    update: (actor, id, input) => scoped(actor, async (store, officeId, database) => store.updateManagerDraft(id, await officeInput(input, officeId, database, await store.getManagerSource(id)), { actor }), { id }),
     versions: (actor, id) => scoped(actor, (store) => store.managerVersions(id), { id }),
     version: (actor, id, versionId) => scoped(actor, (store) => store.managerVersion(id, versionId), { id }),
     restore: async (actor, id, versionId, input) => {

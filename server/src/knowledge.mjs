@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { ANNOUNCEMENT_TOPICS } from './announcements.mjs';
+import { knowledgeContentType } from './content-types.mjs';
 
 const records = JSON.parse(await readFile(new URL('./knowledge.json', import.meta.url), 'utf8'));
 
@@ -13,6 +14,7 @@ export const demoKnowledge = records.map((record) => ({
 export const SOURCE_TYPES = ['official_webpage', 'official_pdf', 'uploaded_document', 'office_verified_information'];
 export const VERIFICATION_STATUSES = ['verified', 'pending_verification', 'outdated', 'archived', 'unavailable'];
 
+// Exposes safe evidence fields and a compatible destination without manufacturing review provenance.
 export function toPublicKnowledge(record) {
   const metadata = record.metadata && typeof record.metadata === 'object' ? record.metadata : {};
   const explicitlyVerified = record.verificationStatus === 'verified'
@@ -39,6 +41,7 @@ export function toPublicKnowledge(record) {
     sourceId: String(record.sourceId ?? record.id ?? record._id ?? ''),
     title,
     category: record.category || 'General information',
+    contentType: knowledgeContentType(record),
     announcementTopic: ANNOUNCEMENT_TOPICS.includes(record.announcementTopic) ? record.announcementTopic : '',
     content: record.content || '',
     office,

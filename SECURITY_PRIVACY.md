@@ -1,5 +1,25 @@
 # TRAIL AI Desk — Security, Privacy, and Reliability Reference
 
+## Explicit private concern access and closed-record retention (2026-12-09)
+
+Owner approved direct concern handling by the relevant Office's currently active assigned KBM, without routine Admin access to private details. This is an explicit permission extension for this feature, not authority inferred from knowledge maintenance or a new role. Existing authentication and password-change guards precede private reads/writes. The store verifies/locks active account, Office and assignment state inside transactions; source identity and owner/Office references cannot be supplied to widen a request. Current Office handoffs transfer access; inactive/unassigned staff lose it. Students retain only their own thread access, including when the recipient Office becomes unavailable.
+
+Concern subject/body/identity/history remain in concerns only, outside knowledge retrieval, embeddings, Gemini, Admin activity-log content and browser persistent storage. No attachments or email dispatch. Responses use allowlisted DTOs/no-store, bounded text/body/cursors/history, deterministic paging, account-level persistent creation limits, retry fingerprints and revision checks. Request logs use the existing sanitized status/error-name logger, never concern text. Client stale-session/selection/Office checks prevent old responses restoring private content; wrong-role/demo requests fail before transport or on the backend.
+
+Owner chose 90 days after KBM closure. Read/update eligibility expires at that exact timestamp; BSON Date TTL deletion follows asynchronously. Open concerns stay retained until closed. Closing needs an explanation and confirmation, cannot reopen or extend expiry through retries, and says Closed in TRAIL rather than official university resolution. MongoDB backup/operator retention and actual live TTL operation remain separate unverified operational work. No private content was used in live testing; see TESTING.md. Institutional knowledge approval rules are unchanged.
+
+## Content type is not authorization (2026-12-09)
+
+The new knowledge/university_information destination field separates authoring and Student browsing without changing Office ownership or publication authority. Input validation rejects unsupported types and incompatible university categories; ordinary content cannot gain announcement storage or eligibility through its type. University Information issuingOffice is derived from the active backend-verified Office assignment. Public filtering uses the exact published snapshot, not newer private draft metadata. Chatbot retrieval retains existing eligibility/revocation controls across both destinations.
+
+No live database/provider access, secret exposure, migration or review bypass was authorized by this batch. Important existing gap: current direct Office publication lacks the independent KBM exact-version review required by the latest AGENTS.md. This update does not establish that governance requirement as satisfied. A separate scoped review-workflow checkpoint is needed before claiming compliance or provider readiness.
+
+## University Information presentation boundaries (2026-12-09)
+
+The new Student portal consumes the existing eligible public projection. Its live board further restricts entries to recognized categories, verified data/status and non-inactive records; explicit demo records are labeled unverified. Current-response selection prevents a removed/replaced response from retaining an old detail snapshot. Full text stays plain selectable text; official/document links use the existing SourceCard URL safeguards. No provider request or external content fetching is added.
+
+KBM University Information reuses the existing real-KBM/password-change route guard and backend active Office assignment checks. Its category/list filtering is presentation, not a new authorization grant. Unsaved navigation decisions, existing private version/history/Trash restrictions and exact-version publication/withdrawal gates remain unchanged. No account/student profile data, new browser storage, collection or privileged request field is added. Synthetic tests are not live security certification or independent-review conformance evidence.
+
 ## Scoped Admin activity evidence (2026-12-09)
 
 Only authenticated real Admin API access can read the new activity journal. Server handlers assign action/category, actor, time and safe target references; clients cannot submit event fields or edit/delete logs. Capture excludes source/announcement content, account profiles, Student identifiers, emails, passwords, temporary credentials, tokens, hashes, reset URLs, request bodies and provider errors. Admin actor display name and opaque internal UUIDs are intentionally retained for accountability. No IP/device fingerprint or login surveillance is added. Log data is never RAG evidence and is not sent to AI/embedding providers.

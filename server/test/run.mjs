@@ -23,6 +23,8 @@ await import('./permanent-removal.test.mjs');
 await import('./draft-deletion.test.mjs');
 await import('./student-chat-auth.test.mjs');
 await import('./conversations.test.mjs');
+await import('./concerns.test.mjs');
+await import('./concern-client.test.mjs');
 await import('./public-documents.test.mjs');
 
 await import('./activity-logs.test.mjs');

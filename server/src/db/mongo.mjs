@@ -1,4 +1,5 @@
 import { ensureActivityLogIndexes } from './activity-log-store.mjs';
+import { ensureConcernIndexes } from './concern-store.mjs';
 import { MongoClient } from 'mongodb';
 import dns from 'node:dns';
 import { ensureAuthIndexes } from '../auth/store.mjs';
@@ -118,6 +119,7 @@ export async function connectMongo({
     await ensureAuthIndexes(database);
     await ensureOfficeIndexes(database);
     await ensureAssignmentIndexes(database);
+    await ensureConcernIndexes(database);
 
     // Only seed demo records when explicitly enabled
     if (

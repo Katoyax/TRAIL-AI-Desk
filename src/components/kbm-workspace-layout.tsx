@@ -8,11 +8,13 @@ import { Brand, DeskControl } from '../constants/brand';
 import { Typography } from '../constants/typography';
 import { signOut, useSession } from '../services/auth';
 
-export type KbmSection = 'dashboard' | 'knowledge' | 'announcements' | 'profile';
+export type KbmSection = 'dashboard' | 'knowledge' | 'university' | 'announcements' | 'concerns' | 'profile';
 const destinations: { section: KbmSection; label: string; icon: DeskIconName; route: Href }[] = [
   { section: 'dashboard', label: 'Dashboard', icon: 'panel', route: '/kb-manager-dashboard' },
   { section: 'knowledge', label: 'Knowledge Base', icon: 'book', route: '/knowledge-source-management' },
+  { section: 'university', label: 'University Information', icon: 'university', route: '/kb-university-information' },
   { section: 'announcements', label: 'Announcements', icon: 'announcement', route: '/kb-announcements' },
+  { section: 'concerns', label: 'Student Concerns', icon: 'concern', route: '/kb-concerns' },
   { section: 'profile', label: 'My Profile', icon: 'profile', route: { pathname: '/kb-manager-dashboard', params: { panel: 'profile' } } },
 ];
 type KbmLayoutProps = {
@@ -76,7 +78,6 @@ export default function KbmWorkspaceLayout({ children, section, scroll = true, o
     <ScrollView id="trail-kbm-navigation" style={styles.navigation} contentContainerStyle={styles.navigationContent}>
       {!rail && <Text style={styles.navHeading}>MAIN MENU</Text>}
       {destinations.filter((item) => item.section !== 'profile').map(menuItem)}
-      {planned('Archived Content', 'book')}
       <View style={styles.divider} />
       {!rail && <Text style={styles.navHeading}>ACCOUNT</Text>}
       {destinations.filter((item) => item.section === 'profile').map(menuItem)}

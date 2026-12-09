@@ -1,5 +1,11 @@
 # TRAIL AI Desk — RAG and Institutional Knowledge-Base Reference
 
+## Shared evidence from two KBM destinations (2026-12-09)
+
+Knowledge Base and University Information now save ordinary entries in the same knowledge_sources collection with explicit destination metadata. Chatbot retrieval continues considering eligible content from both modules; University Information additionally supplies the browsable Student portal. A content type is a destination, not approval or proof that a claim is supported. Existing source/version/generation, withdrawal, freshness and provenance checks remain; private drafts are not released by setting a type. No new Gemini or embedding-provider call was added or run.
+
+Public Office evidence uses the active version's destination, so a private edit or restore cannot relabel cached/public evidence. Legacy missing-type entries retain category-based read compatibility without database writes. The current direct Office publication path still conflicts with AGENTS' separate exact-version reviewer requirement; independent-review enforcement and broader provider-readiness acceptance remain unresolved, not implemented by this classification change. See TESTING.md for isolated retrieval evidence.
+
 ## Private conversation continuity (2026-12-07)
 
 The updated persistent chat path loads bounded previous text only from the authenticated Student's own `conversations` record. It never inserts transcripts into institutional source/version/chunk collections or embedding indexes. Saved history provides untrusted conversational continuity, not factual authority; fresh eligible retrieval and the existing generation grounding policy remain required. Refused exchanges are retained privately but excluded from provider history; the last user question still supports personal-record follow-up refusal. Citation snapshots in older chats are historical and do not establish current source eligibility. Legacy request history and offline demo compatibility remain; live provider/Atlas acceptance was not performed in this change. See API.md and TESTING.md.

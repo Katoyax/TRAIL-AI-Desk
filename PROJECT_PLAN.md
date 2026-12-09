@@ -1,5 +1,11 @@
 # TRAIL AI Desk — Project Development Plan
 
+## Owner-authorized concern implementation checkpoint (2026-12-09)
+
+Owner approved local private concern submission, Student-owned history/replies and direct active-Office KBM handling, with no routine Admin access to concern content, then selected 90-day closed-record retention. Source/UI/API/index definitions and isolated checks are now implemented; the former preview remains only for explicit demo. This is scoped work supporting the concern target under the roadmap, not automatic advancement to or acceptance of Phase 05/M05 or any other phase.
+
+Remaining acceptance: authorized live Atlas/index/TTL verification, Student-to-Office KBM browser/device workflow and operational retention/backups. Official university acknowledgment/resolution integration, notifications and attachments are not implemented by this checkpoint. No Git/live/provider operation was performed; see TESTING.md for actual evidence.
+
 **Project:** TRAIL AI Desk  
 **Institution:** University of Science and Technology of Southern Philippines (USTP), Cagayan de Oro Campus  
 **Document status:** Active roadmap reference; current modernization pending owner acceptance  

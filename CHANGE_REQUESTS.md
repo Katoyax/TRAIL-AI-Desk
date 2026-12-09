@@ -1,5 +1,27 @@
 # TRAIL AI Desk — Change Requests and Approval Control
 
+## Implement private Student concerns and Office KBM inbox (2026-12-09)
+
+Following read-only inspection of the preview-only form, owner chose direct Office KBM handling instead of routine Admin review and approved implementation with "okay do it". Owner then selected 90-day retention after closing. Implemented local private storage, owner/Office authorization, recipient selection, retry/duplicate controls, replies/status history, filtered paged inboxes and role-consistent UI. The Student /ticket route now uses real private endpoints for eligible live accounts; explicit demo keeps the original temporary preview in concern-preview.tsx. Added protected /kb-concerns and the common KBM Student Concerns destination. Admin concern access was not added.
+
+No live collection/index initialization, fixture load, migration, provider call, notification, original-file handling, Git synchronization or phase advancement was performed. The collection/TTL indexes are startup code to be exercised against an authorized live target later. Existing user work and earlier concern planning/history remain. See TESTING.md for executed checks and remaining acceptance.
+
+## Owner-approved shared content architecture (2026-12-09)
+
+Owner supplied a two-screen KBM/shared knowledge_sources diagram, discussed the distinction between chatbot evidence and browsable university entries, then authorized implementation with "sure sure let's work on it". Completed local source/test/document changes: explicit ordinary content types, separate workspace lists/details/Trash, destination-filtered Student University Information, shared eligible retrieval and snapshot-safe restoration. Existing records receive read-only compatibility classification; no automatic relocation or backfill. Announcements retain their separate collection.
+
+This supersedes the earlier intentionally broad Knowledge Base list and category-only University subset. It does not authorize Git synchronization, live database writes, provider integration, a review-policy amendment or phase advancement. The current direct-publication/AGENTS independent-review conflict is recorded rather than silently resolved. Current checks and remaining acceptance are in TESTING.md.
+
+## Owner-requested KBM Archived Content removal (2026-12-09)
+
+Approved local scope: remove the unneeded Planned Archived Content entry from the KBM UI, adapt its existing navigation expectation and synchronize current design/flow/testing references. No source data, backend permission, Student/Admin UI, Git synchronization or phase advancement is included. See TESTING.md for the bounded executed verification.
+
+## Owner-approved University Information portal and KBM tab (2026-12-09)
+
+Owner approved the proposed Student university-portal design and explicitly added a KBM menu destination for creation. Authorized local batch: Student search/category cards and details with official references/recorded dates; focused Office-scoped KBM route/category creation; consistent existing frames; relevant synthetic checks and affected documentation. Existing category/source/version storage and publication controls are reused. No new independent approval policy, collection, migration, live database/provider call, Git synchronization, package installation or phase advancement is included.
+
+The general Knowledge Base remains the broader source catalog; the new tab filters the same records for Student portal authoring. Announcements remain separate. The discovered missing-section Help default is corrected within the affected information route. Current evidence and rendered/live limitations are recorded in TESTING.md.
+
 ## Owner-approved Admin activity log and progress push (2026-12-09)
 
 Owner accepted the scoped proposal with "lets do it": capture Admin account management, password assistance, university office and office assignment actions, excluding knowledge/announcements, with a protected viewer. Executed local implementation adds the dedicated journal/index definitions, intent/result hooks, read-only API/page, validated filters/pagination, isolated verification and materially affected documentation. No institutional approval changes, historic log fabrication, live database/provider execution or automatic retention policy are authorized. Earlier menu-only statements remain historical and are superseded for this feature.

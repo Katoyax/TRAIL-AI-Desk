@@ -8,14 +8,15 @@ import { DEFAULT_ALLOWED_DOMAINS, fetchOfficialSource, validateSourceUrl } from 
 import { createSourceRefresher, prepareChunks } from '../ingestion/refresh.mjs';
 import { hasTopicMatch } from '../rag/retrieval.mjs';
 import { ANNOUNCEMENT_TOPICS, announcementEligible, isAnnouncement, manilaDate, validateAnnouncement } from '../announcements.mjs';
+import { CONTENT_TYPES, UNIVERSITY_CATEGORIES, knowledgeContentType } from '../content-types.mjs';
 
 const problem = (message, status = 400) => Object.assign(new Error(message), { status });
 const dateFields = ['dateIssued', 'datePublished', 'effectiveFrom', 'effectiveTo'];
 const textFields = ['title', 'documentTitle', 'documentNumber', 'issuingOffice', 'category'];
-const allowedPatchFields = new Set([...textFields, ...dateFields, 'keywords', 'announcementTopic']);
+const allowedPatchFields = new Set([...textFields, ...dateFields, 'keywords', 'announcementTopic', 'contentType']);
 const managerDraftFields = new Set([
   'sourceType', 'title', 'documentTitle', 'documentNumber', 'issuingOffice', 'category',
-  ...dateFields, 'keywords', 'content', 'supportingReferenceUrl', 'expectedRevision', 'announcementTopic',
+  ...dateFields, 'keywords', 'content', 'supportingReferenceUrl', 'expectedRevision', 'announcementTopic', 'contentType',
 ]);
 
 function validDate(value) {
@@ -32,6 +33,7 @@ function validateEffectiveRange(metadata) {
   if (metadata.effectiveFrom && metadata.effectiveTo && Date.parse(metadata.effectiveFrom) > Date.parse(metadata.effectiveTo)) throw problem('Effective end date must be on or after the start date.');
 }
 
+// Validates saved provenance and content destinations without granting publication eligibility.
 export function validateSourceMetadata(input, { partial = false } = {}) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw problem('Source metadata must be an object.');
   const output = {};
@@ -44,6 +46,15 @@ export function validateSourceMetadata(input, { partial = false } = {}) {
   if (output.documentTitle) output.title = output.documentTitle;
   else if (output.title) output.documentTitle = output.title;
   if (!partial || input.category !== undefined) output.category ||= 'University information';
+  if (input.contentType !== undefined) {
+    if (!CONTENT_TYPES.includes(input.contentType)) throw problem('Choose Knowledge Base or University Information as the content type.');
+    output.contentType = input.contentType;
+  }
+  if (output.contentType && isAnnouncement(output)) throw problem('Announcements use their separate workspace and storage.');
+  if (output.contentType === 'university_information' && output.category !== undefined &&
+      !UNIVERSITY_CATEGORIES.some((category) => category.toLowerCase() === output.category.toLowerCase())) {
+    throw problem('University Information requires About USTP, Policies, Procedures or Requirements.');
+  }
   for (const field of dateFields) {
     if (input[field] === undefined) continue;
     if (input[field] !== '' && !validDate(input[field])) throw problem(`${field} must be an actual YYYY-MM-DD date or ISO timestamp.`);
@@ -242,6 +253,7 @@ export function createKnowledgeStore(connection, {
       deletedAt: source.deletedAt || null, deletedBy: source.deletedBy || null,
       documentTitle: source.documentTitle || source.title || '', documentNumber: source.documentNumber || '',
       issuingOffice: source.issuingOffice || '', category: source.category || '', sourceType: source.sourceType || '',
+      contentType: knowledgeContentType(source),
       dateIssued: source.dateIssued || '', datePublished: source.datePublished || '',
       effectiveFrom: source.effectiveFrom || '', effectiveTo: source.effectiveTo || '',
       announcementTopic: source.announcementTopic || '',
@@ -318,7 +330,8 @@ export function createKnowledgeStore(connection, {
     if (source.activeVersion) await collection('knowledge_versions').updateOne({ _id: source.activeVersion }, { $set: { isActive: false, verificationStatus: 'archived', archivedAt: timestamp } }).catch(() => logger.warn('Version archive bookkeeping needs reconciliation.'));
   }
 
-  async function loadRecords({ category, query, admin = false } = {}) {
+  // Filters destinations after resolving active snapshots, so private edits cannot change public routing.
+  async function loadRecords({ category, contentType, query, admin = false } = {}) {
     const sources = await publicSources(admin ? {} : { isActive: true, verificationStatus: 'verified' });
     const versions = await collection('knowledge_versions').find({ _id: { $in: sources.map((source) => source.activeVersion).filter(Boolean) } }, { projection: { file: 0 } }).limit(includeAnnouncements ? 1000 : 500).toArray();
     const versionMap = new Map(versions.map((version) => [version._id, version]));
@@ -330,16 +343,17 @@ export function createKnowledgeStore(connection, {
     const legacy = await collection('knowledge').find({ active: { $ne: false }, ...(category ? { category } : {}) }).limit(500).toArray();
     return [...modern.filter(Boolean), ...legacy.filter(isUsableKnowledgeRecord).map(toPublicKnowledge)]
       .filter((item) => (admin || item.dataStatus === 'verified' || item.dataStatus === 'demo_unverified')
-        && (admin || announcementEligible(item, now())) && (!category || item.category === category) && (!query || `${item.title} ${item.content} ${item.office} ${item.documentNumber}`.toLowerCase().includes(String(query).toLowerCase())));
+        && (admin || announcementEligible(item, now())) && (!contentType || item.contentType === contentType) && (!category || item.category === category) && (!query || `${item.title} ${item.content} ${item.office} ${item.documentNumber}`.toLowerCase().includes(String(query).toLowerCase())));
   }
 
   const api = {
     get databaseStatus() { return databaseAvailable ? 'connected' : allowDemo ? 'demo-fallback' : 'unavailable'; },
     setEmbeddingFunction(fn) { embeddingFunction = fn; },
     async list(options = {}) {
+      if (options.contentType !== undefined && !CONTENT_TYPES.includes(options.contentType)) throw problem('Unsupported content type filter.');
       if (options.admin) return writeMongo(() => loadRecords(options));
       const records = await readMongo(() => loadRecords(options));
-      return records ? api.revalidatePublications(records) : demoKnowledge.map(toPublicKnowledge).filter((item) => !options.category || item.category === options.category);
+      return records ? api.revalidatePublications(records) : demoKnowledge.map(toPublicKnowledge).filter((item) => (!options.contentType || item.contentType === options.contentType) && (!options.category || item.category === options.category));
     },
     async searchDocuments() {
       const records = await readMongo(() => loadRecords());
@@ -580,7 +594,10 @@ export function createKnowledgeStore(connection, {
       const version = await this.managerVersion(id, versionId);
       if (!version.restorable) throw problem('This historical version lacks a saved provenance snapshot and cannot be restored safely.', 409);
       const defaults = Object.fromEntries([...textFields, ...dateFields].map((key) => [key, '']));
-      return this.updateManagerDraft(id, { ...defaults, keywords: [], ...version.metadata, content: version.content, expectedRevision }, { actor, preserveHistory: true });
+      const type = knowledgeContentType(version.metadata);
+      if (type === 'unknown') throw problem('This historical version has an unsupported content type.', 409);
+      // Restore the snapshot's destination, including category-based compatibility for older versions.
+      return this.updateManagerDraft(id, { ...defaults, keywords: [], ...version.metadata, ...(CONTENT_TYPES.includes(type) ? { contentType: type } : {}), content: version.content, expectedRevision }, { actor, preserveHistory: true });
     },
     // Returns source version history without exposing file bytes or version content.
     async managerVersions(id) {

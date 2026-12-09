@@ -12,6 +12,7 @@ import { createLatestRequest } from '../services/latest-request';
 import { getAssignedOffice } from '../services/assignments';
 import { ApiError } from '../services/api';
 import { announcementDateError, announcementTopics, announcementTopic, manilaToday } from '../services/announcements';
+import { knowledgeContentType, universityCategories, universityCategory } from '../services/university-information';
 import { pickKnowledgeDocument } from '../services/document-import';
 import {
   previewKnowledgeManagerDocument,
@@ -42,7 +43,8 @@ const emptyForm: ManagerSourceInput = {
   title: '',
   documentNumber: '',
   issuingOffice: '',
-  category: 'University information',
+  category: 'General information',
+  contentType: 'knowledge',
   supportingReferenceUrl: '',
   content: '',
   dateIssued: '',
@@ -51,15 +53,25 @@ const emptyForm: ManagerSourceInput = {
   announcementTopic: '',
 };
 
-// Uses the same normalized fields when opening a source and recording its saved baseline.
-function sourceForm(source: ManagerKnowledgeSource): ManagerSourceInput {
-  return { sourceType: 'office_verified_information', title: source.title, documentNumber: source.documentNumber || '', issuingOffice: source.issuingOffice, category: source.category || 'University information', supportingReferenceUrl: source.supportingReferenceUrl, content: source.content || '', dateIssued: source.dateIssued || '', effectiveFrom: source.effectiveFrom || '', effectiveTo: source.effectiveTo || '', announcementTopic: source.announcementTopic || '' };
+// Assigns the destination at creation without letting a category rename change the module.
+function draftForView(view: 'knowledge' | 'announcements' | 'university'): ManagerSourceInput {
+  if (view === 'announcements') return { ...emptyForm, category: 'Announcements', contentType: undefined };
+  if (view === 'university') return { ...emptyForm, category: 'University information', contentType: 'university_information' };
+  return { ...emptyForm };
 }
 
-// Reuses guarded draft and version actions while keeping knowledge and announcement workspaces separate.
-export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { initialView?: 'knowledge' | 'announcements' } = {}) {
+// Uses the same normalized fields when opening a source and recording its saved baseline.
+function sourceForm(source: ManagerKnowledgeSource): ManagerSourceInput {
+  const type = knowledgeContentType(source);
+  return { sourceType: 'office_verified_information', contentType: type === 'knowledge' || type === 'university_information' ? type : undefined, title: source.title, documentNumber: source.documentNumber || '', issuingOffice: source.issuingOffice, category: source.category || 'General information', supportingReferenceUrl: source.supportingReferenceUrl, content: source.content || '', dateIssued: source.dateIssued || '', effectiveFrom: source.effectiveFrom || '', effectiveTo: source.effectiveTo || '', announcementTopic: source.announcementTopic || '' };
+}
+
+// Reuses guarded draft and version actions across distinct knowledge, university and announcement workspaces.
+export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { initialView?: 'knowledge' | 'announcements' | 'university' } = {}) {
   const announcementView = initialView === 'announcements';
-  const initialForm = announcementView ? { ...emptyForm, category: 'Announcements' } : emptyForm;
+  const universityView = initialView === 'university';
+  const belongsToView = (source: ManagerKnowledgeSource) => knowledgeContentType(source) === (announcementView ? 'announcement' : universityView ? 'university_information' : 'knowledge');
+  const initialForm = draftForView(initialView);
   const session = useSession();
   const navigation = useNavigation();
   const { width } = useWindowDimensions();
@@ -147,12 +159,12 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
     setAnnouncementPreview(false);
     detailRequests.current.invalidate();
     versionRequests.current.invalidate(); setHistorical(null); setVersionLoading(false); setRestoreConfirmation(false);
-    setSelected(null); setVersions([]); setForm(announcementView ? { ...emptyForm, category: 'Announcements' } : emptyForm); setSavedForm(announcementView ? { ...emptyForm, category: 'Announcements' } : emptyForm);
+    setSelected(null); setVersions([]); setForm(draftForView(initialView)); setSavedForm(draftForView(initialView));
     setPendingChange(null); setRevisionConflict(false); setTrashConfirmation(false);
     setPublicationConfirmation(null); setDetailLoading(false);
     setRemovalConfirmation(null); setRemovalReason(null);
     setDraftDeletion(null);
-  }, [cancelDocumentImport, announcementView]);
+  }, [cancelDocumentImport, initialView]);
 
   // Refreshes the verified Office scope and rejects older catalog responses.
   const loadSources = useCallback(async (signal?: AbortSignal, preserveSelection = false) => {
@@ -172,8 +184,8 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
         if (preserveSelection) setError('Office access changed. The previous draft is no longer editable here. Refresh your assignment before continuing.');
         clearSelection();
       }
-      if (!preserveSelection && announcementView && assigned) {
-        const draft = { ...emptyForm, category: 'Announcements', issuingOffice: assigned.name, dateIssued: manilaToday() };
+      if (!preserveSelection && (announcementView || universityView) && assigned) {
+        const draft = { ...draftForView(initialView), issuingOffice: assigned.name, dateIssued: announcementView ? manilaToday() : '' };
         setForm(draft); setSavedForm(draft);
       }
       scopeId.current = assigned?.id || null;
@@ -190,7 +202,7 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
       signal?.removeEventListener('abort', cancel);
       if (isCurrent()) setLoading(false);
     }
-  }, [token, clearSelection, announcementView]);
+  }, [token, clearSelection, announcementView, universityView, initialView]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -206,6 +218,10 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
       setError('Create and manage announcements from the Announcements menu. Your current draft is retained.');
       return;
     }
+    if (field === 'category' && universityView && !universityCategory(value)) {
+      setError('Choose About USTP, Policies, Procedures or Requirements for University Information.');
+      return;
+    }
     allowLeave.current = false;
     setPublicationConfirmation(null);
     setForm((current) => ({ ...current, [field]: value }));
@@ -215,7 +231,7 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
   const beginAnnouncement = () => {
     if (!announcementView || mutationBusy.current || loading || !office || showTrash) return;
     clearSelection(); setError(''); setMessage('');
-    const draft = { ...emptyForm, category: 'Announcements', issuingOffice: office.name, dateIssued: manilaToday() };
+    const draft = { ...draftForView('announcements'), issuingOffice: office.name, dateIssued: manilaToday() };
     setForm(draft); setSavedForm(draft);
   };
 
@@ -239,6 +255,10 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
     if (mutationBusy.current || loading || !office) return;
     if (announcementView) { beginAnnouncement(); return; }
     clearSelection();
+    if (universityView) {
+      const draft = { ...draftForView('university'), issuingOffice: office.name };
+      setForm(draft); setSavedForm(draft);
+    }
     setError('');
     setMessage('');
   };
@@ -302,8 +322,8 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
       ]);
       if (!isCurrent()) return;
       if (source.id !== id || source.officeId !== officeId) throw new Error('Source access changed. Refresh Office and sources to retry.');
-      if ((source.category?.trim().toLowerCase() === 'announcements') !== announcementView) {
-        throw new Error(announcementView ? 'This item belongs in Knowledge Base. Use that menu to open it.' : 'This item belongs in Announcements. Use that menu to open it.');
+      if (!belongsToView(source)) {
+        throw new Error(universityView ? 'This item is outside University Information. Use its Knowledge Base or Announcements menu.' : 'This item belongs in another content workspace. Open its University Information, Knowledge Base or Announcements menu.');
       }
       setSelected(source);
       setVersions(history);
@@ -446,6 +466,12 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
     try {
       const result = await restoreKnowledgeManagerVersion(selected.id, historical.id, selected.revision);
       if (!current()) return;
+      if (!belongsToView(result)) {
+        clearSelection();
+        setItems((rows) => rows.map((row) => row.id === result.id ? result : row));
+        setMessage('Historical content restored as a new private draft version. Open its ' + (knowledgeContentType(result) === 'university_information' ? 'University Information' : 'Knowledge Base') + ' menu to continue. Nothing was published.');
+        return;
+      }
       setSelected(result); setForm(sourceForm(result)); setSavedForm(sourceForm(result));
       setRestoreConfirmation(false); setHistorical(null); setPendingChange(null);
       setItems((rows) => rows.map((row) => row.id === result.id ? result : row));
@@ -585,7 +611,7 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
     } finally { mutationBusy.current = false; if (mounted.current && getSession()?.token === token) setSaving(false); }
   };
 
-  const menuItems = items.filter((item) => (item.category?.trim().toLowerCase() === 'announcements') === announcementView);
+  const menuItems = items.filter(belongsToView);
 
   return (
     <KbmWorkspaceLayout section={initialView} scroll={false}
@@ -593,10 +619,10 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
       onLogout={() => requestChange('log out', () => { allowLeave.current = true; signOut(); router.replace('/staff-login'); })}>
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined}>
       <ScrollView contentContainerStyle={[styles.content, narrow && styles.contentNarrow]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-        <Text style={styles.eyebrow}>{announcementView ? 'ANNOUNCEMENTS / YOUR OFFICE' : 'KNOWLEDGE BASE / YOUR OFFICE'}</Text>
-        <Text accessibilityRole="header" style={styles.title}>{announcementView ? 'Announcements' : 'Knowledge Source Management'}</Text>
+        <Text style={styles.eyebrow}>{universityView ? 'UNIVERSITY INFORMATION / YOUR OFFICE' : announcementView ? 'ANNOUNCEMENTS / YOUR OFFICE' : 'KNOWLEDGE BASE / YOUR OFFICE'}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{universityView ? 'University Information' : announcementView ? 'Announcements' : 'Knowledge Source Management'}</Text>
         <Text style={styles.subtitle}>
-          {announcementView ? 'Write and manage announcements for your Office. Save a private draft, check its dates and preview, then use the publication controls for the saved version.' : 'Prepare Office knowledge privately, then explicitly publish an exact saved version for Student access. Draft saves never publish content.'}
+          {universityView ? 'Prepare browsable university entries with an official reference. Eligible published versions appear on the Student University Information page and can support chatbot answers.' : announcementView ? 'Write and manage announcements for your Office. Save a private draft, check its dates and preview, then use the publication controls for the saved version.' : 'Prepare university knowledge for chatbot answers with an official reference. These entries are separate from the Student University Information page. Draft saves never publish content.'}
         </Text>
         <ActionButton label="Back to dashboard" disabled={saving} onPress={() => requestChange('return to the dashboard', () => { allowLeave.current = true; router.replace('/kb-manager-dashboard'); })} variant="secondary" />
         <View style={styles.toolbar}>
@@ -630,26 +656,26 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
           <View style={[styles.listPanel, narrow && styles.panelNarrow]}>
             <View style={styles.panelHeading}>
               <View style={styles.panelHeadingCopy}>
-                <Text style={styles.sectionTitle}>{showTrash ? announcementView ? 'Announcement Trash' : 'Office Trash' : announcementView ? 'Your announcements' : 'Sources'}</Text>
-                <Text style={styles.panelDescription}>{showTrash ? 'Deleted drafts from your Office.' : announcementView ? 'Private drafts and published Office notices.' : 'Browse and manage your Office knowledge.'}</Text>
+                <Text style={styles.sectionTitle}>{showTrash ? universityView ? 'University Information Trash' : announcementView ? 'Announcement Trash' : 'Office Trash' : universityView ? 'University entries' : announcementView ? 'Your announcements' : 'Sources'}</Text>
+                <Text style={styles.panelDescription}>{showTrash ? 'Deleted drafts from your Office.' : universityView ? 'Office-owned entries for the Student information portal. These use the same knowledge records and saved history.' : announcementView ? 'Private drafts and published Office notices.' : 'Browse and manage your Office knowledge.'}</Text>
               </View>
-              <ActionButton label={announcementView ? 'New announcement' : 'New draft'} icon={<DeskIcon name="plus" color={Brand.blue} size={16} />} disabled={showTrash || !office || saving || loading} onPress={() => requestChange(announcementView ? 'create an announcement' : 'create a new draft', beginCreate)} variant="secondary" />
+              <ActionButton label={universityView ? 'New university entry' : announcementView ? 'New announcement' : 'New draft'} icon={<DeskIcon name="plus" color={Brand.blue} size={16} />} disabled={showTrash || !office || saving || loading} onPress={() => requestChange(announcementView ? 'create an announcement' : 'create a new draft', beginCreate)} variant="secondary" />
             </View>
-            <FormField label={announcementView ? 'Search announcements' : 'Search sources in current Office list'} placeholder="Search title or issuing office" value={search} onChangeText={setSearch} />
+            <FormField label={universityView ? 'Search university entries' : announcementView ? 'Search announcements' : 'Search sources in current Office list'} placeholder="Search title or issuing office" value={search} onChangeText={setSearch} />
             <View style={styles.filters}>
               {['all', 'draft', 'pending_review'].map((status) => <Pressable key={status} accessibilityRole="button" accessibilityState={{ selected: filter === status }} onPress={() => setFilter(status)} style={[styles.filterButton, filter === status && styles.filterButtonSelected]}><Text style={[styles.filterText, filter === status && styles.filterTextSelected]}>{status === 'all' ? 'All' : status === 'draft' ? 'Drafts' : 'Pending review'}</Text></Pressable>)}
             </View>
             {loading ? <ActivityIndicator accessibilityLabel={announcementView ? 'Loading Office announcements' : 'Loading Office knowledge sources'} color={Brand.blue} /> : menuItems.length === 0 ? (
               <View style={styles.emptyState}>
                 <View style={styles.emptyIcon}><DeskIcon name={announcementView ? 'announcement' : 'book'} color={Brand.blue} size={26} /></View>
-                <Text style={styles.emptyTitle}>{showTrash ? 'Trash is empty' : announcementView ? 'Your announcements start here' : 'Your sources start here'}</Text>
-                <Text style={styles.empty}>{showTrash ? 'No deleted drafts are available in your current Office.' : announcementView ? 'No announcements are stored for your Office yet.' : 'No knowledge sources are stored yet.'}</Text>
+                <Text style={styles.emptyTitle}>{showTrash ? 'Trash is empty' : universityView ? 'Your university entries start here' : announcementView ? 'Your announcements start here' : 'Your sources start here'}</Text>
+                <Text style={styles.empty}>{showTrash ? 'No deleted drafts are available in your current Office.' : universityView ? 'No university entries are stored for your Office yet.' : announcementView ? 'No announcements are stored for your Office yet.' : 'No knowledge sources are stored yet.'}</Text>
                 {!showTrash ? <Text style={styles.empty}>Use the editor to prepare your first draft.</Text> : null}
               </View>
             ) : menuItems.filter((item) => (filter === 'all' || item.draftStatus === filter) && (item.title + ' ' + item.issuingOffice).toLowerCase().includes(search.trim().toLowerCase())).map((item) => (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`${announcementView ? 'Open announcement' : 'Open knowledge source'}: ${item.title || 'Untitled source'}`}
+                accessibilityLabel={`${universityView ? 'Open university entry' : announcementView ? 'Open announcement' : 'Open knowledge source'}: ${item.title || 'Untitled source'}`}
                 accessibilityState={{ selected: selected?.id === item.id, disabled: saving || loading }}
                 disabled={saving || loading}
                 key={item.id}
@@ -670,7 +696,7 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
             {detailLoading ? <ActivityIndicator accessibilityLabel="Loading selected source and version history" color={Brand.blue} /> : null}
             <View style={styles.editorHeading}>
               <View style={styles.panelHeadingCopy}>
-                <Text accessibilityRole="header" style={styles.sectionTitle}>{selected?.deletedAt ? 'Deleted draft — read-only' : selected ? announcementView ? 'Announcement details' : 'Source details' : showTrash ? 'Select a deleted draft' : announcementView ? 'Create announcement draft' : 'Create source draft'}</Text>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>{selected?.deletedAt ? 'Deleted draft — read-only' : selected ? announcementView ? 'Announcement details' : 'Source details' : showTrash ? 'Select a deleted draft' : universityView ? 'Create university information draft' : announcementView ? 'Create announcement draft' : 'Create source draft'}</Text>
                 <Text style={styles.panelDescription}>Keep the title, official reference and content together.</Text>
               </View>
               <StatusBadge label={dirty ? 'Unsaved changes' : selected ? (selected.draftStatus || selected.verificationStatus).replaceAll('_', ' ') : 'New draft'} tone={dirty ? 'warning' : 'neutral'} />
@@ -732,11 +758,15 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
             </View> : null}
             <View style={styles.formFields}>
               <FormField label={isAnnouncement ? 'Announcement title' : 'Document title'} accessibilityLabel={isAnnouncement ? 'Announcement title' : 'Document title'} editable={editable} onChangeText={(value) => patchForm('title', value)} value={form.title} />
-              <FormField label="Issuing office" accessibilityLabel="Issuing office" editable={editable && !isAnnouncement} onChangeText={(value) => patchForm('issuingOffice', value)} value={form.issuingOffice} />
+              <FormField label="Issuing office" accessibilityLabel="Issuing office" editable={editable && !isAnnouncement && !universityView} onChangeText={(value) => patchForm('issuingOffice', value)} value={form.issuingOffice} />
               <FormField label="Official supporting reference URL" accessibilityLabel="Official supporting reference URL" autoCapitalize="none" editable={editable} keyboardType="url" onChangeText={(value) => patchForm('supportingReferenceUrl', value)} value={form.supportingReferenceUrl} />
               <Text style={styles.referenceHint}>Link to an official USTP page or document that supports this information.</Text>
               {!isAnnouncement ? <FormField label="Document number (optional)" accessibilityLabel="Document number" editable={editable} onChangeText={(value) => patchForm('documentNumber', value)} value={form.documentNumber} /> : null}
-              {!announcementView ? <FormField label="Category" accessibilityLabel="Category" editable={editable} onChangeText={(value) => patchForm('category', value)} value={form.category} /> : null}
+              {universityView ? <View>
+              <Text style={styles.formatLabel}>Student information category</Text>
+              <View style={styles.actions}>{universityCategories.map((category) => <Pressable key={category.value} accessibilityRole="radio" accessibilityLabel={`Information category: ${category.label}`} accessibilityState={{ checked: universityCategory(form.category)?.value === category.value, disabled: !editable }} disabled={!editable} onPress={() => patchForm('category', category.value)} style={[styles.filterButton, universityCategory(form.category)?.value === category.value && styles.filterButtonSelected]}><Text style={[styles.filterText, universityCategory(form.category)?.value === category.value && styles.filterTextSelected]}>{category.label}</Text></Pressable>)}</View>
+              <Text style={styles.helper}>{universityCategory(form.category)?.description} Eligible published entries appear in the matching Student category.</Text>
+            </View> : !announcementView ? <FormField label="Category" accessibilityLabel="Category" editable={editable} onChangeText={(value) => patchForm('category', value)} value={form.category} /> : null}
               <FormField label={isAnnouncement ? 'Announcement message' : 'Institutional content'} accessibilityLabel={isAnnouncement ? 'Announcement message' : 'Institutional content'} editable={editable} multiline onChangeText={(value) => patchForm('content', value)} style={styles.textArea} textAlignVertical="top" value={form.content} />
             </View>
 

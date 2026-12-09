@@ -1,5 +1,19 @@
 # TRAIL AI Desk — Project Decisions Register
 
+## Private concerns routed directly to the Office KBM (2026-12-09)
+
+Owner approved the proposed Student -> relevant Office's authorized KBM -> private replies/status flow, without routine Admin access to concern content, then requested implementation. This explicitly authorizes active assigned KBMs to handle concerns for their current Office in this feature; maintaining knowledge alone did not previously grant that permission. Students may read/reply only to their own concerns. Current Office handoffs transfer inbox handling to the new eligible assigned KBM; ended assignments/inactive parents revoke access. No new application role, Admin concern inbox or knowledge approval authority is introduced.
+
+Owner separately selected "90 days after closing (recommended)" for concern/reply retention. Implement saved/In progress/Closed in TRAIL, with a required KBM closing explanation and confirmation. Closing is terminal; further assistance requires a new concern. Open concerns remain retained until closed. Closed records become unreadable at closedAt + 90 days, and a BSON Date TTL index schedules deletion of the entire private record. Backup/operator retention is not automatically purged or certified. Saved by TRAIL is not official university acknowledgment/resolution. No institutional dispatch, external AI disclosure, email notification or attachment workflow is approved by this batch.
+
+This is an owner-approved local D-009/FR-020-FR-023 implementation checkpoint, not live Atlas/browser acceptance or phase advancement. Existing institutional knowledge governance and its separately documented review gap remain unchanged. See TESTING.md for actual evidence and next manual checks.
+
+## Shared collection with separate KBM destinations (2026-12-09)
+
+Owner approved the supplied two-module architecture and authorized local implementation. Knowledge Base and University Information share knowledge_sources/knowledge_versions, distinguished by saved contentType; eligible university entries can feed both Student browsing and chatbot retrieval, while knowledge entries feed chatbot retrieval. Announcements remain separate. Preserve missing-field compatibility without automatic database mutation. Do not infer independent review, provider readiness, a migration authorization or phase acceptance from this routing decision.
+
+The existing direct Office publication implementation is retained in this narrow batch. It does not satisfy the latest AGENTS independent-review instruction; that conflict remains open and is not superseded by this destination decision. Historical governance entries below are retained as history.
+
 ## Scoped Admin journal implementation choice (2026-12-09)
 
 Owner approved Admin account, password assistance, office and assignment logging; knowledge/announcement management remains excluded. The implementation uses a dedicated `adminActivityLogs` collection and a real-Admin-only read API, with server-assigned events and minimal opaque targets. Existing business services remain authoritative. A majority-acknowledged intent precedes execution; separate result finalization records success/rejected/unconfirmed without pretending to be atomic across databases and email. Failure to finalize cannot discard a successful one-time credential response. No-op status/assignment success is described truthfully, and no old activity is invented.

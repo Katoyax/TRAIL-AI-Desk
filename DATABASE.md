@@ -1,5 +1,25 @@
 # TRAIL AI Desk — Database and Persistence Reference
 
+## Private concerns collection and retention (2026-12-09)
+
+Implemented a separate concerns collection through server/src/db/concern-store.mjs. Each record has a server UUID id; server-derived studentId/studentName; officeId/officeName snapshot; subject, supported category and private details; status/revision; ISO createdAt/updatedAt/closedAt; and embedded bounded reply/status events with author, role and timestamp. Submission and event retry references plus SHA-256 fingerprints stay internal. DTOs omit retry hashes, storage IDs and owner references; list projections omit body/history. Concern data is never a knowledge source/chunk or provider input.
+
+Startup code creates unique id and (studentId, submissionKey) indexes, Student/Office creation-cursor indexes and expiresAt TTL expireAfterSeconds=0. expiresAt is a BSON Date, assigned only when a KBM closes a concern, exactly 90 days after closing as selected by the owner. API reads exclude expired records before eventual TTL deletion. Open records have no TTL date and remain until closed. The single-record TTL removes its embedded private replies/status history; no content-bearing audit copy or Admin activity-log capture is added. Backup/log/operator deletion is outside this mechanism and not verified.
+
+Private operations require MongoDB transactions with majority write concern; no memory fallback. Transactions write concernRevision counters on active users and recipient/current offices plus the existing assignment scopeRevision, serializing access with deactivation/handoff. The active owner account and current assigned active KBM/Office are verified inside the transaction. A saved concern confirms storage by TRAIL only. No live Atlas write/index operation or migration was run in this checkpoint; earlier preview-only descriptions below are historical.
+
+## Typed knowledge_sources destinations (2026-12-09)
+
+New client-authored ordinary drafts save contentType=knowledge or university_information on the knowledge_sources root and each knowledge_versions metadata snapshot. Both modules share the existing collection, identifiers, Office scope and version/chunk lifecycle; no new collection, index, automatic backfill or live migration was added. A private edit or historical restore changes only the draft destination; public reads derive the destination from the exact active version snapshot until a separate eligible publication. Announcements continue using their dedicated collection.
+
+Missing contentType remains compatible without writes: University information, Policies, Procedures and Requirements map to university_information; other non-announcement categories map to knowledge. Explicit types override category. Unsupported explicit types are not silently inferred. New inputs reject unsupported types, university types outside the four categories and typed ordinary entries masquerading as announcements. The compatibility rule classifies destinations only; it never grants verification or publication eligibility. API callers omitting the new field remain supported. Live Atlas persistence was not exercised; see TESTING.md.
+
+## University Information uses existing knowledge records (2026-12-09)
+
+University Information introduces no new collection, migration, index, backfill or duplicated content. The focused KBM editor uses existing Office-owned knowledge_sources and immutable knowledge_versions; eligible publication continues using the existing exact-version indexing/lifecycle workflow. Category values are University information (displayed as About USTP), Policies, Procedures and Requirements. Their matching is trimmed/case-insensitive in the UI; no stored legacy category is rewritten or inferred from text.
+
+The Student board reads existing eligible public projections, including supported legacy records, and displays recorded publication/update dates. A new private title/category/content version cannot overwrite the public saved snapshot. Knowledge Base and the focused editor refer to the same source IDs/history; announcements retain their dedicated storage. Synthetic persistence/withdrawal/category checks passed; no live MongoDB save, index operation or durability verification was performed here.
+
 ## Dedicated Admin activity journal (2026-12-09)
 
 Local implementation adds `trail_db.adminActivityLogs`, separate from users, password requests, knowledge, announcements and conversations. Each event has server UUID id, UTC ISO occurredAt/completedAt, actor {id,name}, fixed category/action, allowlisted target {type,id,userId,officeId,active,status}, outcome and responseStatus. Optional fields are omitted. Targets retain opaque internal references, not Student names, emails, ID numbers, passwords, reset URLs, hashes, raw requests or free-text explanations. Non-UUID identifiers are reduced to bounded SHA-256 references. The Admin viewer uses Asia/Manila for dates.

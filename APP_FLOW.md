@@ -1,5 +1,29 @@
 # TRAIL AI Desk — Application Flows and Navigation
 
+## Student concerns directly to an Office KBM (2026-12-09)
+
+Real Student -> My Concerns -> New concern -> choose available Office -> subject/category/details -> Submit private concern -> display server-issued TRAIL reference after confirmed persistence. Refresh/filter/page owned history -> View concern -> read KBM replies -> Send reply while open. Student identity is bound to the account; no manually supplied name/email ownership. Duplicate or uncertain submissions reuse an existing concern/retry reference, never a fake ticket receipt. Explicit demo accounts retain preview-only behavior and cannot submit.
+
+Active assigned KBM -> Student Concerns -> current Office inbox -> select thread -> reply/mark In progress -> optionally choose Closed in TRAIL, explain closure and confirm. The thread then stops accepting replies, remains privately readable for 90 days and expires. Current Office handoffs transfer authorized handling; Admin manages accounts/assignments without a concern-content inbox. Saved/Closed in TRAIL are not official university acknowledgment/resolution. No notification delivery is implied; users refresh to check updates. Earlier prototype-only descriptions below are historical.
+
+## Shared content store with separate authoring screens (2026-12-09)
+
+KBM -> Knowledge Base -> manual entry or document-text preview -> private draft with contentType=knowledge. KBM -> University Information -> one of four campus categories -> private draft with contentType=university_information. Both save source records in knowledge_sources and exact snapshots in knowledge_versions. Each workspace lists only its own type, including Trash. An explicit historical restoration can restore the saved destination; the other editor clears and directs the manager to the matching menu.
+
+Student -> University Information requests contentType=university_information and displays eligible supported-category entries only. Chatbot retrieval continues across eligible knowledge from both destinations. Private saves do not publish. The latest AGENTS independent-review requirement remains an unresolved conflict with the existing direct Office publication implementation, not a control added by this change. Announcements remain separate. Earlier category-only/broad-list descriptions below are historical.
+
+## KBM Archived Content menu removal (2026-12-09)
+
+Owner removed Archived Content from the shared KBM menu. Dashboard, Knowledge Base, University Information, Announcements, My Profile, Settings and Logout keep their current behavior. No archive route, lifecycle operation or data deletion is introduced by this UI-only removal.
+
+## University Information authoring and browsing (2026-12-09)
+
+KBM -> University Information -> New university entry -> choose About USTP, Policies, Procedures or Requirements -> enter title, official supporting reference and institutional text (or use the existing private document-text preview) -> Save draft. The active assigned Office supplies issuingOffice. The focused list includes only these four category families from that Office, including its eligible draft Trash. Existing source/version/review/publication permissions and unsaved Save/Discard/Cancel decisions are reused. Saving does not publish.
+
+Student -> University Information loads the existing eligible public catalog, then filters the four supported categories into searchable cards. Search title, content, Office or category label; choose a category; View details shows full saved public text and its official source. Refresh/retry and distinct loading/empty/error states remain in the same Student frame. Announcements, Office directory and Academic Calendar are not mixed into this board. Procedures may also appear in the existing Procedures & requirements section because the same public record is reused.
+
+Opening /information without a section now correctly defaults to University Information; About / Help still requires its own selected section. Changed private metadata/content cannot relabel the previously published entry. Existing withdrawal and Office authorization gates remain authoritative. Live save/publication/browser journeys were not executed in this batch.
+
 ## Admin activity review (2026-12-09)
 
 Admin sidebar -> Activity Logs opens `/admin-activity-logs` inside the existing persistent Admin frame. The verified Admin session loads the newest 20 events. Apply category/result/date/Admin-reference filters, expand a row to inspect safe references, or Load more; Refresh restarts the list. Loading, empty and unavailable results are distinct. Session/filter replacement aborts prior reads and prevents stale events returning after logout. Student, KBM and demo sessions cannot access this page or its API.

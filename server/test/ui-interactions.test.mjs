@@ -9,6 +9,7 @@ const root = new URL('../../', import.meta.url);
 const uuid = '00000000-0000-4000-8000-000000000001';
 const student = { id: uuid, name: 'Synthetic Student', email: 'student@example.test', studentIdNumber: '00123', active: true };
 const source = (id, officeId = 'office-a') => ({ id, officeId, sourceType: 'office_verified_information', verificationStatus: 'pending_verification', title: id, content: 'Synthetic institutional content for testing.', issuingOffice: 'Synthetic Office', supportingReferenceUrl: 'https://example.test/reference', documentNumber: '', category: 'Test', draftStatus: 'draft', draftVersion: id + '-version', createdBy: 'manager', revision: 1 });
+const concern = (id = uuid) => ({ id, subject: 'TEST ONLY private concern', category: 'Documents', officeId: 'office-a', officeName: 'Synthetic Office', studentName: 'Synthetic Student', status: 'saved', createdAt: '2026-12-09T10:00:00Z', updatedAt: '2026-12-09T10:00:00Z', revision: 0, closedAt: null, expiresAt: null, details: 'Synthetic private concern text.', events: [] });
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 const settle = async () => { await new Promise((resolve) => setTimeout(resolve, 5)); };
 
@@ -47,6 +48,8 @@ async function screen(file, role, overrides = {}) {
   new Function('exports', ts.transpileModule(await readFile(new URL('src/constants/brand.ts', root), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(brandExports);
   const typographyExports = {};
   new Function('exports', 'require', ts.transpileModule(await readFile(new URL('src/constants/typography.ts', root), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(typographyExports, () => ({ Platform: { select: (values) => values.web } }));
+  const universityExports = {};
+  new Function('exports', ts.transpileModule(await readFile(new URL('src/services/university-information.ts', root), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(universityExports);
   const announcementExports = {};
   new Function('exports', ts.transpileModule(await readFile(new URL('src/services/announcements.ts', root), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText)(announcementExports);
   const jsx = (type, props) => ({ type, props: props ?? {} });
@@ -63,12 +66,16 @@ async function screen(file, role, overrides = {}) {
     '../components/desk-form': { DeskForm: 'DeskForm', FormButton: 'FormButton', formStyles: {} },
     '../components/ui-controls': { FormField: 'FormField', ActionButton: 'ActionButton', StatusBadge: 'StatusBadge' },
     '../components/source-card': { SourceCard: 'SourceCard' },
+    '../services/university-information': universityExports,
+    '../components/university-information-board': { __esModule: true, default: 'UniversityInformationBoard' },
     '../components/announcement-board': { __esModule: true, default: 'AnnouncementBoard' },
     '../components/student-resource-layout': { __esModule: true, default: 'StudentResourceLayout' },
     '../components/admin-workspace-layout': { __esModule: true, default: 'AdminWorkspaceLayout' },
     '../components/kbm-workspace-layout': { __esModule: true, default: 'KbmWorkspaceLayout' },
     '../components/office-content-workspace': { __esModule: true, default: 'OfficeContentWorkspace' },
     '../components/staff-profile': { __esModule: true, default: 'StaffProfile' },
+    '../components/concern-workspace': { __esModule: true, default: 'ConcernWorkspace' },
+    '../components/concern-preview': { __esModule: true, default: 'ConcernPreview' },
     '../data/demo-knowledge': { demoKnowledge: [] },
     '../components/desk-icon': { DeskIcon: 'Icon' },
     '../components/dashboard-ui': { DashboardError: 'DashboardError', DashboardNavItem: 'DashboardNavItem', MetricCard: 'MetricCard' },
@@ -82,6 +89,16 @@ async function screen(file, role, overrides = {}) {
     '../services/latest-request': gateExports,
     '../services/announcements': announcementExports,
     '../services/api': { ApiError },
+    '../services/concerns': {
+      concernCategories: ['Enrollment', 'Documents', 'Campus', 'Other'],
+      concernStatusLabels: { saved: 'Saved by TRAIL', in_progress: 'In progress', closed: 'Closed in TRAIL' },
+      concernRequestId: () => uuid,
+      listConcernOffices: async () => [{ id: 'office-a', name: 'Synthetic Office' }],
+      listConcerns: async () => ({ office: { id: 'office-a', name: 'Synthetic Office' }, items: [], nextCursor: null }),
+      getConcern: async () => concern(),
+      submitConcern: async () => ({ concern: concern(), duplicate: false, receipt: 'Saved by TRAIL. This does not confirm official university receipt.' }),
+      updateConcern: async () => ({ ...concern(), status: 'in_progress', revision: 1 }),
+    },
     '../services/document-import': { pickKnowledgeDocument: async () => null },
     '../services/auth': {
       useSession: () => env.session, getSession: () => env.session, validEmail: () => true, hasConfiguredApi: true, signOut: () => { env.session = null; },
@@ -160,6 +177,155 @@ const documentUpload = { filename: documentFixture.filename, mimeType: documentF
 const workspaceField = (tree, label) => nodes(tree).find((node) => node.type === 'FormField' && node.props.label === label).props;
 const boardProps = (tree) => nodes(tree).find((node) => node.type === 'AnnouncementBoard').props;
 const studentLayoutProps = (tree) => nodes(tree).find((node) => node.type === 'StudentResourceLayout').props;
+const universityEntry = (id, category = 'University information') => ({ id, title: 'TEST ONLY ' + id, category,
+  content: 'Synthetic public guidance.\n1. Read the official requirements.\n2. Contact the issuing Office.',
+  issuingOffice: 'Synthetic Registrar', dataStatus: 'verified', verificationStatus: 'verified', isActive: true,
+  metadata: { publicationMethod: 'office_manager_publication', publishedAt: '2026-12-07T16:00:00.000Z', publishedBy: 'synthetic-manager' } });
+const informationCards = (tree) => nodes(tree).filter((node) => node.type === 'ActionButton' && node.props.accessibilityLabel?.startsWith('View information:'));
+
+test('university cards search actual content, Office and category labels while excluding unrelated or ineligible entries', async () => {
+  const entries = [universityEntry('Overview'), universityEntry('Policy', 'Policies'), universityEntry('Procedure', 'Procedures'), universityEntry('Checklist', 'Requirements'),
+    universityEntry('Announcement', 'Announcements'), universityEntry('Office directory', 'Offices'),
+    { ...universityEntry('Chatbot policy', 'Policies'), contentType: 'knowledge' },
+    { ...universityEntry('Unknown type'), contentType: 'unexpected' },
+    { ...universityEntry('Private'), verificationStatus: 'draft', dataStatus: 'unverified' }, { ...universityEntry('Inactive'), isActive: false }];
+  const view = await screen('src/components/university-information-board.tsx', 'student', { props: { entries, loading: false, error: '', onRefresh() {} } });
+  let tree = view.render(); assert.equal(informationCards(tree).length, 4);
+  assert.doesNotMatch(text(tree), /TEST ONLY Announcement|TEST ONLY Private|TEST ONLY Inactive/);
+  button(tree, 'Category: Policies').onPress(); tree = view.render(); assert.equal(informationCards(tree).length, 1); assert.match(text(tree), /TEST ONLY Policy/);
+  button(tree, 'Category: All information').onPress(); tree = view.render();
+  for (const query of ['official requirements', 'synthetic registrar', 'About USTP']) {
+    workspaceField(tree, 'Search university information').onChangeText(query); tree = view.render();
+    assert.equal(informationCards(tree).length, query === 'About USTP' ? 1 : 4);
+  }
+  workspaceField(tree, 'Search university information').onChangeText('unmatched'); tree = view.render();
+  assert.match(text(tree), /No information matches your search/); button(tree, 'Clear search and filters').onPress(); tree = view.render();
+  assert.equal(informationCards(tree).length, 4); view.unmount();
+});
+
+test('university details preserve full plain text and source identity, and close on refresh, filtering or a replacement response', async () => {
+  const entry = universityEntry('Procedure', 'Procedures'); entry.content += '\n' + 'Synthetic long text. '.repeat(40);
+  let refreshes = 0;
+  const view = await screen('src/components/university-information-board.tsx', 'student', { width: 390, props: { entries: [entry], loading: false, error: '', onRefresh() { refreshes++; } } });
+  let tree = view.render(); assert.ok(!text(tree).includes(entry.content));
+  button(tree, 'View information: TEST ONLY Procedure').onPress(); tree = view.render();
+  assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, true);
+  assert.equal(nodes(tree).find((node) => node.type === 'SourceCard').props.source, entry);
+  assert.ok(nodes(tree).some((node) => node.props.selectable && node.props.children === entry.content));
+  assert.match(text(tree), /Published Dec 8, 2026/);
+  button(tree, 'Close details').onPress(); tree = view.render(); assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+  button(tree, 'View information: TEST ONLY Procedure').onPress(); view.render();
+  view.env.props = { ...view.env.props, entries: [{ ...entry, content: 'A newer public response' }] }; tree = view.render();
+  assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false, 'old details cannot outlive the response they came from');
+  button(tree, 'View information: TEST ONLY Procedure').onPress(); tree = view.render();
+  button(tree, 'Category: Policies').onPress(); tree = view.render(); assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false);
+  button(tree, 'Category: All information').onPress(); tree = view.render();
+  button(tree, 'View information: TEST ONLY Procedure').onPress(); tree = view.render();
+  button(tree, 'Refresh information').onPress(); tree = view.render(); assert.equal(refreshes, 1);
+  assert.equal(nodes(tree).find((node) => node.type === 'Modal').props.visible, false); view.unmount();
+});
+
+test('university board distinguishes loading, failed, empty and explicitly unverified demo responses', async () => {
+  let retries = 0;
+  const view = await screen('src/components/university-information-board.tsx', 'student', { props: { entries: [], loading: true, error: '', onRefresh() { retries++; } } });
+  let tree = view.render(); assert.ok(nodes(tree).some((node) => node.type === 'Spinner'));
+  view.env.props = { ...view.env.props, loading: false, error: 'Synthetic information outage' }; tree = view.render();
+  assert.match(text(tree), /Synthetic information outage/); button(tree, 'Try again').onPress(); assert.equal(retries, 1);
+  view.env.props = { ...view.env.props, error: '' }; tree = view.render(); assert.match(text(tree), /No published university information available/);
+  const entry = { ...universityEntry('Sample'), dataStatus: 'demo_unverified', verificationStatus: 'pending_verification', demo: true };
+  view.env.props = { ...view.env.props, entries: [entry], demo: false }; tree = view.render(); assert.equal(informationCards(tree).length, 0);
+  view.env.props = { ...view.env.props, demo: true }; tree = view.render(); assert.equal(informationCards(tree).length, 1);
+  assert.match(text(tree), /Sample entries are unverified/); assert.equal(button(tree, 'Refresh information').disabled, true); view.unmount();
+});
+
+test('Student university page loads the existing eligible catalog and discards stale sessions and refresh responses', async () => {
+  const pending = deferred(); const calls = []; let count = 0;
+  const view = await screen('src/app/information.tsx', 'student', { modules: { '../services/knowledge': {
+    listKnowledge: async (category, signal, contentType) => { calls.push([category, contentType]); return ++count === 1 ? pending.promise : [universityEntry('Current', 'Policies')]; },
+  } } });
+  let tree = view.render(); let board = nodes(tree).find((node) => node.type === 'UniversityInformationBoard').props;
+  assert.equal(board.loading, true); board.onRefresh(); tree = await ready(view);
+  pending.resolve([universityEntry('Stale')]); tree = await ready(view);
+  board = nodes(tree).find((node) => node.type === 'UniversityInformationBoard').props;
+  assert.deepEqual(board.entries.map((entry) => entry.id), ['Current']); assert.deepEqual(calls, [[undefined, 'university_information'], [undefined, 'university_information']]);
+  view.env.session = { ...view.env.session, token: 'replacement-session' }; tree = view.render();
+  assert.deepEqual(nodes(tree).find((node) => node.type === 'UniversityInformationBoard').props.entries, []); view.unmount();
+});
+
+test('KBM University Information route creates Office-bound categorized drafts through the existing knowledge API', async () => {
+  const wrapper = await screen('src/app/kb-university-information.tsx', 'knowledge_manager');
+  assert.equal(wrapper.render().props.initialView, 'university'); wrapper.unmount();
+  const saved = [];
+  const view = await workspace({ props: { initialView: 'university' }, sources: [source('Other'), { ...source('Policy'), category: 'Policies' }, { ...source('Announcement'), category: 'Announcements' }], modules: { '../services/knowledge': {
+    createKnowledgeManagerSource: async (input) => { saved.push(input); return { ...source('Created'), ...input, draftStatus: 'draft' }; },
+  } } });
+  let tree = await ready(view); await settle(); tree = view.render();
+  assert.equal(tree.type, 'KbmWorkspaceLayout'); assert.equal(tree.props.section, 'university');
+  assert.deepEqual(nodes(tree).filter((node) => node.props.accessibilityLabel?.startsWith('Open university entry:')).map((node) => node.props.accessibilityLabel), ['Open university entry: Policy']);
+  assert.equal(workspaceField(tree, 'Issuing office').value, 'Synthetic Office'); assert.equal(workspaceField(tree, 'Issuing office').editable, false);
+  workspaceField(tree, 'Document title').onChangeText('TEST ONLY university procedure'); tree = view.render();
+  workspaceField(tree, 'Official supporting reference URL').onChangeText('https://www.ustp.edu.ph/'); tree = view.render();
+  workspaceField(tree, 'Institutional content').onChangeText('Synthetic public procedure for isolated tests only.'); tree = view.render();
+  button(tree, 'Information category: Procedures').onPress(); tree = view.render();
+  button(tree, 'Save draft').onPress(); await settle(); tree = view.render();
+  assert.equal(saved.length, 1); assert.equal(saved[0].category, 'Procedures'); assert.equal(saved[0].issuingOffice, 'Synthetic Office');
+  assert.equal(saved[0].contentType, 'university_information');
+  assert.match(text(tree), /saved as a private draft/); assert.equal(saved[0].isActive, undefined);
+  tree.props.onNavigate('/kb-announcements'); tree = view.render();
+  assert.equal(view.env.pushes.at(-1), '/kb-announcements'); view.unmount();
+});
+
+test('KBM University Information preserves dirty navigation decisions and rejects a mismatched source detail', async () => {
+  const view = await workspace({ props: { initialView: 'university' }, sources: [{ ...source('Policy'), category: 'Policies' }], modules: { '../services/knowledge': {
+    getKnowledgeManagerSource: async () => ({ ...source('Policy'), category: 'Announcements' }),
+  } } });
+  let tree = await ready(view); await settle(); tree = view.render();
+  button(tree, 'Open university entry: Policy').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /outside University Information/); assert.equal(workspaceField(tree, 'Document title').value, '');
+  workspaceField(tree, 'Document title').onChangeText('Unsaved university draft'); tree = view.render();
+  tree.props.onNavigate('/knowledge-source-management'); tree = view.render();
+  assert.match(text(tree), /Unsaved draft changes/); button(tree, 'Cancel switching').onPress(); tree = view.render();
+  assert.equal(workspaceField(tree, 'Document title').value, 'Unsaved university draft'); assert.deepEqual(view.env.pushes, []);
+  tree.props.onNavigate('/knowledge-source-management'); tree = view.render(); button(tree, 'Discard and continue').onPress();
+  assert.deepEqual(view.env.pushes, ['/knowledge-source-management']); view.unmount();
+});
+
+test('KBM content menus remain distinct even when entries share a category, and new knowledge saves keep their destination', async () => {
+  const sources = [{ ...source('Chatbot'), category: 'Policies', contentType: 'knowledge' },
+    { ...source('Portal'), category: 'Policies', contentType: 'university_information' }];
+  const saved = [];
+  const view = await workspace({ sources, modules: { '../services/knowledge': {
+    createKnowledgeManagerSource: async (input) => { saved.push(input); return { ...source('Created'), ...input }; },
+  } } });
+  let tree = await ready(view); await settle(); tree = view.render();
+  assert.match(text(tree), /Chatbot/); assert.doesNotMatch(text(tree), /Portal/);
+  workspaceField(tree, 'Document title').onChangeText('TEST ONLY chatbot policy'); tree = view.render();
+  workspaceField(tree, 'Issuing office').onChangeText('Synthetic Office'); tree = view.render();
+  workspaceField(tree, 'Official supporting reference URL').onChangeText('https://www.ustp.edu.ph/'); tree = view.render();
+  workspaceField(tree, 'Institutional content').onChangeText('Synthetic scholarship policy for isolated testing.'); tree = view.render();
+  workspaceField(tree, 'Category').onChangeText('Policies'); tree = view.render();
+  button(tree, 'Save draft').onPress(); await settle(); tree = view.render();
+  assert.equal(saved.length, 1); assert.equal(saved[0].contentType, 'knowledge'); assert.equal(saved[0].category, 'Policies');
+  assert.match(text(tree), /saved as a private draft/); view.unmount();
+  const university = await workspace({ props: { initialView: 'university' }, sources });
+  let portalTree = await ready(university); await settle(); portalTree = university.render();
+  assert.match(text(portalTree), /Portal/); assert.doesNotMatch(text(portalTree), /Chatbot/); university.unmount();
+});
+
+test('restoring a historical destination clears the other editor and directs the KBM to the matching menu', async () => {
+  const view = await workspace({ modules: { '../services/knowledge': {
+    getKnowledgeManagerVersion: async () => ({ id: 'old', version: 1, metadata: { title: 'Historical portal entry', contentType: 'university_information' }, content: 'Synthetic historical content', verificationStatus: 'draft', restorable: true }),
+    restoreKnowledgeManagerVersion: async () => ({ ...source('A'), category: 'Policies', contentType: 'university_information' }),
+  } } });
+  let tree = await ready(view); button(tree, 'Open knowledge source: A').onPress(); await settle(); tree = view.render();
+  button(tree, 'View version 1').onPress(); await settle(); tree = view.render();
+  button(tree, 'Restore as New Version').onPress(); tree = view.render();
+  button(tree, 'Confirm restoration').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Open its University Information menu/);
+  assert.equal(workspaceField(tree, 'Document title').value, '');
+  assert.equal(nodes(tree).some((node) => node.props.accessibilityLabel === 'Open knowledge source: A'), false);
+  view.unmount();
+});
 
 test('Admin activity viewer keeps its frame, truthful empty state and applies exact filters only on request', async () => {
   const calls = [];
@@ -341,16 +507,17 @@ test('every Student information section keeps the same navigation frame and its 
     assert.equal(studentLayoutProps(tree).activeSection, section);
     assert.equal(studentLayoutProps(tree).title, section);
     if (category === 'Announcements') assert.deepEqual(boardProps(tree).entries.map((entry) => entry.id), ['Announcements']);
+    else if (category === 'University information') assert.ok(nodes(tree).some((node) => node.type === 'UniversityInformationBoard'));
     else if (category) assert.equal(nodes(tree).find((node) => node.type === 'SourceCard').props.source.category, category);
     else assert.match(text(tree), /What TRAIL can help with/);
     assert.doesNotMatch(text(tree), /Information desk/);
   }
-  assert.deepEqual(calls, ['University information', 'Offices', 'Procedures', 'Academic calendar', 'Announcements']);
+  assert.deepEqual(calls, [undefined, 'Offices', 'Procedures', 'Academic calendar', 'Announcements']);
 });
 
 test('Student resource loading, failure and retry keep the shared sidebar frame', async (t) => {
   const pending = deferred(); let calls = 0;
-  const view = await screen('src/app/information.tsx', 'student', { params: { section: 'University information' }, modules: { '../services/knowledge': {
+  const view = await screen('src/app/information.tsx', 'student', { params: { section: 'Offices' }, modules: { '../services/knowledge': {
     listKnowledge: () => ++calls === 1 ? pending.promise : Promise.resolve([]),
   } } });
   t.after(() => view.unmount());
@@ -358,7 +525,7 @@ test('Student resource loading, failure and retry keep the shared sidebar frame'
   assert.equal(tree.type, 'StudentResourceLayout');
   assert.ok(nodes(tree).some((node) => node.type === 'Spinner'));
   pending.reject(new Error('Synthetic information failure')); await settle(); tree = view.render();
-  assert.equal(studentLayoutProps(tree).activeSection, 'University information');
+  assert.equal(studentLayoutProps(tree).activeSection, 'Offices');
   assert.match(text(tree), /Synthetic information failure/);
   button(tree, 'Try again').onPress(); view.render(); await settle(); tree = view.render();
   assert.equal(tree.type, 'StudentResourceLayout');
@@ -423,7 +590,7 @@ test('shared Student frame delegates local account/chat actions and blocks a new
 });
 
 test('My Concerns keeps the shared frame and truthful preview-only wording through preview and edit', async () => {
-  const view = await screen('src/app/ticket.tsx', 'student');
+  const view = await screen('src/components/concern-preview.tsx', 'student');
   let tree = view.render();
   assert.equal(studentLayoutProps(tree).activeSection, 'My concerns');
   assert.equal(studentLayoutProps(tree).scroll, false);
@@ -438,6 +605,116 @@ test('My Concerns keeps the shared frame and truthful preview-only wording throu
   assert.equal(nodes(tree).find((node) => node.props.accessibilityLabel === 'Concern details').props.value, 'Synthetic preview only.');
   assert.equal(view.env.pushes.length, 0);
   view.unmount();
+});
+
+test('concern routes keep demos on preview and real accounts inside the matching shared workspace', async () => {
+  const route = await screen('src/app/ticket.tsx', 'student');
+  assert.equal(route.render().type, 'ConcernWorkspace');
+  route.env.session.demo = true; assert.equal(route.render().type, 'ConcernPreview'); route.unmount();
+  const manager = await screen('src/app/kb-concerns.tsx', 'knowledge_manager');
+  assert.equal(manager.render().props.manager, true); manager.unmount();
+  const view = await screen('src/components/concern-workspace.tsx', 'student');
+  const tree = await ready(view);
+  assert.equal(tree.type, 'StudentResourceLayout'); assert.match(text(tree), /not official university receipt/);
+  assert.match(text(tree), /90 days/); assert.match(text(tree), /No concerns match/);
+  assert.ok(button(tree, 'Submit private concern')); view.unmount();
+});
+
+test('private concern submission validates input, blocks repeat clicks and preserves its retry reference after an uncertain save', async () => {
+  const wait = deferred(); const calls = []; let ids = 0;
+  const view = await screen('src/components/concern-workspace.tsx', 'student', { modules: { '../services/concerns': {
+    concernRequestId: () => 'retry-' + ++ids,
+    submitConcern: async (input) => { calls.push(input); if (calls.length === 1) return wait.promise; return { concern: concern(), receipt: 'Saved by TRAIL. This does not confirm official university receipt.', duplicate: false }; },
+  } } });
+  let tree = await ready(view); button(tree, 'Submit private concern').onPress(); tree = view.render();
+  assert.match(text(tree), /Choose an Office/); assert.equal(calls.length, 0);
+  button(tree, 'Send to Office: Synthetic Office').onPress(); tree = view.render();
+  workspaceField(tree, 'Subject').onChangeText('TEST ONLY certificate request'); tree = view.render();
+  workspaceField(tree, 'Concern details').onChangeText('Synthetic private concern details.'); tree = view.render();
+  const submit = button(tree, 'Submit private concern').onPress; submit(); submit(); assert.equal(calls.length, 1);
+  wait.reject(new Error('Synthetic lost acknowledgement')); await settle(); tree = view.render();
+  assert.match(text(tree), /Check your history/); assert.equal(workspaceField(tree, 'Concern details').value, 'Synthetic private concern details.');
+  button(tree, 'Submit private concern').onPress(); await settle(); tree = view.render();
+  assert.equal(calls.length, 2); assert.equal(ids, 1); assert.equal(calls[0].submissionKey, calls[1].submissionKey);
+  assert.match(text(tree), /Saved by TRAIL/); assert.match(text(tree), /TRAIL reference/); assert.doesNotMatch(text(tree), /Prototype only/); view.unmount();
+});
+
+test('Office KBM updates require closure confirmation, preserve the common frame and show recorded replies and expiry', async () => {
+  const calls = []; const wait = deferred();
+  const view = await screen('src/components/concern-workspace.tsx', 'knowledge_manager', { props: { manager: true }, modules: { '../services/concerns': {
+    listConcerns: async () => ({ office: { id: 'office-a', name: 'Synthetic Office' }, items: [concern()], nextCursor: null }),
+    updateConcern: async (...args) => { calls.push(args); return wait.promise; },
+  } } });
+  let tree = await ready(view); assert.equal(tree.type, 'KbmWorkspaceLayout'); assert.equal(tree.props.section, 'concerns');
+  button(tree, 'View concern: TEST ONLY private concern').onPress(); await settle(); tree = view.render();
+  workspaceField(tree, 'Reply or closing explanation').onChangeText('Synthetic closing explanation.'); tree = view.render();
+  button(tree, 'Set status: Closed in TRAIL').onPress(); tree = view.render();
+  button(tree, 'Save Office update').onPress(); tree = view.render(); assert.equal(calls.length, 0);
+  assert.match(text(tree), /90 days after closing/);
+  button(tree, 'Cancel closing').onPress(); tree = view.render();
+  button(tree, 'Save Office update').onPress(); tree = view.render();
+  const confirm = button(tree, 'Confirm close in TRAIL').onPress; confirm(); confirm(); assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], true); assert.equal(calls[0][2].status, 'closed'); assert.equal(calls[0][2].expectedRevision, 0);
+  wait.resolve({ ...concern(), status: 'closed', revision: 1, expiresAt: '2027-03-09T10:00:00Z', events: [{ id: 'reply', actorRole: 'knowledge_manager', actorName: 'Synthetic KBM', at: '2026-12-09T10:00:00Z', body: 'Synthetic closing explanation.', status: 'closed' }] });
+  await settle(); tree = view.render(); assert.match(text(tree), /Synthetic closing explanation/); assert.match(text(tree), /not a statement of official university resolution/);
+  assert.equal(nodes(tree).some((node) => node.props.label === 'Save Office update'), false); view.unmount();
+});
+
+test('concern details and unsaved text cannot reappear after a replacement session or out-of-order selection', async () => {
+  const stale = deferred(); let reads = 0;
+  const view = await screen('src/components/concern-workspace.tsx', 'student', { modules: { '../services/concerns': {
+    listConcerns: async () => ({ items: [concern('old'), { ...concern('current'), subject: 'TEST ONLY current concern' }], nextCursor: null }),
+    getConcern: async () => ++reads === 1 ? stale.promise : { ...concern('current'), details: 'Current synthetic private content' },
+  } } });
+  let tree = await ready(view); button(tree, 'View concern: TEST ONLY private concern').onPress(); tree = view.render();
+  button(tree, 'View concern: TEST ONLY current concern').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Current synthetic private content/);
+  stale.resolve({ ...concern('old'), details: 'STALE PRIVATE CONTENT' }); await settle(); tree = view.render(); assert.doesNotMatch(text(tree), /STALE PRIVATE CONTENT/);
+  workspaceField(tree, 'Your reply').onChangeText('Unsaved private reply'); tree = view.render();
+  view.env.session = { ...view.env.session, token: 'replacement-token' }; tree = view.render();
+  assert.doesNotMatch(text(tree), /Current synthetic private content|Unsaved private reply/); await settle(); tree = view.render();
+  assert.equal(workspaceField(tree, 'Concern details').value, ''); view.unmount();
+});
+
+test('concern workspace keeps failures truthful, supports retry and preserves pending replies before KBM navigation', async () => {
+  let fail = true;
+  const view = await screen('src/components/concern-workspace.tsx', 'knowledge_manager', { props: { manager: true }, modules: { '../services/concerns': {
+    listConcerns: async () => { if (fail) throw new Error('Synthetic concern service unavailable'); return { office: { id: 'office-a', name: 'Synthetic Office' }, items: [concern()], nextCursor: null }; },
+  } } });
+  let tree = await ready(view); assert.equal(tree.type, 'KbmWorkspaceLayout'); assert.match(text(tree), /Synthetic concern service unavailable/);
+  fail = false; button(tree, 'Refresh concerns').onPress(); tree = await ready(view);
+  button(tree, 'View concern: TEST ONLY private concern').onPress(); await settle(); tree = view.render();
+  workspaceField(tree, 'Reply or closing explanation').onChangeText('Unsaved private reply'); tree = view.render();
+  tree.props.onNavigate('/kb-announcements'); tree = view.render(); assert.match(text(tree), /Keep your unsaved text/); assert.deepEqual(view.env.pushes, []);
+  button(tree, 'Keep writing').onPress(); tree = view.render(); assert.equal(workspaceField(tree, 'Reply or closing explanation').value, 'Unsaved private reply');
+  tree.props.onNavigate('/kb-announcements'); tree = view.render(); button(tree, 'Discard unsaved text and continue').onPress();
+  assert.deepEqual(view.env.pushes, ['/kb-announcements']); view.unmount();
+});
+
+test('concern pagination cannot merge an old Office inbox into a newly assigned KBM Office', async () => {
+  let calls = 0;
+  const view = await screen('src/components/concern-workspace.tsx', 'knowledge_manager', { props: { manager: true }, modules: { '../services/concerns': {
+    listConcerns: async () => ++calls === 1 ? { office: { id: 'office-a', name: 'Synthetic Office' }, items: [concern()], nextCursor: 'next' } : { office: { id: 'office-b', name: 'New Office' }, items: [{ ...concern('new'), subject: 'NEW OFFICE CONCERN', officeId: 'office-b', officeName: 'New Office' }], nextCursor: null },
+  } } });
+  let tree = await ready(view); button(tree, 'View concern: TEST ONLY private concern').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Synthetic private concern text/);
+  button(tree, 'Load more concerns').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Office assignment changed/); assert.match(text(tree), /NEW OFFICE CONCERN/);
+  assert.doesNotMatch(text(tree), /Synthetic private concern text|TEST ONLY private concern/); view.unmount();
+});
+
+test('a failed concern refresh retains the unsent reply and allows a safe detail retry without discarding text', async () => {
+  let reads = 0;
+  const view = await screen('src/components/concern-workspace.tsx', 'student', { modules: { '../services/concerns': {
+    listConcerns: async () => ({ items: [concern()], nextCursor: null }),
+    getConcern: async () => { if (++reads === 2) throw new Error('Synthetic interrupted refresh'); return concern(); },
+  } } });
+  let tree = await ready(view); button(tree, 'View concern: TEST ONLY private concern').onPress(); await settle(); tree = view.render();
+  workspaceField(tree, 'Your reply').onChangeText('Keep this synthetic unsent reply'); tree = view.render();
+  button(tree, 'Refresh this concern').onPress(); await settle(); tree = view.render();
+  assert.match(text(tree), /Synthetic interrupted refresh/);
+  button(tree, 'Retry concern details').onPress(); await settle(); tree = view.render();
+  assert.equal(workspaceField(tree, 'Your reply').value, 'Keep this synthetic unsent reply'); view.unmount();
 });
 
 test('Student desk accepts only known route panels and keeps ordinary panel navigation working', async () => {
@@ -1208,7 +1485,7 @@ test('Admin management links preserve real routes and selected Student remains v
 });
 
 test('KBM Student/Admin-style menu keeps sections selected, replaces routes and marks unfinished sections Planned', async () => {
-  const destinations = [['dashboard', 'Dashboard', '/kb-manager-dashboard'], ['knowledge', 'Knowledge Base', '/knowledge-source-management'], ['announcements', 'Announcements', '/kb-announcements'], ['profile', 'My Profile', { pathname: '/kb-manager-dashboard', params: { panel: 'profile' } }]];
+  const destinations = [['dashboard', 'Dashboard', '/kb-manager-dashboard'], ['knowledge', 'Knowledge Base', '/knowledge-source-management'], ['university', 'University Information', '/kb-university-information'], ['announcements', 'Announcements', '/kb-announcements'], ['concerns', 'Student Concerns', '/kb-concerns'], ['profile', 'My Profile', { pathname: '/kb-manager-dashboard', params: { panel: 'profile' } }]];
   for (const width of [1280, 390]) {
     for (const [section, selected] of destinations) {
       const view = await screen('src/components/kbm-workspace-layout.tsx', 'knowledge_manager', { width, props: { section, children: 'Synthetic workspace' } });
@@ -1216,7 +1493,8 @@ test('KBM Student/Admin-style menu keeps sections selected, replaces routes and 
       assert.equal(button(tree, selected).accessibilityState.selected, true);
       assert.equal(nodes(tree).some((node) => ['Upload Documents', 'Open announcement workspace'].includes(node.props.accessibilityLabel) || node.props.accessibilityLabel?.startsWith('Activity Logs')), false);
       button(tree, selected).onPress(); assert.equal(view.env.pushes.length, 0);
-      for (const label of ['Archived Content', 'Settings']) {
+      assert.equal(nodes(tree).some((node) => node.props.accessibilityLabel?.startsWith('Archived Content')), false);
+      for (const label of ['Settings']) {
         const planned = button(tree, `${label} — Planned`);
         assert.equal(planned.disabled, true); assert.equal(planned.onPress, undefined);
       }
@@ -1312,7 +1590,7 @@ test('KBM knowledge and announcement routes keep separate lists and uploading st
       assert.doesNotMatch(text(tree), /Source format|Knowledge Source Management/);
       assert.ok(button(tree, 'New announcement'));
     } else {
-      assert.equal(workspaceField(tree, 'Category').value, 'University information');
+      assert.equal(workspaceField(tree, 'Category').value, 'General information');
       assert.equal(nodes(tree).some((node) => node.props.label === 'New announcement'), false);
     }
     assert.equal(nodes(tree).some((node) => node.props.label === 'Upload PDF or Word'), initialView !== 'announcements');

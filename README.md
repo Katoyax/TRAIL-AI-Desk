@@ -1,5 +1,21 @@
 # TRAIL AI Desk
 
+## Current local update: private Student concerns (2026-12-09)
+
+Real Students can use My Concerns to submit privately to an available Office, view their own history and reply. The currently assigned active Office KBM handles the thread from the new Student Concerns tab; Admin has no routine concern-detail access. Statuses are Saved by TRAIL, In progress and Closed in TRAIL. Closed concerns/replies expire after the owner-selected 90 days; open threads remain until closed. These labels do not claim official university receipt or resolution.
+
+Source code uses a separate concerns collection, transactional ownership/Office checks, retry/duplicate safeguards and startup TTL/index definitions. Concerns stay outside institutional knowledge and AI-provider requests. Explicit demo keeps the temporary preview. Restarting the backend against an authorized database initializes the new indexes; no live database operation was performed here. See TESTING.md for current checks and a safe end-to-end testing checklist.
+
+## Current local update: separate KBM content destinations (2026-12-09)
+
+Knowledge Base prepares university evidence for chatbot answers. University Information prepares the four-category browsable Student portal and can also support chatbot answers. Both use knowledge_sources with saved contentType and immutable version snapshots; new screens no longer list each other's entries just because categories overlap. Existing missing-type entries use category-based compatibility without migration. Announcements keep their dedicated collection.
+
+These are local implementation changes, not verified live MongoDB/Gemini operation. Existing direct Office publication still lacks the independent KBM review required by AGENTS; that governance gap remains open. See TESTING.md for actual verification, limits and manual checking steps.
+
+## University Information portal (2026-12-09)
+
+KBMs now have a University Information sidebar tab for Office-owned entries in About USTP, Policies, Procedures and Requirements. It reuses the existing knowledge records, official-reference fields, private drafts, saved history and publication controls. Eligible published entries appear in the Student University Information page as searchable category cards with full details and official sources. The general Knowledge Base still includes these same records, so they need not be entered twice. Announcements remain separate. No database migration or new environment setting is needed; current synthetic checks and pending rendered/live acceptance are recorded in TESTING.md.
+
 ## Current local progress: Admin activity review (2026-12-09)
 
 Real Admin sessions now have an Activity Logs page for new account, password assistance, office and assignment operations. Storage uses `adminActivityLogs` in the configured trail_db database. Read-only filters/details use Manila dates and exclude credentials and Student profiles. Knowledge/announcements remain outside this log. Existing backend startup initializes the new indexes; no separate log-start command or historic migration is needed. Live persistence and rendered acceptance are not claimed here; see TESTING.md, API.md and DATABASE.md for verification and intent/result uncertainty limits.

@@ -34,6 +34,85 @@ test('direct publication indexes exact saved content, preserves version and prev
   assert.equal(f.connection.collections.get('knowledge_chunks').length, 1);
 });
 
+test('university portal categories use exact published versions and retain Office isolation and withdrawal gates', async () => {
+  const f = await setup();
+  for (const category of ['University information', 'Policies', 'Procedures', 'Requirements']) {
+    const draft = await f.manager.create(f.actor, { ...input, category, title: 'TEST ONLY ' + category });
+    assert.equal((await f.publicStore.list()).some((entry) => entry.id === draft.id), false);
+    const published = await f.publish(draft);
+    assert.equal((await f.publicStore.list()).find((entry) => entry.id === draft.id).category, category);
+    await assert.rejects(f.manager.get({ id: randomUUID(), role: 'knowledge_manager' }, draft.id), { status: 403 });
+    const revision = await f.manager.publication(f.actor, published.id, 'revise', { expectedRevision: published.revision, confirmed: true });
+    const privateDraft = await f.manager.update(f.actor, draft.id, { title: 'TEST ONLY private edit', category: 'Policies', expectedRevision: revision.revision });
+    const visible = (await f.publicStore.list()).find((entry) => entry.id === draft.id);
+    assert.equal(visible.category, category); assert.equal(visible.title, 'TEST ONLY ' + category);
+    await f.manager.publication(f.actor, draft.id, 'unpublish', { expectedRevision: privateDraft.revision, confirmed: true, reason: 'Synthetic withdrawal for test' });
+    assert.equal((await f.publicStore.list()).some((entry) => entry.id === draft.id), false);
+  }
+});
+
+test('shared storage separates portal entries from chatbot knowledge using exact published content types', async () => {
+  const f = await setup();
+  const knowledge = await f.manager.create(f.actor, { ...input, category: 'Policies', contentType: 'knowledge' });
+  const university = await f.manager.create(f.actor, { ...input, category: 'Policies', contentType: 'university_information', issuingOffice: 'Untrusted client office' });
+  assert.equal(university.issuingOffice, f.connection.collections.get('offices')[0].name);
+  assert.equal(university.contentType, 'university_information');
+  assert.deepEqual(await f.publicStore.list({ contentType: 'university_information' }), []);
+  assert.equal((await f.publicStore.searchChunks('scholarship handbook')).records.length, 0);
+  const published = await f.publish(university);
+  await f.publish(knowledge);
+  assert.equal(f.connection.collections.get('knowledge_sources').filter((source) => [knowledge.id, university.id].includes(source._id)).length, 2);
+  assert.deepEqual((await f.publicStore.list({ contentType: 'university_information' })).map((item) => item.id), [university.id]);
+  assert.deepEqual((await f.publicStore.list({ contentType: 'knowledge' })).map((item) => item.id), [knowledge.id]);
+  assert.deepEqual(new Set((await f.publicStore.searchChunks('scholarship handbook')).records.map((item) => item.contentType)), new Set(['knowledge', 'university_information']));
+  const revision = await f.manager.publication(f.actor, university.id, 'revise', { expectedRevision: published.revision, confirmed: true });
+  const changed = await f.manager.update(f.actor, university.id, { expectedRevision: revision.revision, contentType: 'knowledge' });
+  assert.equal(changed.contentType, 'knowledge');
+  assert.equal((await f.publicStore.list({ contentType: 'university_information' }))[0].id, university.id, 'a private type change cannot relabel the active version');
+  await f.publish(changed);
+  assert.deepEqual(await f.publicStore.list({ contentType: 'university_information' }), []);
+  assert.equal((await f.publicStore.list({ contentType: 'knowledge' })).length, 2);
+  const current = await f.manager.get(f.actor, university.id);
+  const editable = await f.manager.publication(f.actor, university.id, 'revise', { expectedRevision: current.revision, confirmed: true });
+  const restored = await f.manager.restore(f.actor, university.id, university.draftVersion, { expectedRevision: editable.revision });
+  assert.equal(restored.contentType, 'university_information');
+  assert.deepEqual(await f.publicStore.list({ contentType: 'university_information' }), [], 'restoring the destination remains private until separately published');
+});
+
+test('content types reject invalid destinations and retain read-only legacy category compatibility', async () => {
+  const f = await setup();
+  assert.equal(f.source.contentType, 'university_information');
+  const before = structuredClone(f.connection.collections.get('knowledge_sources'));
+  await f.publicStore.list({ contentType: 'university_information' });
+  assert.deepEqual(f.connection.collections.get('knowledge_sources'), before);
+  for (const changes of [{ contentType: 'unexpected' }, { contentType: 'university_information', category: 'Other' }, { contentType: 'knowledge', category: 'Announcements' }]) {
+    await assert.rejects(f.manager.create(f.actor, { ...input, ...changes }), { status: 400 });
+  }
+  await assert.rejects(f.publicStore.list({ contentType: 'unexpected' }), { status: 400 });
+  const university = await f.manager.create(f.actor, { ...input, contentType: 'university_information' });
+  await assert.rejects(f.manager.update(f.actor, university.id, { expectedRevision: 0, category: 'Other' }), { status: 400 });
+});
+
+test('public HTTP content filter releases only the eligible published destination', async () => {
+  const f = await setup();
+  const university = await f.manager.create(f.actor, { ...input, contentType: 'university_information', category: 'Policies' });
+  const knowledge = await f.manager.create(f.actor, { ...input, contentType: 'knowledge', category: 'Policies' });
+  await f.manager.create(f.actor, { ...input, contentType: 'university_information', title: 'Private test draft' });
+  await f.publish(university); await f.publish(knowledge);
+  const server = createApiServer({ connection: f.connection, knowledgeStore: f.publicStore, logger, config: {} });
+  server.listen(0, '127.0.0.1'); await new Promise((resolve) => server.once('listening', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  try {
+    for (const [type, id] of [['university_information', university.id], ['knowledge', knowledge.id]]) {
+      const response = await fetch(base + '/api/knowledge?category=Policies&contentType=' + type);
+      assert.equal(response.status, 200);
+      const result = await response.json(); assert.deepEqual(result.items.map((item) => item.id), [id]);
+      assert.equal(result.items[0].contentType, type);
+    }
+    assert.equal((await fetch(base + '/api/knowledge?contentType=unexpected')).status, 400);
+  } finally { await new Promise((resolve) => server.close(resolve)); }
+});
+
 test('private revision retains published metadata and content until exact-version republishing', async () => {
   const f = await setup(); const one = await f.publish();
   const draft = await f.manager.publication(f.actor, one.id, 'revise', { expectedRevision: one.revision, confirmed: true });

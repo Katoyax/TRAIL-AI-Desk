@@ -39,7 +39,7 @@ export default function RootLayout() {
         <title>TRAIL AI Desk | USTP</title>
         <meta name="description" content="Your USTP university information companion. Be certain. Choose TRAIL." />
       </Head>
-      <StatusBar style={['/dashboard', '/ai-desk', '/information', '/ticket', '/admin-dashboard', '/admin-profile', '/admin-activity-logs', '/student-management', '/staff-management', '/password-requests', '/office-management', '/office-assignments', '/kb-manager-dashboard', '/knowledge-source-management', '/knowledge-document-upload', '/kb-announcements'].includes(pathname) ? 'dark' : 'light'} />
+      <StatusBar style={['/dashboard', '/ai-desk', '/information', '/ticket', '/admin-dashboard', '/admin-profile', '/admin-activity-logs', '/student-management', '/staff-management', '/password-requests', '/office-management', '/office-assignments', '/kb-manager-dashboard', '/knowledge-source-management', '/knowledge-document-upload', '/kb-announcements', '/kb-university-information', '/kb-concerns'].includes(pathname) ? 'dark' : 'light'} />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -88,6 +88,8 @@ export default function RootLayout() {
           <Stack.Screen name="knowledge-source-management" />
           <Stack.Screen name="knowledge-document-upload" />
           <Stack.Screen name="kb-announcements" />
+          <Stack.Screen name="kb-university-information" />
+          <Stack.Screen name="kb-concerns" />
         </Stack.Protected>
       </Stack>
     </>

@@ -21,7 +21,8 @@ export async function previewKnowledgeManagerDocument(upload: KnowledgeDocumentU
 
 export type SourceType = 'official_webpage' | 'official_pdf' | 'uploaded_document' | 'office_verified_information';
 export type PermanentRemovalReason = 'invalid_information' | 'unauthorized_information' | 'officially_withdrawn';
-export type KnowledgeSource = ChatSource & { id: string; content?: string; sourceType?: SourceType; contentHash?: string; lastCheckError?: string; lastAttemptedAt?: string; refreshStatus?: string };
+export type KnowledgeContentType = 'knowledge' | 'university_information';
+export type KnowledgeSource = ChatSource & { id: string; contentType?: KnowledgeContentType | 'announcement' | 'unknown'; content?: string; sourceType?: SourceType; contentHash?: string; lastCheckError?: string; lastAttemptedAt?: string; refreshStatus?: string };
 export type ManagerKnowledgeSource = {
   officeId: string | null;
   deletedAt?: string | null;
@@ -33,6 +34,7 @@ export type ManagerKnowledgeSource = {
   documentNumber: string;
   issuingOffice: string;
   category: string;
+  contentType?: KnowledgeContentType | 'announcement' | 'unknown';
   dateIssued?: string;
   effectiveFrom?: string;
   effectiveTo?: string;
@@ -65,6 +67,7 @@ export type ManagerSourceInput = {
   documentNumber?: string;
   issuingOffice: string;
   category?: string;
+  contentType?: KnowledgeContentType;
   announcementTopic?: string;
   dateIssued?: string;
   effectiveFrom?: string;
@@ -84,8 +87,10 @@ export type ManagerSourceVersion = {
   deletable?: boolean;
 };
 
-export async function listKnowledge(category?: string, signal?: AbortSignal) {
-  const result = await apiRequest<{ items: KnowledgeSource[] }>(`/api/knowledge${category ? `?category=${encodeURIComponent(category)}` : ''}`, { signal });
+// Reads eligible knowledge, optionally limited to the Student university-information destination.
+export async function listKnowledge(category?: string, signal?: AbortSignal, contentType?: KnowledgeContentType) {
+  const filters = [category ? `category=${encodeURIComponent(category)}` : '', contentType ? `contentType=${encodeURIComponent(contentType)}` : ''].filter(Boolean).join('&');
+  const result = await apiRequest<{ items: KnowledgeSource[] }>(`/api/knowledge${filters ? `?${filters}` : ''}`, { signal });
   return result.items ?? [];
 }
 

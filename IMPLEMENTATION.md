@@ -1,5 +1,27 @@
 # TRAIL AI Desk — Implementation Reference
 
+## Private concerns service and role-specific workspaces (2026-12-09)
+
+Added concern-store.mjs and private Student/KBM HTTP routes, reusing native Node HTTP, existing role guards and assignmentTransaction rather than introducing another backend framework or role. Authorization locks active account/Office/assignment parents, stores one private bounded record with replies/status history and prevents cross-owner/Office reads. Duplicate/retry/revision safeguards, persistent creation limits, terminal closure and owner-selected 90-day expiration are enforced on the backend. mongo.mjs registers the concern indexes on a later authorized startup.
+
+Added typed concerns.ts client, shared concern-workspace.tsx with StudentResourceLayout/KbmWorkspaceLayout, protected /kb-concerns and the KBM Student Concerns menu. Real Student /ticket opens submission/history/replies; explicit demo retains the former preview component. Current-session/generation checks reject stale lists/details/mutations, including Office handoff during pagination. Uncertain save/reply requests retain their retry references/text; failed detail refresh can retry without discarding an unsent reply. Existing navigation frames and explicit unsaved KBM/route decisions remain.
+
+Tests cover private scope, parent revocation, durable retry controls, expiry, HTTP boundaries, client roles, session/race handling and UI flow. No real Atlas operation, provider request, email/attachment flow, Git action or phase advance. See TESTING.md for actual commands/results and remaining browser/native acceptance. Earlier preview-only statements describe the previous implementation.
+
+## Shared knowledge store, distinct authoring destinations (2026-12-09)
+
+Implemented the owner-approved diagram locally using server/src/content-types.mjs, source/version metadata validation and public DTO classification. Existing Office transactions, exact-version publication snapshots, retrieval chunks and revalidation remain authoritative. GET knowledge adds a destination filter; retrieval remains eligible across both types. src/services/university-information.ts mirrors the legacy compatibility rule. The shared Office editor assigns a type at creation and filters lists/details/Trash by type; Student browsing requests and checks university_information. Version restoration preserves the historical destination and safely clears a mismatched editor.
+
+No collection duplication, data migration, Gemini activation, new external access or phase advancement. Existing direct Office publication does not implement the latest AGENTS independent-review requirement; this batch neither resolves nor weakens that pre-existing governance gap. Earlier broad Knowledge Base/category-only routing descriptions are superseded for the updated clients. Actual checks and limitations are in TESTING.md.
+
+## University Information focused UI (2026-12-09)
+
+The owner authorized the proposed Student information-card/search/filter/details design and a KBM University Information menu tab. `src/services/university-information.ts` maps existing categories and recorded dates without fetching external sources or creating new content metadata. `university-information-board.tsx` handles eligible published/demo projection, search/category filters, responsive cards, current-response details and existing safe SourceCard links.
+
+InformationScreen requests the existing eligible catalog for this board while other sections keep their category queries. Its missing-section selection bug is fixed: an undefined category on Help no longer captures a missing route parameter. The new protected /kb-university-information route selects initialView=university in OfficeContentWorkspace. The shared editor filters its existing Office source/Trash responses, supplies categorized creation and preserves all saved-version, lifecycle, publication, cancellation and unsaved-navigation handlers. The common KBM frame and root guard include the new destination.
+
+No production backend module, collection, request/response field, provider setup or institutional approval rule changes. Knowledge Base remains the general non-announcement catalog and can manage these same records; the University Information tab offers a focused authoring path. Isolated UI checks and a synthetic exact-version/category/withdrawal regression cover this reuse. See TESTING.md for current results and unverified live/rendered acceptance.
+
 ## Admin activity logging implementation (2026-12-09)
 
 Owner approved account management, password assistance, university office and office-assignment activity capture, excluding knowledge/announcements. `server/src/db/activity-log-store.mjs` implements the allowlisted intent/result journal, sanitized dependency failures, exact filters and bounded compound-cursor reads. Existing Admin mutation routes in app.mjs wrap their established business services; Mongo initialization adds the dedicated collection indexes. API/DATABASE/SECURITY_PRIVACY document non-atomic finalization and privacy limits. No replacement of the native HTTP backend or institutional governance change is included.

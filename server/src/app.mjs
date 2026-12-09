@@ -7,6 +7,7 @@ import { createAuthService } from './auth/service.mjs';
 import { createKnowledgeStore } from './db/knowledge-store.mjs';
 import { createActivityLogStore } from './db/activity-log-store.mjs';
 import { createConversationStore } from './db/conversation-store.mjs';
+import { createConcernStore } from './db/concern-store.mjs';
 import { createOfficeStore } from './db/office-store.mjs';
 import { createAssignmentStore } from './db/assignment-store.mjs';
 import { createOfficeKnowledgeStore } from './db/office-knowledge-store.mjs';
@@ -57,6 +58,7 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
   store.setEmbeddingFunction?.(embed);
   const auth = authService || createAuthService({ connection, config, logger });
   const conversations = createConversationStore(connection, { now });
+  const concerns = createConcernStore(connection, { now });
   const activities = activityStore || createActivityLogStore(connection, { now, logger });
   const rateLimit = createRateLimiter({ now: rateLimitNow });
   const origins = (config.CORS_ORIGINS || 'http://localhost:8081,http://127.0.0.1:8081,http://localhost:19006').split(',').map((item) => item.trim());
@@ -169,6 +171,28 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
         return send(404, { error: 'Administrative route not found.' });
       }
 
+      if (url.pathname === '/api/concerns' || url.pathname.startsWith('/api/concerns/') ||
+          url.pathname === '/api/knowledge-manager/concerns' || url.pathname.startsWith('/api/knowledge-manager/concerns/')) {
+        const manager = url.pathname.startsWith('/api/knowledge-manager/');
+        const actor = await auth.requireRole(request.headers.authorization, manager ? 'knowledge_manager' : 'student');
+        const prefix = manager ? '/api/knowledge-manager/concerns' : '/api/concerns';
+        const suffix = url.pathname.slice(prefix.length);
+        if (!manager && suffix === '/offices' && request.method === 'GET') return send(200, { items: await concerns.offices(actor) });
+        if (!suffix && request.method === 'GET') return send(200, await concerns.list(actor, { cursor: url.searchParams.get('cursor'), status: url.searchParams.get('status') }));
+        if (!manager && !suffix && request.method === 'POST') {
+          rateLimit(`concern-create:${actor.id}`, { limit: 15, windowMs: 3600000 });
+          const result = await concerns.create(actor, await readBody(request, 14000));
+          return send(result.duplicate ? 200 : 201, { ...result, receipt: 'Saved by TRAIL. This does not confirm official university receipt.' });
+        }
+        const match = /^\/([^/]+)(?:\/(replies|updates))?$/.exec(suffix);
+        if (match && !match[2] && request.method === 'GET') return send(200, { concern: await concerns.get(actor, match[1]) });
+        if (match && match[2] === (manager ? 'updates' : 'replies') && request.method === 'POST') {
+          rateLimit(`concern-update:${actor.id}`, { limit: 20 });
+          return send(200, { concern: await concerns.update(actor, match[1], await readBody(request, 12000)) });
+        }
+        return send(404, { error: 'Concern route not found.' });
+      }
+
       if (url.pathname.startsWith('/api/knowledge-manager/')) {
         const actor = await auth.requireKnowledgeManager(request.headers.authorization);
         if (url.pathname === '/api/knowledge-manager/document-preview' && request.method === 'POST') {
@@ -249,7 +273,8 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
 
       if (request.method === 'GET' && ['/api/knowledge', '/api/offices', '/api/calendar'].includes(url.pathname)) {
         const category = url.pathname === '/api/offices' ? 'Offices' : url.pathname === '/api/calendar' ? 'Academic calendar' : url.searchParams.get('category') || undefined;
-        const items = (await store.list({ category })).filter(isUsableKnowledgeRecord).map(toPublicKnowledge);
+        const contentType = url.searchParams.get('contentType') || undefined;
+        const items = (await store.list({ category, ...(contentType ? { contentType } : {}) })).filter(isUsableKnowledgeRecord).map(toPublicKnowledge);
         return send(200, { items, verified: items.some((item) => item.dataStatus === 'verified'), database: store.databaseStatus });
       }
 

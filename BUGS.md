@@ -1,5 +1,31 @@
 # TRAIL AI Desk — Defect, Issue, and Technical Risk Register
 
+## Concern preview lacked submission and persistence (2026-12-09)
+
+**Historical symptom/supported cause:** The former src/app/ticket.tsx held form fields and a preview Boolean in local React state; it explicitly did not send/save a ticket. Bounded inspection found no concern backend/store or staff inbox. This was a known feature gap, not evidence of failed Atlas writes. **Current correction:** owner approved private submission and direct Office KBM handling, plus 90-day closed-record retention. Real /ticket now uses concern-workspace.tsx and authenticated concern endpoints/store; concern-preview.tsx preserves the truthful explicit demo. Live Atlas/browser acceptance remains Not Yet Verified.
+
+**Additional supported recovery issue found during implementation:** Refreshing a thread cleared selection before transport completed, so an interrupted refresh could hide the only retry action while retaining an unsent reply. Corrected with a session-keyed detail target and Retry concern details action; an isolated handler test confirms the unsent text survives failed refresh/retry. Office handoff during pagination also replaces, rather than merges, an old inbox; session/revocation checks remain backend-authoritative. Current results and actual command history are in TESTING.md. No official university receipt/resolution claim, external provider disclosure, live data write or phase advancement is inferred.
+
+## Existing publication governance conflict observed during content routing (2026-12-09)
+
+**Status:** Potential Conflict; existing behavior retained, not introduced or resolved by the typed-content update. **Scope/evidence:** server/src/db/publication-store.mjs:48 accepts the exact current draft with Office authority, confirmation, provenance, integrity and indexing checks; it does not require a separate KBM reviewer decision. Current isolated publication tests verify the direct Office path. Latest AGENTS.md requires independent review of the exact version. This is an inspected implementation/governance mismatch, not a newly reproduced live incident.
+
+**Impact/limit:** A contentType destination does not prove independent approval or make the system ready to send institutional sources to providers. No new review bypass, review record or approval claim was added. A separate approved reviewer-workflow checkpoint remains necessary; no phase advancement is inferred.
+
+## University Information empty state renders raw text inside View (2026-12-09)
+
+**Status:** owner screenshot supplied; exact warning reproduced with the installed React Native Web renderer; source corrected locally. Running-browser confirmation remains pending.
+
+**Symptom/impact:** Expo reports `Unexpected text node: . A text node cannot be a child of a <View>.` in UniversityInformationBoard when its empty list has no search or category. The warning overlays the Student information page.
+
+**Supported cause:** `src/components/university-information-board.tsx:52` used `(query || category) && ...` for the Clear filters action. When both strings were empty, the expression returned an empty string as a View child. The installed React Native Web View logs the exact warning for a string child. Earlier synthetic handler tests extracted visible text and did not exercise that renderer restriction.
+
+**Correction/verification:** The action condition now uses Boolean(query || category), so the false branch produces a Boolean instead of raw text. Added `server/test/university-render.test.mjs`, rendering the actual board with React DOM server rendering and real React Native Web View/Text; unrelated source/form/button presentation is isolated. Before the fix its empty/demo cases reproduced two identical warnings. Final current results, inspected scope and remaining browser review are recorded in TESTING.md. No database/content/permission change is involved.
+
+## Missing information section opens Help instead of University Information (2026-12-09)
+
+**Status:** confirmed by inspected source and isolated UI reproduction; corrected locally, rendered acceptance pending. **Symptom:** /information without section selected About / Help. **Supported cause:** sections.find compared item.category to an undefined route section; the Help item intentionally has no category and matched before the fallback. **Fix:** perform section matching only for a supplied section, otherwise use the University Information default. Explicit Help/other menu choices remain intact. The new stale-response/refresh test enters the default route and covers its University board; existing per-section navigation tests also pass. No database/auth failure is inferred.
+
 ## Acceptance import test failed under npm --prefix server (2026-12-09)
 
 **Symptom/reproduction:** The full isolated backend runner returned 331/332 passing after sandbox subprocess access was granted. The harness import-safety test failed with ERR_MODULE_NOT_FOUND resolving `server/server/acceptance/cli.mjs`.

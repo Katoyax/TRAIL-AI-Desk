@@ -1,5 +1,36 @@
 # TRAIL AI Desk — Backend API and Interface Contracts
 
+## Implemented private concerns endpoints (2026-12-09)
+
+All endpoints use existing real authenticated role/password-change guards, no-store responses and existing CORS/body/rate controls. Admin/demo/wrong-role callers cannot read concerns. Student identity and KBM Office authority come from backend state, not request fields.
+
+| Endpoint | Role and behavior |
+|---|---|
+| GET /api/concerns/offices | Student: up to 100 active Offices with exactly one eligible active assigned KBM; returns Office id/name only |
+| GET /api/concerns?status=&cursor= | Student: own metadata only; 20-item stable creation pages |
+| POST /api/concerns | Student: save officeId, subject (5-140), category (Enrollment/Documents/Campus/Other), details (10-2000), submissionKey UUID |
+| GET /api/concerns/:id | Student: own private details/history |
+| POST /api/concerns/:id/replies | Student: body (1-2000), requestId UUID, expectedRevision; no status/ownership fields |
+| GET /api/knowledge-manager/concerns?status=&cursor= | KBM: current active assigned Office inbox and safe Office context |
+| GET /api/knowledge-manager/concerns/:id | KBM: current Office thread only |
+| POST /api/knowledge-manager/concerns/:id/updates | KBM: body, requestId UUID, expectedRevision, optional status=in_progress/closed |
+
+Unknown fields, malformed references/cursors/status, unsupported categories and text controls are rejected. POST save returns 201 for a new record or 200 for an owned duplicate with a truthful receipt: Saved by TRAIL, not official university receipt. Same retry key/different payload returns 409. Exact matching open concerns deduplicate; an account may create at most five new concerns per hour, enforced using persisted records in the account transaction, plus HTTP attempt limits. Reply/status updates are revision-checked and idempotent by actor/requestId. Old revisions or closed threads return 409; other owners/offices see 404; unavailable transactions/storage return 503.
+
+Statuses are saved, in_progress, closed. KBM closure requires an explanation; closed threads cannot reopen/reply. History is bounded to 100 events, reserving the final event and byte budget for closure. Closed records expire after 90 days and become unavailable even before TTL cleanup. Student/KBM clients preserve retry references after uncertainty and do not auto-resubmit. Concern text is not sent to AI, indexed as knowledge, or delivered by email. These are inspected/local isolated contracts, not live acceptance; earlier conceptual concern sections are historical.
+
+## Content destination filtering (2026-12-09)
+
+GET /api/knowledge accepts optional contentType=knowledge or university_information alongside the existing category filter. Filtering is applied by the knowledge store after resolving the eligible exact public version; unsupported nonempty filters return 400. Responses expose contentType. An omitted filter retains the existing catalog behavior. The Student University Information screen sends university_information; chatbot retrieval uses both destinations through existing eligibility and generation checks.
+
+Existing protected KBM source create/update requests accept optional contentType with those two values and include it in saved source/version metadata. Source detail/list responses expose the effective type; new clients assign it from the selected workspace. Category labels do not change an explicit type. Announcements do not accept an ordinary content type. No role/Office permission, external provider call, live migration or independent-review endpoint was introduced. See DATABASE.md for legacy compatibility and TESTING.md for local evidence.
+
+## University Information client reuse (2026-12-09)
+
+No endpoint or schema change is introduced. The Student University Information board calls existing GET /api/knowledge without a category to obtain its bounded eligible public catalog; the client selects University information, Policies, Procedures and Requirements. Backend exact-version/publication/withdrawal eligibility remains authoritative. Search is over the returned entries, not a new unbounded server query. Other Student sections retain their existing category queries.
+
+The KBM /kb-university-information route uses existing /api/knowledge-manager/sources, versions, publication and Trash contracts under current Office permissions. Category choices persist in the existing category field; issuingOffice is derived by the established backend Office workflow. Private saves are not public, and existing saved-version release rules are unchanged. No client collection selector, privileged field or anonymous write path is added. Isolated category/publication tests are recorded in TESTING.md; no live API journey is claimed.
+
 ## Admin activity journal (2026-12-09)
 
 Owner-authorized implementation adds read-only `GET /api/admin/activity-logs`, protected by the existing real Admin authentication guard. Student, KBM, demo, expired and revoked identities gain no log permission. There is no log create/edit/delete API. Responses use no-store and contain up to 20 allowlisted events plus nextCursor.

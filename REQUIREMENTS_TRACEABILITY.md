@@ -1,5 +1,21 @@
 # TRAIL AI Desk — Requirements Traceability
 
+## Private concern submission and Office handling (2026-12-09)
+
+Owner-approved local implementation supplies code/isolated evidence toward FR-020-FR-023 and D-009: private authenticated submission, owner-bound history, direct current-Office KBM handling, truthful receipts/status and durable retry safeguards. Owner-selected 90-day closed-record retention and scope/revocation checks support NFR-009 and relevant FR-036 privacy boundaries. Shared Student/KBM layouts add partial NFR-001/NFR-002 evidence. Concern text never becomes institutional retrieval evidence or provider input.
+
+This explicitly grants assigned active KBMs concern handling for their Office and excludes routine Admin detail access. It does not alter the original SRS IDs/wording, claim official institutional receipt/resolution, amend knowledge review authority or advance phases. Isolated tests/export are not live MongoDB durability, TTL, institutional workflow or browser/device acceptance. Earlier preview-only evidence below is historical; see TESTING.md for executed results.
+
+## Typed shared institutional knowledge destinations (2026-12-09)
+
+Owner-authorized separation of KBM Knowledge Base and University Information refines NFR-001/NFR-002 navigation and presentation evidence. One source/version store serves eligible Student browsing and RAG while retaining issuing-Office provenance, version identity and existing revocation controls relevant to FR-032-FR-035. The SRS baseline IDs/wording are unchanged; this is local implementation and isolated evidence, not live acceptance.
+
+Content-type validation/filtering does not prove independent review. The latest AGENTS requirement for a separate KBM reviewer remains a Potential Conflict with the inspected direct Office publication workflow. No phase or governance approval is inferred; TESTING.md records executed checks and remaining live/browser acceptance.
+
+## University Information Student/KBM presentation (2026-12-09)
+
+Owner-approved Student portal and focused KBM menu add partial code/isolated-test evidence for FR-014 information browsing, FR-003 Office authorization, NFR-001/NFR-002 clear consistent navigation and NFR-004 truthful failures. Reusing existing exact-version source metadata/publication and SourceCard references preserves the applicable FR-031/FR-032/FR-035 boundaries; it does not establish full governance, citation-grounding or live requirement acceptance. Original SRS wording/IDs, backend roles and institutional review/publication authority are unchanged. Tests exercise category/save mapping, public saved-version isolation and withdrawal, stale responses, filtering/details and unsaved navigation. Live Atlas durability, rendered accessibility/native review and phase acceptance remain pending; see TESTING.md.
+
 ## Admin activity log extension (2026-12-09)
 
 The owner-approved operational journal supplies partial implementation/isolated-test evidence for FR-003 and NFR-007 role protection, NFR-001/NFR-002 consistent navigation, NFR-004 truthful failures and NFR-009 data minimization. It contributes scoped administrative accountability toward D-010, without claiming full FR-032-FR-035 institutional provenance/version/reviewer coverage. Original SRS IDs/wording, source approval requirements and Student/KBM authority are unchanged. Separate intent/result writes, no historical backfill and unresolved retention are explicit design limitations. Live Atlas durability, rendered accessibility/device support and owner acceptance remain Not Yet Verified; no milestone advances. See TESTING.md for executed checks.
