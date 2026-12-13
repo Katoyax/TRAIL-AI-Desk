@@ -6,7 +6,7 @@ import { demoKnowledge, isUsableKnowledgeRecord, toPublicKnowledge, SOURCE_TYPES
 import { cleanText, contentHash, decodeUpload, extractText } from '../ingestion/extract.mjs';
 import { DEFAULT_ALLOWED_DOMAINS, fetchOfficialSource, validateSourceUrl } from '../ingestion/safe-fetch.mjs';
 import { createSourceRefresher, prepareChunks } from '../ingestion/refresh.mjs';
-import { hasTopicMatch } from '../rag/retrieval.mjs';
+import { hasTopicMatch, wordRoot } from '../rag/retrieval.mjs';
 import { ANNOUNCEMENT_TOPICS, announcementEligible, isAnnouncement, manilaDate, validateAnnouncement } from '../announcements.mjs';
 import { CONTENT_TYPES, UNIVERSITY_CATEGORIES, knowledgeContentType } from '../content-types.mjs';
 
@@ -110,10 +110,13 @@ export function validateManagerDraft(input, { partial = false } = {}) {
 }
 
 function tokens(text) { return [...new Set((String(text || '').toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter((token) => !['the', 'and', 'are', 'what', 'where', 'how', 'for', 'does', 'can', 'this', 'that', 'with', 'from', 'please'].includes(token)))]; }
+// Scores each question word once per field, comparing the same word roots as the demo ranking.
 function lexicalScore(query, record) {
-  const fields = [[tokens(record.title), 4], [tokens((record.keywords || []).join(' ')), 3], [tokens(record.category), 1.5], [tokens(record.content), 0.5]];
-  if (!hasTopicMatch(query, fields.flatMap(([words]) => words))) return 0;
-  return query.reduce((total, token) => total + fields.reduce((score, [words, weight]) => score + (words.some((word) => word === token || (token.length > 4 && word.replace(/s$/, '') === token.replace(/s$/, ''))) ? weight : 0), 0), 0);
+  const roots = query.map(wordRoot);
+  const fields = [[record.title, 4], [(record.keywords || []).join(' '), 3], [record.category, 1.5], [record.content, 0.5]]
+    .map(([text, weight]) => [tokens(text).map(wordRoot), weight]);
+  if (!hasTopicMatch(roots, fields.flatMap(([words]) => words))) return 0;
+  return roots.reduce((total, root) => total + fields.reduce((score, [words, weight]) => score + (words.includes(root) ? weight : 0), 0), 0);
 }
 function cosine(left, right) {
   if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length || !left.length) return null;

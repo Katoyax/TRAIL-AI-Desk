@@ -8,8 +8,9 @@ import { createStudentChatAuth } from './helpers/student-chat-auth.mjs';
 import { closeMongo, connectMongo } from '../src/db/mongo.mjs';
 import { createApiServer } from '../src/app.mjs';
 import { toPublicKnowledge, demoKnowledge } from '../src/knowledge.mjs';
-import { rankKnowledge } from '../src/rag/retrieval.mjs';
+import { normalizeQuestion, rankKnowledge, wordRoot } from '../src/rag/retrieval.mjs';
 
+const unrelatedQuestions = ['how do I bake a cake', 'how do I register my car', 'best laptop for gaming', 'who won the basketball game', 'what is quantum computing'];
 const servers = [];
 const authorizations = new Map();
 const quietLogger = { info() {}, warn() {}, error() {} };
@@ -251,4 +252,32 @@ test('official status requires explicit review metadata, and demo status cannot 
   assert.equal(toPublicKnowledge(base).dataStatus, 'verified');
   assert.equal(toPublicKnowledge({ ...base, metadata: {} }).dataStatus, 'unverified');
   assert.equal(toPublicKnowledge({ ...base, demo: true }).dataStatus, 'demo_unverified');
+});
+
+test('word roots join common forms of the same word', () => {
+  for (const family of [
+    ['enroll', 'enrol', 'enrolls', 'enrolled', 'enrolling', 'enrollment', 'enrollments', 'enrolment'],
+    ['apply', 'applies', 'applied', 'applying', 'application', 'applications'], ['pay', 'paying', 'payment', 'payments'],
+    ['require', 'requires', 'required', 'requirement', 'requirements'], ['register', 'registered', 'registering', 'registration'],
+    ['admit', 'admitted', 'admission', 'admissions'], ['submit', 'submitted', 'submission'], ['graduate', 'graduating', 'graduation'],
+    ['verify', 'verified', 'verification'], ['withdraw', 'withdrawal'], ['issue', 'issued', 'issuing'], ['fee', 'fees'], ['policy', 'policies'],
+  ]) assert.deepEqual([...new Set(family.map(wordRoot))].length, 1, family.join(', '));
+});
+
+test('word roots keep different words apart', () => {
+  for (const [left, right] of [['registrar', 'register'], ['department', 'depart'], ['statement', 'state'], ['police', 'policy'], ['car', 'care'],
+    ['foundation', 'found'], ['building', 'build'], ['accounting', 'account'], ['format', 'form'], ['enter', 'enroll'], ['need', 'nee']]) {
+    assert.notEqual(wordRoot(left), wordRoot(right), `${left} / ${right}`);
+  }
+});
+
+test('word roots leave stopwords and the reported normalized question unchanged', () => {
+  assert.equal(normalizeQuestion('How do I apply for the required documents?').normalized, 'apply requir document');
+  assert.deepEqual(normalizeQuestion('What is this and where can I do it?').tokens, []);
+});
+
+test('demo ranking matches word forms but still rejects unrelated questions', () => {
+  const documents = [{ id: 'enrollment', title: 'Enrollment Guidelines', category: 'Procedures', content: 'TEST ONLY. Register at the office and pay the fee.' }];
+  for (const question of ['how do I enroll', 'what do I need to enroll', 'how to enroll', 'how can I enrol']) assert.equal(rankKnowledge(question, documents).length, 1, question);
+  for (const question of unrelatedQuestions) assert.deepEqual(rankKnowledge(question, documents), [], question);
 });

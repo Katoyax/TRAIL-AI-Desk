@@ -364,3 +364,20 @@ test('source response limits and document validation reject unsupported unsafe i
   const chunks = chunkText('word '.repeat(1000));
   assert.ok(chunks.length > 1 && chunks.every((chunk) => chunk.content.length <= 1800));
 });
+
+test('live search matches word forms in published titles and still rejects unrelated questions', async () => {
+  const fixture = setup({ withEmbeddings: false });
+  for (const [title, questions] of [
+    ['Enrollment Guidelines', ['how do I enroll', 'what do I need to enroll', 'how to enroll', 'how can I enrol']],
+    ['Scholarship Application', ['how do I apply']], ['Payment Options', ['where can I pay']],
+  ]) {
+    fixture.setText('TEST FIXTURE ONLY. Register at the issuing office during office hours.');
+    const source = await fixture.store.createSource({ sourceType: 'official_webpage', sourceUrl: fixtureUrl + '-' + questions.length + title.length, title, category: 'General information' }, { actor });
+    await fixture.store.verifySource(source.id, { actor });
+    for (const question of questions) assert.deepEqual((await fixture.store.searchChunks(question)).records.map((record) => record.title), [title], question);
+  }
+  // "register" appears in the text above, but one passing mention must stay below the unchanged threshold.
+  for (const question of ['how do I bake a cake', 'how do I register my car', 'best laptop for gaming', 'who won the basketball game', 'what is quantum computing']) {
+    assert.deepEqual((await fixture.store.searchChunks(question)).records, [], question);
+  }
+});

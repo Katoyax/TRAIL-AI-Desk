@@ -4,21 +4,43 @@ const stopWords = new Set([
   'when', 'where', 'which', 'who', 'with', 'would', 'you', 'your',
 ]);
 
+// Words whose trimmed form would be a different word, such as department and depart.
+const wholeWords = new Set(['accounting', 'apartment', 'basement', 'building', 'department', 'document', 'foundation', 'statement']);
+
+// Ordered endings for light English stemming; the lookbehinds keep short words intact.
+const wordEndings = [
+  [/(?<=...)(?:ies|ied)$/, 'y'], [/(?<=ss|sh|ch|x|z)es$/, ''], [/(?<=ee|ay|...[^s])s$/, ''],
+  [/ification$/, 'ify'], [/plication$/, 'ply'], [/istration$/, 'ister'], [/(?<=..)mission$/, 'mit'],
+  [/(?<=....)(?:ation|ate|ated|ating)$/, ''], [/(?<=...)(?:ing|(?<!e)ed)$/, ''],
+  [/(?<=...)ment$/, ''], [/(?<=....[st])ion$/, ''], [/(?<=...[vw])al$/, ''],
+  [/(?<=...)([bdfglmnprtz])\1$/, '$1'], [/(?<=...[^e])e$/, ''],
+];
+
+// Reduces a lowercase word to a shared root so forms such as enroll and enrollment match.
+export function wordRoot(word) {
+  let root = word;
+  for (const [ending, replacement] of wordEndings) {
+    if (wholeWords.has(root)) return root;
+    root = root.replace(ending, replacement);
+  }
+  return root;
+}
+
 // Broad directory/category words alone do not identify a specifically named
 // office or subject. Keep broad queries usable, but require a topic match when
 // the question supplies one (for example, "quantum computing office").
-const genericTopicWords = new Set([
+const genericTopicRoots = new Set([
   'office', 'offices', 'university', 'campus', 'ustp', 'information', 'contact', 'contacts',
   'location', 'locations', 'hour', 'hours', 'detail', 'details', 'requirement',
   'requirements', 'request', 'requests', 'procedure', 'procedures', 'policy',
   'policies', 'process', 'document', 'documents', 'student', 'students',
-  'find', 'tell', 'show', 'get', 'need', 'required', 'requir',
-]);
+  'find', 'tell', 'show', 'get', 'need', 'required',
+].map(wordRoot));
 
-export function hasTopicMatch(queryTokens, recordTokens) {
-  const topics = queryTokens.filter((token) => !genericTopicWords.has(token));
-  return !topics.length || topics.some((token) => recordTokens.some((word) =>
-    word === token || (token.length > 4 && word.replace(/s$/, '') === token.replace(/s$/, ''))));
+// Compares word roots, so both callers must pass values produced by wordRoot.
+export function hasTopicMatch(queryRoots, recordRoots) {
+  const topics = queryRoots.filter((root) => !genericTopicRoots.has(root));
+  return !topics.length || topics.some((root) => recordRoots.includes(root));
 }
 
 function normalizeToken(token) {
@@ -32,10 +54,10 @@ function normalizeToken(token) {
 
 export function normalizeQuestion(question) {
   const original = String(question ?? '').normalize('NFKC').trim();
-  const tokens = (original.toLowerCase().match(/[a-z0-9]+/g) || [])
-    .map(normalizeToken)
-    .filter((token) => token.length > 2 && !stopWords.has(token));
-  return { original, normalized: tokens.join(' '), tokens };
+  const words = (original.toLowerCase().match(/[a-z0-9]+/g) || [])
+    .map((word) => ({ token: normalizeToken(word), root: wordRoot(word) }))
+    .filter(({ token }) => token.length > 2 && !stopWords.has(token));
+  return { original, normalized: words.map(({ token }) => token).join(' '), tokens: words.map(({ root }) => root) };
 }
 
 export function isOutOfScope(question) {
