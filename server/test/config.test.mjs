@@ -96,6 +96,32 @@ test('MongoDB validation requires the approved explicit database name', () => {
   assert.equal(target.databaseName, MONGODB_TARGET.databaseName);
 });
 
+test('MongoDB validation accepts only the approved Atlas usernames', () => {
+  const uriFor = (username) => approvedUri.replace('//trail_db:', `//${username}:`);
+  const validate = (uri) => validateMongoConfig({ MONGODB_URI: uri, MONGODB_DATABASE: 'trail_db' });
+
+  assert.deepEqual(MONGODB_TARGET.usernames, ['trail_db', 'edjill']);
+  assert.equal(Object.isFrozen(MONGODB_TARGET.usernames), true);
+  for (const username of ['trail_db', 'edjill']) {
+    const uri = uriFor(username);
+    assert.deepEqual(validate(uri), { mode: 'live', uri, databaseName: 'trail_db' });
+  }
+  for (const username of ['other', 'EDJILL', 'edjill2', 'edill', 'trail_db,edjill', '']) {
+    assert.throws(() => validate(uriFor(username)), /does not match the approved target/);
+  }
+
+  // Every other target check must still apply to the added username.
+  for (const uri of [
+    uriFor('edjill').replace('mongodb+srv:', 'mongodb:'),
+    uriFor('edjill').replace('cluster1.9duxxbp.mongodb.net', 'other.example.net'),
+    uriFor('edjill').replace('test-password', 'password'),
+    uriFor('edjill').replace(':test-password', ''),
+    uriFor('edjill') + 'trail_ai_desk',
+  ]) {
+    assert.throws(() => validate(uri), /does not match the approved target/);
+  }
+});
+
 test('MongoDB validation enforces the approved SRV host, username, password, and URI database', () => {
   const invalidUris = [
     'mongodb://trail_db:test-password@cluster1.9duxxbp.mongodb.net/',

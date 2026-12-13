@@ -229,6 +229,8 @@ The actual current database structure has not been independently revalidated for
 
 The approved Atlas target is host `cluster1.9duxxbp.mongodb.net`, application database `trail_db`, and database username `trail_db`. Under `P01A-MONGODB-CONFIG-FIX-01` on 2026-11-09, the privately loaded effective configuration passed fixed-output validation for those identifiers without exposing secret values. The checkpoint's single isolated read-only connection attempt reported `ATLAS_PING=FAIL` and `CLIENT_CLOSE=PASS`; no raw error category was collected, so the cause is not established. An earlier diagnostic separately reported `ECONNREFUSED`, which also remains non-conclusive.
 
+**Approved Atlas database users (owner-reported team approval, recorded 2026-12-13):** `trail_db` and `edjill`. This supersedes the single-username target above; the validator rejects every other username, and the host, database, protocol, and password checks are unchanged. These are identifiers only; never record their passwords or connection URIs.
+
 The following remain unverified:
 
 - Successful live MongoDB connection.

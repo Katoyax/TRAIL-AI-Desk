@@ -2,7 +2,8 @@ export const MONGODB_TARGET = Object.freeze({
   protocol: 'mongodb+srv:',
   hostname: 'cluster1.9duxxbp.mongodb.net',
   databaseName: 'trail_db',
-  username: 'trail_db',
+  // Frozen separately because Object.freeze is shallow; only owner-approved database users belong here.
+  usernames: Object.freeze(['trail_db', 'edjill']),
 });
 
 export const LOCAL_ACCEPTANCE_TARGET = Object.freeze({
@@ -123,7 +124,7 @@ export function validateMongoConfig(
   if (
     parsed.protocol !== MONGODB_TARGET.protocol ||
     parsed.hostname.toLowerCase() !== MONGODB_TARGET.hostname ||
-    username !== MONGODB_TARGET.username ||
+    !MONGODB_TARGET.usernames.includes(username) ||
     placeholderPassword ||
     (pathDatabase && pathDatabase !== MONGODB_TARGET.databaseName)
   ) {
