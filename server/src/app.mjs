@@ -51,6 +51,30 @@ function sourceFor(record) {
     publicationMethod: metadata?.publicationMethod, publishedAt: metadata?.publishedAt, publishedBy: metadata?.publishedBy } };
 }
 
+// Lists each retrieved document version once and maps every passage position to its document's citation number.
+function groupSources(records) {
+  const documents = [];
+  const positions = new Map();
+  const numbers = records.map((record, index) => {
+    const id = record.sourceId || record.id;
+    // Records without an identity stay separate, because merging them could credit the wrong document.
+    const key = id ? JSON.stringify([id, record.version ?? null]) : index;
+    if (!positions.has(key)) positions.set(key, documents.push(record));
+    return positions.get(key);
+  });
+  return { documents, numbers };
+}
+
+// Rewrites passage citations as document citations so every [n] matches the nth source shown to the Student.
+function renumberCitations(answer, numbers) {
+  return answer.replace(/\[\d+(?:\s*,\s*\d+)*\](?:\s*\[\d+(?:\s*,\s*\d+)*\])*/g, (group) => {
+    const cited = group.match(/\d+/g).map(Number);
+    // Bracketed numbers that are not supplied passages, such as years, are left as written.
+    if (cited.some((number) => number < 1 || number > numbers.length)) return group;
+    return [...new Set(cited.map((number) => numbers[number - 1]))].map((number) => `[${number}]`).join('');
+  });
+}
+
 // Creates the native HTTP API with authentication, knowledge, and abuse controls.
 export function createApiServer({ connection = null, logger = console, aiConfig = process.env, config = aiConfig, knowledgeStore, authService, activityStore, now = () => new Date(), rateLimitNow = Date.now, answerGenerator = generateAnswer } = {}) {
   const embed = createEmbedder(aiConfig);
@@ -339,13 +363,15 @@ export function createApiServer({ connection = null, logger = console, aiConfig 
         let answer;
         const context = buildRetrievedContext(selected);
         try { answer = await answerGenerator({ question: normalized.original, context, conversation, config: aiConfig, now: now() }); }
-        catch { logger.error('AI generation failed.'); const current = store.revalidatePublications ? await store.revalidatePublications(selected) : selected; return send(503, { error: 'The AI service is temporarily unavailable. Please try again or check the retrieved source directly.', sources: current.map(sourceFor) }); }
+        catch { logger.error('AI generation failed.'); const current = store.revalidatePublications ? await store.revalidatePublications(selected) : selected; return send(503, { error: 'The AI service is temporarily unavailable. Please try again or check the retrieved source directly.', sources: groupSources(current).documents.map(sourceFor) }); }
         // Discard an in-flight answer if publication was revoked while the provider was working.
         if (store.revalidatePublications && (await store.revalidatePublications(selected)).length !== selected.length) return send(409, { error: 'Knowledge availability changed while answering. Please ask again.', sources: [] });
-        const warnings = selected.filter((record) => record.lastCheckError || record.freshnessStatus === 'stale').map((record) => `${record.title}: ${record.lastCheckError ? 'the latest source check failed' : 'the source is due for another check'}.`);
-        const extractive = selected.map((record, index) => `[${index + 1}] ${record.content}`).join('\n\n');
-        return await sendChat({ answer: (answer || extractive) + (warnings.length ? `\n\nFreshness note: ${warnings.join(' ')}` : ''),
-          sources: selected.map(sourceFor), demo: selected.some((record) => record.dataStatus === 'demo_unverified'),
+        // Passages stay separate as AI evidence; only the Student-facing citations are combined by document version.
+        const { documents, numbers } = groupSources(selected);
+        const warnings = documents.filter((record) => record.lastCheckError || record.freshnessStatus === 'stale').map((record) => `${record.title}: ${record.lastCheckError ? 'the latest source check failed' : 'the source is due for another check'}.`);
+        const extractive = selected.map((record, index) => `[${numbers[index]}] ${record.content}`).join('\n\n');
+        return await sendChat({ answer: (answer ? renumberCitations(answer, numbers) : extractive) + (warnings.length ? `\n\nFreshness note: ${warnings.join(' ')}` : ''),
+          sources: documents.map(sourceFor), demo: selected.some((record) => record.dataStatus === 'demo_unverified'),
           generation: answer ? 'ai' : 'extractive', retrieval: { normalized: normalized.normalized, count: selected.length, mode } });
       }
       return send(404, { error: 'Route not found.' });

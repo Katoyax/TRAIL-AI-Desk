@@ -24,7 +24,8 @@ function documentUrl(value?: string) {
 }
 
 // Displays actual verification or Office publication provenance without inventing an independent review.
-export function SourceCard({ source }: { source: ChatSource }) {
+// The optional citation number links a chat card to the matching [n] in its answer.
+export function SourceCard({ source, citation }: { source: ChatSource; citation?: number }) {
   const [error, setError] = useState('');
   const [clockSnapshot] = useState(() => Date.now());
   const demo = source.demo || source.dataStatus === 'demo_unverified';
@@ -39,6 +40,7 @@ export function SourceCard({ source }: { source: ChatSource }) {
   const checkError = source.freshness?.lastCheckError || source.lastCheckError;
   const open = async (url: string) => { setError(''); try { await Linking.openURL(url); } catch { setError('Could not open this source. Please try again.'); } };
   return <View style={styles.card}>
+    {citation !== undefined && <Text accessibilityLabel={`Source ${citation}`} style={styles.citation}>[{citation}]</Text>}
     <View style={[styles.statusBadge, verified && styles.verifiedBadge]}><Text style={[styles.status, verified && styles.verified]}>{status}</Text></View>
     {!!source.documentNumber && <Text style={styles.title}>Memorandum No. {source.documentNumber}</Text>}
     <Text style={styles.title}>{source.documentTitle || source.title}</Text>
@@ -79,6 +81,7 @@ export function SourceCheckCard({ verification }: { verification: CheckVerificat
 
 const styles = StyleSheet.create({
   card: { marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: Brand.line },
+  citation: { color: Brand.blue, ...Typography.label, fontWeight: '800', marginBottom: 6 },
   statusBadge: { alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 6, borderRadius: 7, backgroundColor: Brand.goldPale, marginBottom: 4 },
   verifiedBadge: { backgroundColor: '#E6F6EE' },
   status: { color: Brand.warning, fontSize: 12, lineHeight: 17, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.4 },

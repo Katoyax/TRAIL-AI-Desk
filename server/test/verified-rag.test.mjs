@@ -48,6 +48,47 @@ test('verified questions cite reviewed retrieved evidence and extract without AI
   assert.equal(body.sources[0].dataStatus, 'verified');
   assert.equal(body.generation, 'extractive');
 });
+// Builds one passage of a synthetic document so several records can share a source and version.
+const passage = (sourceId, part, changes = {}) => ({ ...fixture, id: sourceId, sourceId, chunkId: `${sourceId}-${part}`, version: 1, title: `TEST document request ${sourceId}`, content: `TEST ONLY: document request passage ${sourceId}${part}.`, ...changes });
+const cards = (body) => body.sources.map((source) => `${source.sourceId} v${source.version}`);
+
+test('passages from one document share a single source card and citation number', async () => {
+  let context;
+  const answerGenerator = async (input) => { context = input.context; return 'Submit the form [1]. Keep a copy [1][2].'; };
+  const { body } = await ask(await api([passage('A', 1), passage('A', 2)], { answerGenerator }), 'What are document request requirements?');
+  assert.deepEqual(cards(body), ['A v1']);
+  assert.equal(body.answer, 'Submit the form [1]. Keep a copy [1].');
+  // Both passages must still reach the AI as separate evidence.
+  assert.match(context, /^\[1\][^]*passage A1\.[^]*^\[2\][^]*passage A2\./m);
+});
+test('citations are renumbered to match source cards when documents are mixed', async () => {
+  const records = [passage('A', 1), passage('A', 2), passage('B', 1)];
+  for (const [reply, expected] of [
+    ['Form [1]. Pay [3].', 'Form [1]. Pay [2].'], ['Both [1, 2] and [2][3].', 'Both [1] and [1][2].'],
+    ['Academic year [2026] applies [3].', 'Academic year [2026] applies [2].'],
+  ]) {
+    const { body } = await ask(await api(records, { answerGenerator: async () => reply }), 'What are document request requirements?');
+    assert.equal(body.answer, expected);
+    assert.deepEqual(cards(body), ['A v1', 'B v1']);
+  }
+});
+test('different versions and records without an identity keep separate source cards', async () => {
+  const versions = await ask(await api([passage('A', 1), passage('A', 2, { version: 2 })], { answerGenerator: async () => 'Old [1]. New [2].' }), 'What are document request requirements?');
+  assert.deepEqual(cards(versions.body), ['A v1', 'A v2']);
+  assert.equal(versions.body.answer, 'Old [1]. New [2].');
+  const unidentified = [1, 2].map((part) => passage('A', part, { id: undefined, sourceId: undefined }));
+  assert.equal((await ask(await api(unidentified), 'What are document request requirements?')).body.sources.length, 2);
+});
+test('extractive answers and AI failures also list each document once with one freshness note', async () => {
+  const records = [passage('A', 1, { freshnessStatus: 'stale' }), passage('A', 2, { freshnessStatus: 'stale' }), passage('B', 1)];
+  const extractive = (await ask(await api(records), 'What are document request requirements?')).body;
+  assert.deepEqual(cards(extractive), ['A v1', 'B v1']);
+  assert.match(extractive.answer, /^\[1\] [^\n]*A1\.\n\n\[1\] [^\n]*A2\.\n\n\[2\] [^\n]*B1\./);
+  assert.equal(extractive.answer.match(/due for another check/g).length, 1);
+  const failed = await ask(await api(records, { answerGenerator: async () => { throw new Error('provider failed'); } }), 'What are document request requirements?');
+  assert.equal(failed.status, 503);
+  assert.deepEqual(cards(failed.body), ['A v1', 'B v1']);
+});
 test('follow-up question reuses preceding verified document topic', async () => {
   const { body } = await ask(await api(), 'Where can I request it?', [{ role: 'user', content: 'What are document request requirements?' }]);
   assert.equal(body.sources[0].id, fixture.id);

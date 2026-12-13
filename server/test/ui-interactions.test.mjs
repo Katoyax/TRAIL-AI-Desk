@@ -975,6 +975,19 @@ test('Student chat handlers preserve answer/citations only for the session that 
   assert.deepEqual(finished, ['conversation']); view.unmount();
 });
 
+test('Student chat numbers source cards to match cited answers and leaves uncited replies unnumbered', async () => {
+  const sources = [{ title: 'Synthetic A' }, { title: 'Synthetic B' }];
+  const active = { title: 'Synthetic chat', messages: [
+    { id: 'cited', sender: 'ai', text: 'Form [1]. Pay [2].', sources }, { id: 'policy', sender: 'ai', text: 'Outside the project scope.', sources: [{ title: 'Synthetic policy' }] },
+  ] };
+  const view = await screen('src/components/student-desk.tsx', 'student', { modules: {
+    '../services/conversations': { useConversations: () => ({ active, activeId: 'conversation', conversations: [], pendingId: null }) },
+  } });
+  const cards = nodes(view.render()).filter((node) => node.type === 'SourceCard').map((node) => [node.props.source.title, node.props.citation]);
+  assert.deepEqual(cards, [['Synthetic A', 1], ['Synthetic B', 2], ['Synthetic policy', undefined]]);
+  view.unmount();
+});
+
 test('Student chat handlers discard delayed answers and errors after logout or session replacement', async () => {
   for (const rejected of [false, true]) {
     const pending = deferred(), appended = [], finished = [];

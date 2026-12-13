@@ -154,6 +154,15 @@ test('Student citation controls open real safe URLs and omit unsafe links', asyn
   assert.equal(nodes(invalid).some((node) => node.props.accessibilityRole === 'link'), false);
 });
 
+test('Source cards show a citation number only when the chat supplies one', () => {
+  const { sources } = components();
+  const source = { title: 'Synthetic evidence', demo: true };
+  const numbered = sources.SourceCard({ source, citation: 2 });
+  assert.ok(nodes(numbered).some((node) => node.props.accessibilityLabel === 'Source 2'));
+  assert.match(text(numbered), /\[\s*2\s*\]/);
+  assert.doesNotMatch(text(sources.SourceCard({ source })), /\[/);
+});
+
 test('Office publications show their actual publication date without fabricating independent verification', () => {
   const { sources } = components();
   const tree = sources.SourceCard({ source: { title: 'Synthetic Office source', verificationStatus: 'verified', isActive: true, dataStatus: 'verified',
