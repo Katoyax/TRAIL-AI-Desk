@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createApiServer } from '../src/app.mjs';
 import { decodeKnowledgeDocument, previewKnowledgeDocument, requireDocumentOffice, DOCX_MIME, DOCUMENT_UPLOAD_LIMIT } from '../src/ingestion/document-upload.mjs';
 import { createMemoryKnowledgeConnection, seedManagerOffice } from './helpers/memory-knowledge.mjs';
@@ -31,6 +35,73 @@ async function word(text = evidence, extras = {}) {
   zip.file('word/document.xml', `<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`);
   for (const [name, content] of Object.entries(extras)) zip.file(name, content);
   return upload(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }), 'test.docx', DOCX_MIME);
+}
+
+// Applies the legacy PDF cipher, which current OpenSSL builds no longer provide; synthetic fixtures only.
+function rc4(key, bytes) {
+  const state = Array.from({ length: 256 }, (_, index) => index);
+  for (let i = 0, j = 0; i < 256; i++) { j = (j + state[i] + key[i % key.length]) & 255; [state[i], state[j]] = [state[j], state[i]]; }
+  let i = 0, j = 0;
+  return Buffer.from(bytes.map((byte) => {
+    i = (i + 1) & 255; j = (j + state[i]) & 255; [state[i], state[j]] = [state[j], state[i]];
+    return byte ^ state[(state[i] + state[j]) & 255];
+  }));
+}
+
+// Builds an encrypted PDF; an empty open password still permits reading, while any other value locks it.
+function encryptedPdf(openPassword) {
+  const md5 = (...parts) => createHash('md5').update(Buffer.concat(parts)).digest();
+  const padding = Buffer.from('28bf4e5e4e758a4164004e56fffa01082e2e00b6d0683e802f0ca9fe6453697a', 'hex');
+  const padded = (password) => Buffer.concat([Buffer.from(password, 'latin1'), padding]).subarray(0, 32);
+  const id = Buffer.alloc(16, 7), permissions = Buffer.alloc(4);
+  permissions.writeInt32LE(-4);
+  const owner = rc4(md5(padded('synthetic-owner')).subarray(0, 5), padded(openPassword));
+  const key = md5(padded(openPassword), owner, permissions, id).subarray(0, 5);
+  const streamKey = md5(key, Buffer.from([5, 0, 0, 0, 0])).subarray(0, 10);
+  const stream = rc4(streamKey, Buffer.from(`BT /F1 12 Tf 72 720 Td (${evidence}) Tj ET`)).toString('latin1');
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    `<< /Filter /Standard /V 1 /R 2 /P -4 /O <${owner.toString('hex')}> /U <${rc4(key, padding).toString('hex')}> >>`];
+  let result = '%PDF-1.4\n';
+  const offsets = [];
+  objects.forEach((object, index) => { offsets.push(result.length); result += `${index + 1} 0 obj\n${object}\nendobj\n`; });
+  const start = result.length;
+  result += `xref\n0 7\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n `).join('\n')}\ntrailer\n<< /Size 7 /Root 1 0 R /Encrypt 6 0 R /ID [<${id.toString('hex')}> <${id.toString('hex')}>] >>\nstartxref\n${start}\n%%EOF\n`;
+  return Buffer.from(result, 'latin1');
+}
+
+// Previews uploads in a separate Node process, because watch mode and native crashes cannot be observed in this one.
+async function previewInNewProcess(inputs, nodeOptions = []) {
+  const directory = await mkdtemp(join(tmpdir(), 'trail-preview-'));
+  const script = join(directory, 'preview.mjs');
+  const moduleUrl = new URL('../src/ingestion/document-upload.mjs', import.meta.url).href;
+  await writeFile(script, `import { previewKnowledgeDocument } from ${JSON.stringify(moduleUrl)};
+console.log('RESULT started');
+for (const input of ${JSON.stringify(inputs)}) {
+  try { await previewKnowledgeDocument(input); console.log('RESULT accepted'); }
+  catch (error) { console.log('RESULT rejected ' + error.message); }
+}
+console.log('RESULT finished');`);
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  let timer;
+  try {
+    return await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [...nodeOptions, script], { env, stdio: ['ignore', 'pipe', 'ignore'] });
+      let output = '', finished = false;
+      timer = setTimeout(() => child.kill(), 30000);
+      child.stdout.on('data', (chunk) => {
+        output += chunk;
+        // A watching process never exits by itself, so stop it only after its script reports completion.
+        if (!finished && nodeOptions.includes('--watch') && /Completed running|Failed running/.test(output)) { finished = true; child.kill(); }
+      });
+      child.once('error', reject);
+      child.once('close', (code) => {
+        const lines = output.split(/\r?\n/).filter((line) => line.startsWith('RESULT '));
+        // Watch mode may restart once when it notices the newly written script, so report only the final run.
+        resolve({ code, results: lines.slice(lines.lastIndexOf('RESULT started') + 1) });
+      });
+    });
+  } finally { clearTimeout(timer); await rm(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 }
 
 // Creates a read-only preview API with synthetic authorization and in-memory Office parents.
@@ -91,6 +162,25 @@ test('parser rejects malformed, empty and oversized expanded documents with sani
     await assert.rejects(previewKnowledgeDocument(input), { status: 413 });
   }
   await assert.rejects(previewKnowledgeDocument(upload(pdf(''))), /No readable text/);
+});
+
+test('watch mode used by npm run dev accepts PDF and Word uploads', async () => {
+  const { results } = await previewInNewProcess([upload(pdf()), await word()], ['--watch']);
+  assert.deepEqual(results, ['RESULT accepted', 'RESULT accepted', 'RESULT finished']);
+});
+
+test('repeated uploads in fresh processes do not crash Node when parser workers exit', async () => {
+  // The native crash is intermittent, so several new processes are needed to detect a regression reliably.
+  for (let run = 0; run < 5; run++) {
+    const { code, results } = await previewInNewProcess([upload(pdf()), upload(pdf()), upload(pdf())]);
+    assert.deepEqual(results, ['RESULT accepted', 'RESULT accepted', 'RESULT accepted', 'RESULT finished']);
+    assert.equal(code, 0);
+  }
+});
+
+test('password-locked PDFs are rejected while encryption without an open password stays readable', async () => {
+  assert.match((await previewKnowledgeDocument(upload(encryptedPdf('')))).content, /TEST ONLY/);
+  await assert.rejects(previewKnowledgeDocument(upload(encryptedPdf('synthetic-lock'))), { status: 400, message: /Use an unencrypted PDF/ });
 });
 
 test('deadline and cancellation stop parsers and release capacity for the next request', async () => {

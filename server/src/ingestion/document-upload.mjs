@@ -1,4 +1,7 @@
 import { Worker } from 'node:worker_threads';
+// Keeps pdf-parse's native canvas library loaded on the main thread. If only a worker loads it, Node can crash
+// when that worker exits. Documents are still parsed only inside the worker.
+import 'pdf-parse';
 
 export const DOCUMENT_UPLOAD_LIMIT = 5 * 1024 * 1024;
 export const DOCUMENT_BODY_LIMIT = Math.ceil(DOCUMENT_UPLOAD_LIMIT / 3) * 4 + 4096;
@@ -80,7 +83,8 @@ export async function previewKnowledgeDocument(input, { signal, timeoutMs = 1500
       const timer = setTimeout(() => finish(fail(408, 'Document processing took too long. Try a smaller or simpler document.')), timeoutMs);
       signal?.addEventListener('abort', abort, { once: true });
       if (signal?.aborted) abort();
-      worker.once('message', (result) => result.ok ? finish(null, result) : finish(fail(result.status === 413 ? 413 : 400, result.reason === 'empty' ? 'No readable text was found. Scanned PDFs need OCR before importing.' : result.status === 413 ? 'The document expands to too much content. Try a smaller document.' : 'The document could not be read. Use an unencrypted PDF or valid Word (.docx) file.')));
+      // Node's watch mode also posts module-tracking messages here; only the parser's own result may settle the request.
+      worker.on('message', (result) => typeof result?.ok !== 'boolean' ? undefined : result.ok ? finish(null, result) : finish(fail(result.status === 413 ? 413 : 400, result.reason === 'empty' ? 'No readable text was found. Scanned PDFs need OCR before importing.' : result.status === 413 ? 'The document expands to too much content. Try a smaller document.' : 'The document could not be read. Use an unencrypted PDF or valid Word (.docx) file.')));
       worker.once('error', () => finish(fail(400, 'The document could not be processed. Try a smaller or simpler file.')));
       worker.once('exit', () => finish(fail(400, 'Document processing stopped before completion.')));
     });
