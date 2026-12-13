@@ -85,6 +85,7 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
   const activeDocumentImport = useRef<symbol | null>(null);
   const [documentPreview, setDocumentPreview] = useState<KnowledgeDocumentPreview | null>(null);
   const [importingDocument, setImportingDocument] = useState(false);
+  const [documentError, setDocumentError] = useState('');
   const mutationBusy = useRef(false);
   const trashMode = useRef(false);
   const [showTrash, setShowTrash] = useState(false);
@@ -155,7 +156,7 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
 
   // Clears all source-specific state before a new selection or Office scope is displayed.
   const clearSelection = useCallback(() => {
-    cancelDocumentImport(); setDocumentPreview(null);
+    cancelDocumentImport(); setDocumentPreview(null); setDocumentError('');
     setAnnouncementPreview(false);
     detailRequests.current.invalidate();
     versionRequests.current.invalidate(); setHistorical(null); setVersionLoading(false); setRestoreConfirmation(false);
@@ -272,7 +273,7 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
     const officeId = office.id;
     const current = () => mounted.current && request.isCurrent() && scopeId.current === officeId && getSession()?.token === token;
     mutationBusy.current = true;
-    setSaving(true); setImportingDocument(true); setDocumentPreview(null); setError(''); setMessage(''); setPublicationConfirmation(null);
+    setSaving(true); setImportingDocument(true); setDocumentPreview(null); setDocumentError(''); setError(''); setMessage(''); setPublicationConfirmation(null);
     try {
       const upload = await pickKnowledgeDocument();
       if (!upload || !current()) return;
@@ -282,8 +283,9 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
       setDocumentPreview(result.document);
     } catch (cause) {
       if (current()) {
-        setError(cause instanceof Error ? cause.message : 'The document could not be read. Please try again.');
         clearLostAccess(cause);
+        // Set after access cleanup, which clears this field, so the reason stays visible beside the upload button.
+        setDocumentError(cause instanceof Error ? cause.message : 'The document could not be read. Please try again.');
       }
     } finally {
       if (activeDocumentImport.current === importId) {
@@ -745,6 +747,7 @@ export default function OfficeContentWorkspace({ initialView = 'knowledge' }: { 
                 <ActionButton label={importingDocument ? 'Reading document…' : 'Upload PDF or Word'} variant="secondary" loading={importingDocument} disabled={!editable || revisionConflict} onPress={() => void handleDocumentUpload()} />
                 {importingDocument ? <ActionButton label="Cancel document import" variant="secondary" onPress={cancelDocumentImport} /> : null}
               </View>
+              {documentError ? <Text accessibilityRole="alert" accessibilityLiveRegion="assertive" style={[styles.error, styles.documentError]}>{documentError}</Text> : null}
               {documentPreview ? <View style={styles.documentPreview}>
                 <Text accessibilityRole="header" style={styles.panelTitle}>Review extracted text</Text>
                 <Text style={styles.helper}>{documentPreview.filename} · {Math.ceil(documentPreview.size / 1024)} KiB · {documentPreview.content.length.toLocaleString()} characters</Text>
@@ -895,6 +898,7 @@ const styles = StyleSheet.create({
   officeName: { color: Brand.navy, ...Typography.label, marginTop: DeskSpace.xs },
   toolbarActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: DeskSpace.sm, maxWidth: '100%' },
   error: { color: Brand.error, ...Typography.body, backgroundColor: '#FFF0F1', borderRadius: DeskRadius.input, padding: DeskSpace.md, marginBottom: DeskSpace.md },
+  documentError: { marginTop: DeskSpace.md, marginBottom: 0 },
   success: { color: Brand.success, ...Typography.body, backgroundColor: '#EAF8EF', borderRadius: DeskRadius.input, padding: DeskSpace.md, marginBottom: DeskSpace.md },
   columns: { flexDirection: 'row', flexWrap: 'wrap', gap: 18, alignItems: 'flex-start' },
   columnsNarrow: { flexDirection: 'column', alignItems: 'stretch' },

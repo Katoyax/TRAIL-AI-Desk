@@ -891,6 +891,37 @@ test('picker cancellation, parse failure and discarded preview retain unsaved te
   }
 });
 
+test('document import errors appear directly below the upload button and clear on retry or a new draft', async () => {
+  let fail = true;
+  const view = await workspace({ sources: [], modules: {
+    '../services/document-import': { pickKnowledgeDocument: async () => documentUpload },
+    '../services/knowledge': { previewKnowledgeManagerDocument: async () => {
+      if (fail) throw new Error('Synthetic unreadable document.');
+      return { document: documentFixture, officeId: 'office-a' };
+    } },
+  } });
+  const alerts = (tree) => nodes(tree).filter((node) => node.props.accessibilityRole === 'alert' && /Synthetic unreadable document/.test(text(node)));
+  let tree = await ready(view);
+  button(tree, 'Upload PDF or Word').onPress(); await settle(); tree = view.render();
+  assert.equal(alerts(tree).length, 1);
+  // The message must follow the button and come before the form fields, not sit at the top of the page.
+  const order = nodes(tree);
+  const uploadIndex = order.findIndex((node) => node.props.label === 'Upload PDF or Word');
+  const alertIndex = order.indexOf(alerts(tree)[0]);
+  const titleIndex = order.findIndex((node) => node.props.accessibilityLabel === 'Document title');
+  assert.ok(uploadIndex < alertIndex && alertIndex < titleIndex);
+
+  button(tree, 'New draft').onPress(); await settle(); tree = view.render();
+  assert.equal(alerts(tree).length, 0);
+  button(tree, 'Upload PDF or Word').onPress(); await settle(); tree = view.render();
+  assert.equal(alerts(tree).length, 1);
+  fail = false;
+  button(tree, 'Upload PDF or Word').onPress(); await settle(); tree = view.render();
+  assert.equal(alerts(tree).length, 0);
+  assert.ok(button(tree, 'Use extracted text'));
+  view.unmount();
+});
+
 test('cancelling a pending import releases the editor and late results cannot replace a newer preview', async () => {
   const pending = deferred(); let calls = 0;
   const view = await workspace({ modules: {
