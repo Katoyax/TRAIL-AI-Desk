@@ -36,7 +36,7 @@ function components() {
   };
   const opened = [];
   mocks['react-native'].Linking = { openURL: async (url) => { opened.push(url); } };
-  return { ui: load('src/components/ui-controls.tsx'), dashboard: load('src/components/dashboard-ui.tsx'), form: load('src/components/desk-form.tsx'), tokens: load('src/constants/brand.ts'), sources: load('src/components/source-card.tsx'), opened };
+  return { ui: load('src/components/ui-controls.tsx'), dashboard: load('src/components/dashboard-ui.tsx'), form: load('src/components/desk-form.tsx'), tokens: load('src/constants/brand.ts'), sources: load('src/components/source-card.tsx'), answer: load('src/components/chat-answer.tsx'), opened };
 }
 
 // Expands pure component boundaries to inspect final native props and invoke real callbacks.
@@ -161,6 +161,26 @@ test('Source cards show a citation number only when the chat supplies one', () =
   assert.ok(nodes(numbered).some((node) => node.props.accessibilityLabel === 'Source 2'));
   assert.match(text(numbered), /\[\s*2\s*\]/);
   assert.doesNotMatch(text(sources.SourceCard({ source })), /\[/);
+});
+
+test('Chat answers render bold, bullets and the written step numbers as native text', () => {
+  const { answer } = components();
+  const tree = answer.ChatAnswer({ text: 'Intro. [1]\r\n\r\n**New students:**\n- **PSA** copy [1]\n* Form 137 [2]\n\n3. Pay the fee [1]' });
+  const texts = nodes(tree).filter((node) => node.type === 'Text');
+  assert.deepEqual(texts.filter((node) => flatten(node.props.style).fontWeight === '700').map(text), ['New students:', 'PSA']);
+  assert.deepEqual(texts.map(text).filter((value) => /^(•|\d+\.)$/.test(value)), ['•', '•', '3.']);
+  const shown = text(tree);
+  assert.doesNotMatch(shown, /\*/);
+  for (const part of ['Intro. [1]', 'copy [1]', 'Form 137 [2]', 'Pay the fee [1]']) assert.ok(shown.includes(part), part);
+});
+
+test('Chat answers leave HTML, links, unmatched markers and ordinary numbers as plain text', () => {
+  const { answer } = components();
+  for (const value of ['<b onclick="x()">Hi</b><script>alert(1)</script>', '[Open](javascript:alert(1))', '**unfinished', '2 * 3 * 4', '-5 degrees', '2026. Next year', '1.5 units']) {
+    const tree = answer.ChatAnswer({ text: value });
+    assert.equal(text(tree), value);
+    assert.ok(nodes(tree).every((node) => ['View', 'Text'].includes(node.type) && !node.props.onPress && !node.props.dangerouslySetInnerHTML));
+  }
 });
 
 test('Office publications show their actual publication date without fabricating independent verification', () => {

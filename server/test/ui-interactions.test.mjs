@@ -84,6 +84,7 @@ async function screen(file, role, overrides = {}) {
     './ui-controls': { ActionButton: 'ActionButton', FormField: 'FormField', StatusBadge: 'StatusBadge' },
     './kbm-workspace-layout': { __esModule: true, default: 'KbmWorkspaceLayout' },
     './source-card': { SourceCard: 'SourceCard', SourceCheckCard: 'SourceCheckCard' },
+    './chat-answer': { ChatAnswer: 'ChatAnswer' },
     '../constants/brand': brandExports,
     '../constants/typography': typographyExports,
     '../services/latest-request': gateExports,
@@ -985,6 +986,20 @@ test('Student chat numbers source cards to match cited answers and leaves uncite
   } });
   const cards = nodes(view.render()).filter((node) => node.type === 'SourceCard').map((node) => [node.props.source.title, node.props.citation]);
   assert.deepEqual(cards, [['Synthetic A', 1], ['Synthetic B', 2], ['Synthetic policy', undefined]]);
+  view.unmount();
+});
+
+test('Student chat formats only successful AI answers and keeps student messages and errors plain', async () => {
+  const active = { title: 'Synthetic chat', messages: [
+    { id: 'question', sender: 'user', text: '**my question**' }, { id: 'answer', sender: 'ai', text: '- Form [1]', sources: [] }, { id: 'failed', sender: 'ai', text: '- Connection failed', error: true },
+  ] };
+  const view = await screen('src/components/student-desk.tsx', 'student', { modules: {
+    '../services/conversations': { useConversations: () => ({ active, activeId: 'conversation', conversations: [], pendingId: null }) },
+  } });
+  const rendered = nodes(view.render());
+  assert.deepEqual(rendered.filter((node) => node.type === 'ChatAnswer').map((node) => node.props.text), ['- Form [1]']);
+  const plain = rendered.filter((node) => node.type === 'Text').map((node) => node.props.children);
+  assert.ok(plain.includes('**my question**')); assert.ok(plain.includes('- Connection failed'));
   view.unmount();
 });
 
